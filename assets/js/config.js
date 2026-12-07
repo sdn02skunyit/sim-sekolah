@@ -1,1 +1,5 @@
-
+window.PORTAL_CONFIG = {
+  API_URL: "GANTI_DENGAN_URL_WEB_APP_APPS_SCRIPT_ANDA",
+  TOKEN_STORAGE_KEY: "sdn02_kepeg_token",
+  USER_STORAGE_KEY: "sdn02_kepeg_user"
+};
