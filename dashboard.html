@@ -3,161 +3,202 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Beranda — Portal Administrasi SDN 02 Sungai Kunyit</title>
+  <title>Dashboard - SIM Administrasi Sekolah</title>
   <link rel="stylesheet" href="assets/css/theme.css">
   <style>
-    .dash-container {
+    .dash-wrap {
       max-width: 960px;
-      margin: 0 auto;
+      margin: 20px auto;
+      padding: 0 14px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
-    .user-strip {
-      padding: 16px 20px;
+    .topbar-card {
+      padding: 16px 18px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
-      background: var(--bg-subtle);
-      border-bottom: 1px solid var(--border-light);
-    }
-    .user-meta strong {
-      font-size: 14.5px;
-      color: var(--navy-dark);
-    }
-    .user-meta div {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-    .module-grid {
-      padding: 20px;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      align-items: center;
+      justify-content: space-between;
       gap: 14px;
     }
-    .mod-card {
-      border: 1.5px solid var(--border-light);
-      border-left: 4px solid var(--navy);
-      border-radius: 9px;
-      padding: 15px;
-      background: #ffffff;
+    .brand-compact {
       display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
+      align-items: center;
+      gap: 12px;
     }
-    .mod-card h3 {
-      margin: 0 0 4px;
-      font-size: 14px;
-      color: var(--navy-dark);
+    .brand-compact img {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      flex-shrink: 0;
     }
-    .mod-card p {
-      margin: 0;
+    .brand-instansi {
+      font-weight: 800;
+      font-size: 13.5px;
+      line-height: 1.25;
+    }
+    .brand-sub {
       font-size: 12px;
       color: var(--text-muted);
-      line-height: 1.4;
+    }
+    .profile-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .avatar-frame {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid var(--navy);
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .avatar-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .avatar-initials {
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--navy);
+    }
+    .profile-info {
+      line-height: 1.3;
+    }
+    .profile-name {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--text-main);
+    }
+    .profile-role {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .btn-logout {
+      padding: 8px 13px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-logout:hover {
+      background: var(--bg-subtle);
+    }
+    .welcome-card {
+      padding: 18px;
+    }
+    .welcome-card h1 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      line-height: 1.3;
+    }
+    .welcome-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 640px) {
+      .menu-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .menu-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+    .menu-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--navy);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+    }
+    .menu-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .menu-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      margin-bottom: 4px;
+    }
+    .menu-desc {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
     }
   </style>
 </head>
 <body>
   <main class="portal-main">
-    <div id="dashShell" class="dash-container card-box hidden">
-      <header class="sdn-header">
-        <div class="sdn-brand">
+    <div class="dash-wrap">
+      <header class="card-box topbar-card">
+        <div class="brand-compact">
           <img
             src="https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png"
             alt="Logo SD Negeri 02 Sungai Kunyit"
-            class="sdn-logo"
           >
           <div>
-            <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
-            <div class="sdn-title">Beranda Portal Administrasi Kepegawaian</div>
-            <div class="sdn-subtitle">Akses modul sesuai kewenangan akun aktif</div>
+            <div class="brand-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+            <div class="brand-sub">SIM Administrasi Sekolah</div>
           </div>
         </div>
-        <button type="button" id="btnLogout" class="btn-logout">Keluar</button>
+
+        <div class="profile-box">
+          <div class="avatar-frame">
+            <img id="userAvatarImg" class="hidden" alt="Avatar pengguna">
+            <span id="userAvatarFallback" class="avatar-initials">PT</span>
+          </div>
+          <div class="profile-info">
+            <div id="userNameDisplay" class="profile-name">Memuat...</div>
+            <div id="userMetaDisplay" class="profile-role">PTK</div>
+          </div>
+          <button type="button" id="btnLogout" class="btn-logout">Keluar</button>
+        </div>
       </header>
 
-      <section class="user-strip">
-        <div class="user-meta">
-          <strong id="userName">-</strong>
-          <div id="userDetail">-</div>
-        </div>
-        <div id="userRoleBadge" style="font-size: 11.5px; font-weight: 800; color: var(--navy);"></div>
+      <section class="card-box welcome-card">
+        <h1>Selamat datang, <span id="welcomeName">Staf Sekolah</span></h1>
+        <p>Pilih modul administrasi di bawah ini untuk mulai bekerja.</p>
       </section>
 
-      <section id="moduleGrid" class="module-grid"></section>
+      <section id="menuGrid" class="menu-grid" aria-label="Daftar modul administrasi"></section>
     </div>
   </main>
 
-  <footer class="sdn-portal-footer">
-    <div>&copy; 2026 <strong>SD NEGERI 02 SUNGAI KUNYIT</strong> / Operator &amp; Tim IT Sekolah</div>
-    <div class="sdn-portal-footer__loc">Kecamatan Sungai Kunyit, Kabupaten Mempawah</div>
-  </footer>
+  <div id="portalFooter"></div>
 
   <script src="assets/js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
-  <script>
-    const MODULE_CATALOG = [
-      {
-        code: "KEPEGAWAIAN",
-        title: "Data & Profil Pegawai",
-        desc: "Pengelolaan data kepegawaian, jabatan, dan status aktif.",
-        href: "modules/kepegawaian.html"
-      },
-      {
-        code: "ABSENSI",
-        title: "Rekap Kehadiran / Absensi",
-        desc: "Monitoring kehadiran harian dan rekapitulasi pegawai.",
-        href: "modules/absensi.html"
-      },
-      {
-        code: "SURAT",
-        title: "Administrasi & Persuratan",
-        desc: "Pendataan surat masuk/keluar dan arsip administrasi.",
-        href: "modules/surat.html"
-      }
-    ];
-
-    (async function () {
-      const user = await window.PortalAuth.requireAuth(true);
-      if (!user) return;
-
-      document.getElementById("userName").textContent = user.namaLengkap || user.username;
-      document.getElementById("userDetail").textContent =
-        `${user.jabatan || "-"} • NIP: ${user.nip || "-"}`;
-      document.getElementById("userRoleBadge").textContent = `ROLE: ${user.role || "USER"}`;
-
-      const allowed = Array.isArray(user.aksesModul) ? user.aksesModul.map(x => String(x).toUpperCase()) : [];
-      const visibleModules = MODULE_CATALOG.filter(m =>
-        String(user.role || "").toUpperCase() === "ADMIN" || allowed.includes(m.code)
-      );
-
-      const grid = document.getElementById("moduleGrid");
-      if (visibleModules.length === 0) {
-        grid.innerHTML = `<p style="grid-column: 1 / -1; color: var(--text-muted); margin: 0;">Belum ada modul yang ditetapkan pada kolom <code>Akses_Modul</code> untuk akun ini.</p>`;
-      } else {
-        grid.innerHTML = visibleModules.map(m => `
-          <div class="mod-card">
-            <div>
-              <h3>${m.title}</h3>
-              <p>${m.desc}</p>
-            </div>
-            <button type="button" class="btn-primary" onclick="location.href='${m.href}'">Buka Modul</button>
-          </div>
-        `).join("");
-      }
-
-      document.getElementById("btnLogout").addEventListener("click", function () {
-        window.PortalAuth.logout();
-      });
-
-      document.getElementById("dashShell").classList.remove("hidden");
-    })();
-  </script>
+  <script src="assets/js/footer.js"></script>
+  <script src="assets/js/dashboard.js"></script>
 </body>
 </html>
