@@ -144,67 +144,12 @@
     </div>
   </main>
 
-  <footer class="sdn-portal-footer">
-    <div>&copy; 2026 <strong>SD NEGERI 02 SUNGAI KUNYIT</strong> / Operator &amp; Tim IT Sekolah</div>
-    <div class="sdn-portal-footer__loc">Kecamatan Sungai Kunyit, Kabupaten Mempawah</div>
-  </footer>
+  <div id="portalFooter"></div>
 
   <script src="assets/js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
-  <script>
-    (async function () {
-      const existingUser = await window.PortalAuth.requireAuth(false);
-      if (existingUser) {
-        window.location.replace("dashboard.html");
-        return;
-      }
-
-      const form = document.getElementById("loginForm");
-      const btn = document.getElementById("btnLogin");
-      const errBox = document.getElementById("errorBox");
-      const errText = document.getElementById("errorText");
-      const pwInput = document.getElementById("password");
-      const togglePwBtn = document.getElementById("togglePassword");
-      const iconEyeOpen = document.getElementById("iconEyeOpen");
-      const iconEyeClosed = document.getElementById("iconEyeClosed");
-
-      togglePwBtn.addEventListener("click", function () {
-        const isHidden = pwInput.type === "password";
-        pwInput.type = isHidden ? "text" : "password";
-        togglePwBtn.setAttribute("aria-pressed", String(isHidden));
-
-        const nextLabel = isHidden ? "Sembunyikan password" : "Tampilkan password";
-        togglePwBtn.setAttribute("aria-label", nextLabel);
-        togglePwBtn.setAttribute("title", nextLabel);
-
-        iconEyeOpen.classList.toggle("hidden", isHidden);
-        iconEyeClosed.classList.toggle("hidden", !isHidden);
-      });
-
-      form.addEventListener("submit", async function (e) {
-        e.preventDefault();
-        errBox.classList.add("hidden");
-        errText.textContent = "";
-
-        const username = document.getElementById("username").value.trim();
-        const password = pwInput.value;
-
-        btn.disabled = true;
-        btn.textContent = "Memeriksa kredensial...";
-
-        try {
-          const res = await window.PortalApi.login(username, password);
-          window.PortalAuth.saveSession(res.token, res.user);
-          window.location.replace("dashboard.html");
-        } catch (err) {
-          errText.textContent = err.message || "Gagal login.";
-          errBox.classList.remove("hidden");
-          btn.disabled = false;
-          btn.textContent = "Masuk";
-        }
-      });
-    })();
-  </script>
+  <script src="assets/js/footer.js"></script>
+  <script src="assets/js/login.js"></script>
 </body>
 </html>
