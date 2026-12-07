@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — Portal Administrasi SDN 02 Sungai Kunyit</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <style>
+    .login-wrap {
+      max-width: 420px;
+      margin: 24px auto;
+    }
+    .login-body {
+      padding: 22px;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    .field label {
+      display: block;
+      font-weight: 700;
+      font-size: 12.5px;
+      margin-bottom: 6px;
+      color: var(--text-main);
+    }
+    .field input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+    .field input:focus {
+      outline: none;
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.14);
+    }
+  </style>
+</head>
+<body>
+  <main class="portal-main">
+    <div class="login-wrap card-box">
+      <div class="sdn-header">
+        <div class="sdn-brand sdn-brand--center">
+          <img
+            src="https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png"
+            alt="Logo SD Negeri 02 Sungai Kunyit"
+            class="sdn-logo"
+          >
+          <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+          <div class="sdn-title">Portal Administrasi &amp; Kepegawaian</div>
+          <div class="sdn-subtitle">Masuk menggunakan akun terdaftar</div>
+        </div>
+      </div>
+
+      <form id="loginForm" class="login-body">
+        <div class="field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" autocomplete="username" required placeholder="Contoh: yobi_wardana">
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="Masukkan password">
+        </div>
+
+        <button type="submit" id="btnLogin" class="btn-primary">Masuk ke Portal</button>
+        <div id="errorBox" class="alert-error hidden"></div>
+      </form>
+    </div>
+  </main>
+
+  <footer class="sdn-portal-footer">
+    <div>&copy; 2026 <strong>SD NEGERI 02 SUNGAI KUNYIT</strong> / Operator &amp; Tim IT Sekolah</div>
+    <div class="sdn-portal-footer__loc">Kecamatan Sungai Kunyit, Kabupaten Mempawah</div>
+  </footer>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script>
+    (async function () {
+      const existingUser = await window.PortalAuth.requireAuth(false);
+      if (existingUser) {
+        window.location.replace("dashboard.html");
+        return;
+      }
+
+      const form = document.getElementById("loginForm");
+      const btn = document.getElementById("btnLogin");
+      const errBox = document.getElementById("errorBox");
+
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        errBox.classList.add("hidden");
+        errBox.textContent = "";
+
+        const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value;
+
+        btn.disabled = true;
+        btn.textContent = "Memeriksa kredensial...";
+
+        try {
+          const res = await window.PortalApi.login(username, password);
+          window.PortalAuth.saveSession(res.token, res.user);
+          window.location.replace("dashboard.html");
+        } catch (err) {
+          errBox.textContent = err.message || "Gagal login.";
+          errBox.classList.remove("hidden");
+          btn.disabled = false;
+          btn.textContent = "Masuk ke Portal";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
