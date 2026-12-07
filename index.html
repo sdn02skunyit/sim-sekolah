@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login — SIM Administrasi Sekolah</title>
+  <title>Login SIM Administrasi Sekolah</title>
   <link rel="stylesheet" href="assets/css/theme.css">
   <style>
     .login-wrap {
@@ -74,6 +74,19 @@
     .sdn-instansi {
       font-weight: 800;
     }
+    .form-error-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 2px 0 12px;
+      color: #dc2626;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .form-error-inline svg {
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -117,8 +130,16 @@
           </div>
         </div>
 
+        <div id="errorBox" class="form-error-inline hidden" role="alert">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span id="errorText"></span>
+        </div>
+
         <button type="submit" id="btnLogin" class="btn-primary">Masuk</button>
-        <div id="errorBox" class="alert-error hidden"></div>
       </form>
     </div>
   </main>
@@ -142,6 +163,7 @@
       const form = document.getElementById("loginForm");
       const btn = document.getElementById("btnLogin");
       const errBox = document.getElementById("errorBox");
+      const errText = document.getElementById("errorText");
       const pwInput = document.getElementById("password");
       const togglePwBtn = document.getElementById("togglePassword");
       const iconEyeOpen = document.getElementById("iconEyeOpen");
@@ -163,7 +185,7 @@
       form.addEventListener("submit", async function (e) {
         e.preventDefault();
         errBox.classList.add("hidden");
-        errBox.textContent = "";
+        errText.textContent = "";
 
         const username = document.getElementById("username").value.trim();
         const password = pwInput.value;
@@ -176,7 +198,7 @@
           window.PortalAuth.saveSession(res.token, res.user);
           window.location.replace("dashboard.html");
         } catch (err) {
-          errBox.textContent = err.message || "Gagal login.";
+          errText.textContent = err.message || "Gagal login.";
           errBox.classList.remove("hidden");
           btn.disabled = false;
           btn.textContent = "Masuk";
