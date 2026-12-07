@@ -33,24 +33,6 @@
     }
   ];
 
-  function getSessionUser() {
-    if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
-      window.PortalAuth.requireAuth(true);
-    }
-    if (window.PortalAuth && typeof window.PortalAuth.getSession === "function") {
-      const session = window.PortalAuth.getSession();
-      return session && session.user ? session.user : session;
-    }
-    try {
-      const raw = sessionStorage.getItem("sim_session") || localStorage.getItem("sim_session");
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed.user || parsed;
-    } catch (_) {
-      return null;
-    }
-  }
-
   function getInitials(name) {
     const parts = String(name || "PTK").trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return "PT";
@@ -69,7 +51,7 @@
 
     if (!imgEl) return;
 
-    const customUrl = (user.avatarUrl || user.avatar_url || "").trim();
+    const customUrl = String(user.avatarUrl || user.avatar_url || "").trim();
     imgEl.alt = "Avatar " + displayName;
 
     imgEl.onload = function () {
@@ -134,25 +116,35 @@
     btnLogout.addEventListener("click", function () {
       if (window.PortalAuth && typeof window.PortalAuth.logout === "function") {
         window.PortalAuth.logout();
-      } else if (window.PortalAuth && typeof window.PortalAuth.clearSession === "function") {
-        window.PortalAuth.clearSession();
-        window.location.href = "index.html";
       } else {
-        sessionStorage.removeItem("sim_session");
-        localStorage.removeItem("sim_session");
-        window.location.href = "index.html";
+        sessionStorage.clear();
+        window.location.replace("index.html");
       }
     });
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    const user = getSessionUser();
-    if (!user) {
+  async function initDashboard() {
+    if (!window.PortalAuth) return;
+
+    const cachedUser = typeof window.PortalAuth.getUser === "function" ? window.PortalAuth.getUser() : null;
+    if (!window.PortalAuth.getToken() || !cachedUser) {
       window.location.replace("index.html");
       return;
     }
-    renderProfile(user);
+
+    renderProfile(cachedUser);
     renderMenus();
     bindLogout();
-  });
+
+    const verifiedUser = await window.PortalAuth.requireAuth(true);
+    if (verifiedUser) {
+      renderProfile(verifiedUser);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initDashboard);
+  } else {
+    initDashboard();
+  }
 })();
