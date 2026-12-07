@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login — SIM Administrasi SDN 02 Sungai Kunyit</title>
+  <title>Login — SIM Administrasi Sekolah</title>
   <link rel="stylesheet" href="assets/css/theme.css">
   <style>
     .login-wrap {
@@ -29,11 +29,50 @@
       border: 1.5px solid #94a3b8;
       border-radius: 7px;
       font-size: 13px;
+      color: var(--text-main);
+      background: #ffffff;
     }
     .field input:focus {
       outline: none;
       border-color: var(--navy);
       box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.14);
+    }
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .password-wrap input {
+      padding-right: 40px;
+    }
+    .btn-toggle-pw {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .btn-toggle-pw:hover {
+      background: var(--bg-subtle);
+      color: var(--navy);
+    }
+    .btn-toggle-pw:focus-visible {
+      outline: 2px solid var(--navy);
+      outline-offset: 1px;
+    }
+    .sdn-instansi {
+      font-weight: 800;
     }
   </style>
 </head>
@@ -48,8 +87,7 @@
             class="sdn-logo"
           >
           <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
-          <div class="sdn-title">Portal SIM Administrasi</div>
-          <div class="sdn-subtitle">Masuk menggunakan akun terdaftar</div>
+          <div class="sdn-title">SIM Administrasi Sekolah</div>
         </div>
       </div>
 
@@ -61,10 +99,24 @@
 
         <div class="field">
           <label for="password">Password</label>
-          <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="Masukkan password">
+          <div class="password-wrap">
+            <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="Masukkan password">
+            <button type="button" id="togglePassword" class="btn-toggle-pw" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password">
+              <svg id="iconEyeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="iconEyeClosed" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
         </div>
 
-        <button type="submit" id="btnLogin" class="btn-primary">Masuk ke Portal</button>
+        <button type="submit" id="btnLogin" class="btn-primary">Masuk</button>
         <div id="errorBox" class="alert-error hidden"></div>
       </form>
     </div>
@@ -89,6 +141,23 @@
       const form = document.getElementById("loginForm");
       const btn = document.getElementById("btnLogin");
       const errBox = document.getElementById("errorBox");
+      const pwInput = document.getElementById("password");
+      const togglePwBtn = document.getElementById("togglePassword");
+      const iconEyeOpen = document.getElementById("iconEyeOpen");
+      const iconEyeClosed = document.getElementById("iconEyeClosed");
+
+      togglePwBtn.addEventListener("click", function () {
+        const isHidden = pwInput.type === "password";
+        pwInput.type = isHidden ? "text" : "password";
+        togglePwBtn.setAttribute("aria-pressed", String(isHidden));
+
+        const nextLabel = isHidden ? "Sembunyikan password" : "Tampilkan password";
+        togglePwBtn.setAttribute("aria-label", nextLabel);
+        togglePwBtn.setAttribute("title", nextLabel);
+
+        iconEyeOpen.classList.toggle("hidden", isHidden);
+        iconEyeClosed.classList.toggle("hidden", !isHidden);
+      });
 
       form.addEventListener("submit", async function (e) {
         e.preventDefault();
@@ -96,7 +165,7 @@
         errBox.textContent = "";
 
         const username = document.getElementById("username").value.trim();
-        const password = document.getElementById("password").value;
+        const password = pwInput.value;
 
         btn.disabled = true;
         btn.textContent = "Memeriksa kredensial...";
@@ -109,7 +178,7 @@
           errBox.textContent = err.message || "Gagal login.";
           errBox.classList.remove("hidden");
           btn.disabled = false;
-          btn.textContent = "Masuk ke Portal";
+          btn.textContent = "Masuk";
         }
       });
     })();
