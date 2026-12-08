@@ -4,99 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login SIM Administrasi Sekolah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
-  <style>
-    .login-wrap {
-      max-width: 441px;
-      margin: 24px auto;
-    }
-    .login-body {
-      padding: 22px;
-    }
-    .login-wrap .sdn-logo {
-      width: 68px;
-      height: 68px;
-      object-fit: contain;
-    }
-    .field {
-      margin-bottom: 14px;
-    }
-    .field label {
-      display: block;
-      font-weight: 700;
-      font-size: 12.5px;
-      margin-bottom: 6px;
-      color: var(--text-main);
-    }
-    .field input {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1.5px solid #94a3b8;
-      border-radius: 7px;
-      font-size: 13px;
-      color: var(--text-main);
-      background: #ffffff;
-    }
-    .field input:focus {
-      outline: none;
-      border-color: var(--navy);
-      box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.14);
-    }
-    .password-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-    .password-wrap input {
-      padding-right: 40px;
-    }
-    .btn-toggle-pw {
-      position: absolute;
-      right: 6px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 30px;
-      height: 30px;
-      padding: 0;
-      border: none;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--text-muted);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .btn-toggle-pw:hover {
-      background: var(--bg-subtle);
-      color: var(--navy);
-    }
-    .btn-toggle-pw:focus-visible {
-      outline: 2px solid var(--navy);
-      outline-offset: 1px;
-    }
-    .sdn-instansi {
-      font-weight: 800;
-      font-size: 17px;
-      letter-spacing: 0.02em;
-      line-height: 1.25;
-      margin-bottom: 3px;
-    }
-    .form-error-inline {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin: 2px 0 12px;
-      color: #dc2626;
-      font-size: 12px;
-      font-weight: 600;
-      line-height: 1.4;
-    }
-    .form-error-inline svg {
-      flex-shrink: 0;
-    }
-  </style>
 </head>
 <body>
   <main class="portal-main">
@@ -149,6 +60,8 @@
         </div>
 
         <button type="submit" id="btnLogin" class="btn-primary">Masuk</button>
+
+        <div id="loginMsg" class="login-msg-inline" role="status" aria-live="polite"></div>
       </form>
     </div>
   </main>
@@ -159,6 +72,129 @@
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/footer.js"></script>
-  <script src="assets/js/login.js"></script>
+  <script>
+    (function () {
+      let isSubmitting = false;
+
+      function setLoginStatus(msgEl, text, opts) {
+        if (!msgEl) return;
+        const options = opts || {};
+        msgEl.textContent = "";
+        msgEl.style.color = options.color || "#1e3a8a";
+
+        if (!text) return;
+
+        if (options.spinner) {
+          const spin = document.createElement("span");
+          spin.className = "mini-spinner";
+          spin.setAttribute("aria-hidden", "true");
+          msgEl.appendChild(spin);
+        }
+
+        const span = document.createElement("span");
+        span.textContent = text;
+        msgEl.appendChild(span);
+      }
+
+      async function initLoginPage() {
+        if (!window.PortalAuth || !window.PortalApi) return;
+
+        const form = document.getElementById("loginForm");
+        const usernameInput = document.getElementById("username");
+        const btn = document.getElementById("btnLogin");
+        const errBox = document.getElementById("errorBox");
+        const errText = document.getElementById("errorText");
+        const loginMsg = document.getElementById("loginMsg");
+        const pwInput = document.getElementById("password");
+        const togglePwBtn = document.getElementById("togglePassword");
+        const iconEyeOpen = document.getElementById("iconEyeOpen");
+        const iconEyeClosed = document.getElementById("iconEyeClosed");
+
+        function showError(msg) {
+          if (errText) errText.textContent = msg || "Gagal login.";
+          if (errBox) errBox.classList.remove("hidden");
+        }
+
+        function hideError() {
+          if (errText) errText.textContent = "";
+          if (errBox) errBox.classList.add("hidden");
+        }
+
+        if (window.PortalAuth.getToken() && window.PortalAuth.getUser()) {
+          setLoginStatus(loginMsg, "Memeriksa sesi aktif...", { spinner: true, color: "#1e3a8a" });
+          const existingUser = await window.PortalAuth.requireAuth(false);
+          if (existingUser) {
+            window.location.replace("dashboard.html");
+            return;
+          }
+          setLoginStatus(loginMsg, "");
+        }
+
+        if (togglePwBtn && pwInput) {
+          togglePwBtn.addEventListener("click", function () {
+            const isHidden = pwInput.type === "password";
+            pwInput.type = isHidden ? "text" : "password";
+            togglePwBtn.setAttribute("aria-pressed", String(isHidden));
+
+            const nextLabel = isHidden ? "Sembunyikan password" : "Tampilkan password";
+            togglePwBtn.setAttribute("aria-label", nextLabel);
+            togglePwBtn.setAttribute("title", nextLabel);
+
+            if (iconEyeOpen) iconEyeOpen.classList.toggle("hidden", isHidden);
+            if (iconEyeClosed) iconEyeClosed.classList.toggle("hidden", !isHidden);
+          });
+        }
+
+        if (!form) return;
+
+        form.addEventListener("submit", async function (e) {
+          e.preventDefault();
+          if (isSubmitting) return;
+
+          hideError();
+          setLoginStatus(loginMsg, "");
+
+          const username = usernameInput ? usernameInput.value.trim() : "";
+          const password = pwInput ? pwInput.value : "";
+
+          if (!username || !password) {
+            showError("Username dan password wajib diisi.");
+            return;
+          }
+
+          isSubmitting = true;
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = "Memeriksa kredensial...";
+          }
+          setLoginStatus(loginMsg, "Memeriksa kredensial...", { spinner: true, color: "#1e3a8a" });
+
+          try {
+            const res = await window.PortalApi.login(username, password);
+            if (!res || res.ok === false || !res.token) {
+              throw new Error((res && res.message) || "Username atau password salah.");
+            }
+
+            window.PortalAuth.saveSession(res.token, res.user || {});
+            window.location.replace("dashboard.html");
+          } catch (err) {
+            setLoginStatus(loginMsg, "");
+            showError((err && err.message) || "Gagal login.");
+            isSubmitting = false;
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = "Masuk";
+            }
+          }
+        });
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initLoginPage);
+      } else {
+        initLoginPage();
+      }
+    })();
+  </script>
 </body>
 </html>
