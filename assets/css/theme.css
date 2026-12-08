@@ -527,3 +527,466 @@ textarea {
   color: var(--text-muted);
   line-height: 1.45;
 }
+
+/* ==========================================================================
+ * Ekosistem Pengaturan Akun & Avatar Modal
+ * ========================================================================== */
+.avatar-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+  padding: 2px 6px 2px 2px;
+  border-radius: 999px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.avatar-trigger-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.account-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 9999;
+}
+
+.account-modal-backdrop.hidden {
+  display: none;
+}
+
+.account-modal-card {
+  width: 100%;
+  max-width: 640px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+}
+
+.account-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.account-modal-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--navy-dark);
+}
+
+.account-modal-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.account-close-btn {
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border: 1px solid var(--border-light);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.account-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px 0;
+  border-bottom: 1px solid var(--border-light);
+  overflow-x: auto;
+}
+
+.account-tab-btn {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.account-tab-btn.is-active {
+  color: var(--navy-dark);
+  border-bottom-color: var(--gold-dark);
+}
+
+.account-modal-body {
+  padding: 20px;
+}
+
+.account-tab-panel.hidden {
+  display: none;
+}
+
+.avatar-editor-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+}
+
+.avatar-large-preview {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.avatar-large-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-large-fallback {
+  font-weight: 700;
+  font-size: 1.4rem;
+  color: var(--navy-dark);
+}
+
+.avatar-editor-controls {
+  flex: 1;
+  min-width: 240px;
+}
+
+.avatar-help-text {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.avatar-status-box {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border: 1px solid var(--border-light);
+}
+
+.avatar-status-box.is-error {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+.avatar-status-box.is-success {
+  background: #f0fdf4;
+  color: #166534;
+  border-color: #bbf7d0;
+}
+
+.account-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.account-btn {
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-main);
+}
+
+.account-btn.is-primary {
+  background: var(--navy-dark);
+  color: #ffffff;
+  border-color: var(--navy-dark);
+}
+
+.account-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.account-placeholder-box {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.account-info-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  color: var(--text-main);
+}
+```[cite: 3]
+
+---
+
+### 2. Ganti Seluruh Isi `dashboard.html` Dengan Kode Lengkap Ini (Hanya Pakai `theme.css`)
+
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - SIM Administrasi Sekolah</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+  <main class="portal-main">
+    <div class="dash-shell">
+      <div class="card-box">
+        <header class="sdn-header">
+          <div class="sdn-brand">
+            <img
+              src="assets/img/logo-sdn02.png"
+              alt="Logo SD Negeri 02 Sungai Kunyit"
+              class="sdn-logo"
+            >
+            <div>
+              <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+              <h1 class="sdn-title">Dashboard SIM Administrasi Sekolah</h1>
+              <p class="sdn-subtitle">Portal pengelolaan administrasi terpadu &amp; akses modul aktif</p>
+            </div>
+          </div>
+
+          <div class="dash-session-bar">
+            <button
+              type="button"
+              id="btnOpenAccountModal"
+              class="avatar-trigger-btn"
+              title="Pengaturan Akun & Avatar"
+              aria-label="Buka pengaturan akun dan avatar"
+            >
+              <span class="avatar-circle-wrap">
+                <span class="avatar-inner">
+                  <img id="userAvatarImg" class="hidden" alt="Avatar pengguna">
+                  <span id="userAvatarFallback" class="avatar-fallback">PT</span>
+                </span>
+              </span>
+              <span class="dash-profile-meta">
+                <span id="userNameDisplay" class="dash-profile-name">Memuat...</span>
+                <span id="userMetaDisplay" class="dash-profile-sub">PTK</span>
+              </span>
+            </button>
+            <button type="button" id="btnLogout" class="btn-gold-sm">Keluar</button>
+          </div>
+        </header>
+
+        <div class="dash-content">
+          <div class="dash-info-banner">
+            <div>
+              <div class="dash-info-title">Selamat datang, <span id="welcomeName">Staf Sekolah</span></div>
+              <div class="dash-info-desc">Pilih modul administrasi yang tersedia untuk mulai bekerja.</div>
+            </div>
+            <div class="sync-status" id="sessionSyncInfo">
+              <span class="rw-spinner" id="dashSpinner"></span>
+              <span id="sessionSyncText">Memverifikasi sesi...</span>
+            </div>
+          </div>
+
+          <div id="menuGrid" class="menu-grid" aria-label="Daftar modul administrasi">
+            <div class="rw-loading-box">
+              <div class="rw-dual-spinner"></div>
+              <div class="rw-loading-title">Memuat modul dashboard...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal Ekosistem Pengaturan Akun -->
+  <div
+    id="accountSettingsModal"
+    class="account-modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="accountModalTitle"
+  >
+    <div class="account-modal-card">
+      <div class="account-modal-header">
+        <div>
+          <h2 id="accountModalTitle" class="account-modal-title">Pengaturan Akun</h2>
+          <p class="account-modal-subtitle">Kelola foto profil/avatar dan lihat menu pengaturan akun</p>
+        </div>
+        <button
+          type="button"
+          id="btnCloseAccountModal"
+          class="account-close-btn"
+          aria-label="Tutup pengaturan akun"
+        >&times;</button>
+      </div>
+
+      <div class="account-tabs" role="tablist" aria-label="Kategori pengaturan akun">
+        <button
+          type="button"
+          class="account-tab-btn is-active"
+          role="tab"
+          aria-selected="true"
+          data-account-tab="avatar"
+        >Avatar</button>
+        <button
+          type="button"
+          class="account-tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-account-tab="profil"
+        >Profil Akun</button>
+        <button
+          type="button"
+          class="account-tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-account-tab="keamanan"
+        >Keamanan</button>
+        <button
+          type="button"
+          class="account-tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-account-tab="preferensi"
+        >Preferensi</button>
+      </div>
+
+      <div class="account-modal-body">
+        <!-- Tab 1: Avatar (Aktif) -->
+        <section
+          id="accountTabAvatar"
+          class="account-tab-panel"
+          role="tabpanel"
+          data-account-panel="avatar"
+        >
+          <div class="avatar-editor-grid">
+            <div class="avatar-large-preview">
+              <img id="modalAvatarPreviewImg" class="hidden" alt="Pratinjau avatar">
+              <span id="modalAvatarPreviewFallback" class="avatar-large-fallback">PT</span>
+            </div>
+
+            <div class="avatar-editor-controls">
+              <input
+                type="file"
+                id="avatarFileInput"
+                accept="image/jpeg,image/png,image/webp"
+              >
+              <p class="avatar-help-text">
+                Format didukung: JPG, PNG, WebP. Gambar otomatis dipotong persegi dan disesuaikan ke ukuran <strong>256&times;256 px</strong> sebelum dikirim.
+              </p>
+            </div>
+          </div>
+
+          <div id="avatarModalStatus" class="avatar-status-box">
+            Pilih gambar baru untuk mengganti avatar atau klik reset untuk kembali ke avatar default.
+          </div>
+
+          <div class="account-actions-row">
+            <button type="button" id="btnSaveAvatar" class="account-btn is-primary" disabled>
+              Simpan Avatar
+            </button>
+            <button type="button" id="btnResetAvatar" class="account-btn">
+              Reset ke Default
+            </button>
+          </div>
+        </section>
+
+        <!-- Tab 2: Profil Akun (Placeholder Teks) -->
+        <section
+          id="accountTabProfil"
+          class="account-tab-panel hidden"
+          role="tabpanel"
+          data-account-panel="profil"
+        >
+          <div class="account-placeholder-box">
+            <strong>Profil &amp; Identitas Akun</strong>
+            <p class="avatar-help-text">
+              Menu ini disiapkan untuk menampilkan dan mengelola detail identitas pengguna (seperti Nama Lengkap, NIP, Jabatan, dan Username). Fitur pembaruan data profil akan dikembangkan pada tahap berikutnya.
+            </p>
+            <ul id="accountProfileSummaryList" class="account-info-list">
+              <li>Nama: <span id="summaryNama">-</span></li>
+              <li>Username: <span id="summaryUsername">-</span></li>
+              <li>Jabatan / Role: <span id="summaryRole">-</span></li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Tab 3: Keamanan (Placeholder Teks) -->
+        <section
+          id="accountTabKeamanan"
+          class="account-tab-panel hidden"
+          role="tabpanel"
+          data-account-panel="keamanan"
+        >
+          <div class="account-placeholder-box">
+            <strong>Keamanan &amp; Kata Sandi</strong>
+            <p class="avatar-help-text">
+              Menu ini disiapkan untuk pengaturan penggantian kata sandi dan informasi keamanan sesi akun. Fitur ini akan dikembangkan pada tahap berikutnya.
+            </p>
+          </div>
+        </section>
+
+        <!-- Tab 4: Preferensi (Placeholder Teks) -->
+        <section
+          id="accountTabPreferensi"
+          class="account-tab-panel hidden"
+          role="tabpanel"
+          data-account-panel="preferensi"
+        >
+          <div class="account-placeholder-box">
+            <strong>Preferensi Tampilan &amp; Notifikasi</strong>
+            <p class="avatar-help-text">
+              Menu ini disiapkan untuk pengaturan preferensi antarmuka dan perilaku dashboard pengguna. Fitur ini akan dikembangkan pada tahap berikutnya.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="portalFooter"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/footer.js"></script>
+  <script src="assets/js/dashboard.js"></script>
+  <script src="assets/js/account-settings.js"></script>
+</body>
+</html>
