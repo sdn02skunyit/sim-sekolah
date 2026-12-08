@@ -146,13 +146,39 @@
                 accept="image/jpeg,image/png,image/webp"
               >
               <p class="avatar-help-text">
-                Format didukung: JPG, PNG, WebP. Gambar otomatis dipotong persegi dan disesuaikan ke ukuran <strong>256&times;256 px</strong> sebelum dikirim.
+                Format didukung: JPG, PNG, WebP. Atur koordinat <strong>X</strong>, <strong>Y</strong> (0–100%), dan <strong>Zoom</strong> (1.0x–2.5x) agar posisi pas, lalu simpan dalam ukuran <strong>256&times;256 px</strong>.
               </p>
             </div>
           </div>
 
+          <div class="avatar-crop-controls">
+            <div class="avatar-crop-field">
+              <div class="avatar-crop-label">
+                <label for="cropXNum">Posisi X (%)</label>
+                <input type="number" id="cropXNum" class="avatar-crop-num" min="0" max="100" step="1" value="50">
+              </div>
+              <input type="range" id="cropXRange" class="avatar-crop-range" min="0" max="100" step="1" value="50">
+            </div>
+
+            <div class="avatar-crop-field">
+              <div class="avatar-crop-label">
+                <label for="cropYNum">Posisi Y (%)</label>
+                <input type="number" id="cropYNum" class="avatar-crop-num" min="0" max="100" step="1" value="50">
+              </div>
+              <input type="range" id="cropYRange" class="avatar-crop-range" min="0" max="100" step="1" value="50">
+            </div>
+
+            <div class="avatar-crop-field">
+              <div class="avatar-crop-label">
+                <label for="cropZoomNum">Zoom (x)</label>
+                <input type="number" id="cropZoomNum" class="avatar-crop-num" min="1" max="2.5" step="0.05" value="1">
+              </div>
+              <input type="range" id="cropZoomRange" class="avatar-crop-range" min="1" max="2.5" step="0.05" value="1">
+            </div>
+          </div>
+
           <div id="avatarModalStatus" class="avatar-status-box">
-            Pilih gambar baru untuk mengganti avatar atau klik reset untuk kembali ke avatar default.
+            Pilih gambar baru untuk mengatur posisi dan mengganti avatar, atau klik reset untuk kembali ke avatar default.
           </div>
 
           <div class="account-actions-row">
@@ -161,6 +187,9 @@
             </button>
             <button type="button" id="btnResetAvatar" class="account-btn">
               Reset ke Default
+            </button>
+            <button type="button" id="btnCenterCrop" class="account-btn">
+              Tengahkan (50, 50, 1x)
             </button>
           </div>
         </section>
