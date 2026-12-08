@@ -17,7 +17,7 @@
 
 body {
   margin: 0;
-  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: "Plus Jakarta Sans", "Segoe UI", Roboto, Arial, sans-serif;
   background: var(--bg-page);
   color: var(--text-main);
   font-size: 13px;
@@ -25,6 +25,13 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: "Plus Jakarta Sans", "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 .hidden {
@@ -135,6 +142,149 @@ body {
   color: #b91c1c;
   font-size: 12px;
   font-weight: 600;
+}
+
+/* ==========================================================================
+ * Komponen Form & Spinner Universal
+ * ========================================================================== */
+.field {
+  margin-bottom: 14px;
+}
+
+.field label {
+  display: block;
+  font-weight: 700;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+  color: var(--text-main);
+}
+
+.field input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1.5px solid #94a3b8;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--text-main);
+  background: #ffffff;
+}
+
+.field input:focus {
+  outline: none;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.14);
+}
+
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrap input {
+  padding-right: 40px;
+}
+
+.btn-toggle-pw {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.btn-toggle-pw:hover {
+  background: var(--bg-subtle);
+  color: var(--navy);
+}
+
+.btn-toggle-pw:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 1px;
+}
+
+.form-error-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 12px;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.form-error-inline svg {
+  flex-shrink: 0;
+}
+
+.mini-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(30, 58, 138, 0.22);
+  border-top-color: var(--navy);
+  border-right-color: var(--gold);
+  animation: miniSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes miniSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ==========================================================================
+ * Khusus Laman Login
+ * ========================================================================== */
+.login-wrap {
+  max-width: 441px;
+  margin: 24px auto;
+}
+
+.login-body {
+  padding: 22px;
+}
+
+.login-wrap .sdn-logo {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+
+.login-wrap .sdn-instansi {
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  margin-bottom: 3px;
+}
+
+.login-msg-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  width: 100%;
+  text-align: center;
+}
+
+.login-msg-inline:empty {
+  display: none;
 }
 
 /* ==========================================================================
@@ -367,9 +517,10 @@ body {
   color: var(--text-muted);
   line-height: 1.45;
 }
-```[cite: 6]
+```[cite: 8]
 
-Dan ini **`dashboard.html` lengkap** yang disesuaikan memakai *class* baru di `theme.css` tersebut tanpa blok `<style>` tambahan:
+### 2. `index.html` (Bersih — Gaya Universal Sudah Dipindah ke CSS)
+`<style>` di `index.html` dihapus sepenuhnya karena semua aturannya sudah dipindahkan ke `theme.css`, dan *link* Google Fonts **Plus Jakarta Sans** dipasang di `<head>`[cite: 9].
 
 ```html
 <!DOCTYPE html>
@@ -377,62 +528,66 @@ Dan ini **`dashboard.html` lengkap** yang disesuaikan memakai *class* baru di `t
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard - SIM Administrasi Sekolah</title>
+  <title>Login SIM Administrasi Sekolah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
 </head>
 <body>
   <main class="portal-main">
-    <div class="dash-shell">
-      <div class="card-box">
-        <header class="sdn-header">
-          <div class="sdn-brand">
-            <img
-              src="https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png"
-              alt="Logo SD Negeri 02 Sungai Kunyit"
-              class="sdn-logo"
-            >
-            <div>
-              <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
-              <h1 class="sdn-title">Dashboard SIM Administrasi Sekolah</h1>
-              <p class="sdn-subtitle">Portal pengelolaan administrasi terpadu &amp; akses modul aktif</p>
-            </div>
-          </div>
-
-          <div class="dash-session-bar">
-            <span class="avatar-circle-wrap" title="Profil Pengguna">
-              <span class="avatar-inner">
-                <img id="userAvatarImg" class="hidden" alt="Avatar pengguna">
-                <span id="userAvatarFallback" class="avatar-fallback">PT</span>
-              </span>
-            </span>
-            <div class="dash-profile-meta">
-              <div id="userNameDisplay" class="dash-profile-name">Memuat...</div>
-              <div id="userMetaDisplay" class="dash-profile-sub">PTK</div>
-            </div>
-            <button type="button" id="btnLogout" class="btn-gold-sm">Keluar</button>
-          </div>
-        </header>
-
-        <div class="dash-content">
-          <div class="dash-info-banner">
-            <div>
-              <div class="dash-info-title">Selamat datang, <span id="welcomeName">Staf Sekolah</span></div>
-              <div class="dash-info-desc">Pilih modul administrasi yang tersedia untuk mulai bekerja.</div>
-            </div>
-            <div class="sync-status" id="sessionSyncInfo">
-              <span class="rw-spinner" id="dashSpinner"></span>
-              <span id="sessionSyncText">Memverifikasi sesi...</span>
-            </div>
-          </div>
-
-          <div id="menuGrid" class="menu-grid" aria-label="Daftar modul administrasi">
-            <div class="rw-loading-box">
-              <div class="rw-dual-spinner"></div>
-              <div class="rw-loading-title">Memuat modul dashboard...</div>
-            </div>
-          </div>
+    <div class="login-wrap card-box">
+      <div class="sdn-header">
+        <div class="sdn-brand sdn-brand--center">
+          <img
+            src="https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png"
+            alt="Logo SD Negeri 02 Sungai Kunyit"
+            class="sdn-logo"
+          >
+          <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+          <div class="sdn-title">SIM Administrasi Sekolah</div>
+          <div class="sdn-subtitle">Aplikasi Pengelola Administrasi Terpadu</div>
         </div>
       </div>
+
+      <form id="loginForm" class="login-body">
+        <div class="field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" autocomplete="username" required placeholder="Contoh: betaria_sonata">
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-wrap">
+            <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="Masukkan password">
+            <button type="button" id="togglePassword" class="btn-toggle-pw" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password">
+              <svg id="iconEyeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="iconEyeClosed" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="errorBox" class="form-error-inline hidden" role="alert">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span id="errorText"></span>
+        </div>
+
+        <button type="submit" id="btnLogin" class="btn-primary">Masuk</button>
+
+        <div id="loginMsg" class="login-msg-inline" role="status" aria-live="polite"></div>
+      </form>
     </div>
   </main>
 
@@ -442,6 +597,129 @@ Dan ini **`dashboard.html` lengkap** yang disesuaikan memakai *class* baru di `t
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/footer.js"></script>
-  <script src="assets/js/dashboard.js"></script>
+  <script>
+    (function () {
+      let isSubmitting = false;
+
+      function setLoginStatus(msgEl, text, opts) {
+        if (!msgEl) return;
+        const options = opts || {};
+        msgEl.textContent = "";
+        msgEl.style.color = options.color || "#1e3a8a";
+
+        if (!text) return;
+
+        if (options.spinner) {
+          const spin = document.createElement("span");
+          spin.className = "mini-spinner";
+          spin.setAttribute("aria-hidden", "true");
+          msgEl.appendChild(spin);
+        }
+
+        const span = document.createElement("span");
+        span.textContent = text;
+        msgEl.appendChild(span);
+      }
+
+      async function initLoginPage() {
+        if (!window.PortalAuth || !window.PortalApi) return;
+
+        const form = document.getElementById("loginForm");
+        const usernameInput = document.getElementById("username");
+        const btn = document.getElementById("btnLogin");
+        const errBox = document.getElementById("errorBox");
+        const errText = document.getElementById("errorText");
+        const loginMsg = document.getElementById("loginMsg");
+        const pwInput = document.getElementById("password");
+        const togglePwBtn = document.getElementById("togglePassword");
+        const iconEyeOpen = document.getElementById("iconEyeOpen");
+        const iconEyeClosed = document.getElementById("iconEyeClosed");
+
+        function showError(msg) {
+          if (errText) errText.textContent = msg || "Gagal login.";
+          if (errBox) errBox.classList.remove("hidden");
+        }
+
+        function hideError() {
+          if (errText) errText.textContent = "";
+          if (errBox) errBox.classList.add("hidden");
+        }
+
+        if (window.PortalAuth.getToken() && window.PortalAuth.getUser()) {
+          setLoginStatus(loginMsg, "Memeriksa sesi aktif...", { spinner: true, color: "#1e3a8a" });
+          const existingUser = await window.PortalAuth.requireAuth(false);
+          if (existingUser) {
+            window.location.replace("dashboard.html");
+            return;
+          }
+          setLoginStatus(loginMsg, "");
+        }
+
+        if (togglePwBtn && pwInput) {
+          togglePwBtn.addEventListener("click", function () {
+            const isHidden = pwInput.type === "password";
+            pwInput.type = isHidden ? "text" : "password";
+            togglePwBtn.setAttribute("aria-pressed", String(isHidden));
+
+            const nextLabel = isHidden ? "Sembunyikan password" : "Tampilkan password";
+            togglePwBtn.setAttribute("aria-label", nextLabel);
+            togglePwBtn.setAttribute("title", nextLabel);
+
+            if (iconEyeOpen) iconEyeOpen.classList.toggle("hidden", isHidden);
+            if (iconEyeClosed) iconEyeClosed.classList.toggle("hidden", !isHidden);
+          });
+        }
+
+        if (!form) return;
+
+        form.addEventListener("submit", async function (e) {
+          e.preventDefault();
+          if (isSubmitting) return;
+
+          hideError();
+          setLoginStatus(loginMsg, "");
+
+          const username = usernameInput ? usernameInput.value.trim() : "";
+          const password = pwInput ? pwInput.value : "";
+
+          if (!username || !password) {
+            showError("Username dan password wajib diisi.");
+            return;
+          }
+
+          isSubmitting = true;
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = "Memeriksa kredensial...";
+          }
+          setLoginStatus(loginMsg, "Memeriksa kredensial...", { spinner: true, color: "#1e3a8a" });
+
+          try {
+            const res = await window.PortalApi.login(username, password);
+            if (!res || res.ok === false || !res.token) {
+              throw new Error((res && res.message) || "Username atau password salah.");
+            }
+
+            window.PortalAuth.saveSession(res.token, res.user || {});
+            window.location.replace("dashboard.html");
+          } catch (err) {
+            setLoginStatus(loginMsg, "");
+            showError((err && err.message) || "Gagal login.");
+            isSubmitting = false;
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = "Masuk";
+            }
+          }
+        });
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initLoginPage);
+      } else {
+        initLoginPage();
+      }
+    })();
+  </script>
 </body>
 </html>
