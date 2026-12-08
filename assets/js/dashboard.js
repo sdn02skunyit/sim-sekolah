@@ -109,17 +109,38 @@
     const grid = document.getElementById("menuGrid");
     if (!grid) return;
 
-    grid.innerHTML = MENU_ITEMS.map(function (item) {
-      return (
-        '<a class="menu-card" href="' + item.href + '" data-menu="' + item.id + '">' +
-          '<div class="menu-card-top">' +
-            '<span class="menu-badge">' + item.badge + "</span>" +
-          "</div>" +
-          '<div class="menu-title">' + item.title + "</div>" +
-          '<p class="menu-desc">' + item.desc + "</p>" +
-        "</a>"
-      );
-    }).join("");
+    const fragment = document.createDocumentFragment();
+
+    MENU_ITEMS.forEach(function (item) {
+      const card = document.createElement("a");
+      card.className = "menu-card";
+      card.href = item.href || "#";
+      card.dataset.menu = item.id || "";
+
+      const top = document.createElement("div");
+      top.className = "menu-card-top";
+
+      const badge = document.createElement("span");
+      badge.className = "menu-badge";
+      badge.textContent = item.badge || "Modul";
+      top.appendChild(badge);
+
+      const title = document.createElement("div");
+      title.className = "menu-title";
+      title.textContent = item.title || "";
+
+      const desc = document.createElement("p");
+      desc.className = "menu-desc";
+      desc.textContent = item.desc || "";
+
+      card.appendChild(top);
+      card.appendChild(title);
+      card.appendChild(desc);
+      fragment.appendChild(card);
+    });
+
+    grid.textContent = "";
+    grid.appendChild(fragment);
   }
 
   function bindLogout() {
@@ -155,7 +176,7 @@
       if (verifiedUser) {
         renderProfile(verifiedUser);
         setSyncStatus("Sesi terverifikasi", { spinner: false });
-      } else {
+      } else if (window.PortalAuth.getToken() && window.PortalAuth.getUser()) {
         setSyncStatus("Mode sesi lokal", { spinner: false });
       }
     } catch (err) {
