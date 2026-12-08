@@ -1,6 +1,5 @@
 (function () {
-  const DEFAULT_LOGO =
-    "https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png";
+  const DEFAULT_LOGO = "assets/img/logo-sdn02.png";
 
   const MENU_ITEMS = [
     {
