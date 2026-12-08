@@ -66,6 +66,7 @@
 
     const customUrl = String(user.avatarUrl || user.avatar_url || "").trim();
     imgEl.alt = "Avatar " + displayName;
+    imgEl.dataset.triedLogo = "";
 
     imgEl.onload = function () {
       imgEl.classList.remove("hidden");
@@ -183,6 +184,14 @@
       setSyncStatus("Verifikasi sesi tertunda", { spinner: false });
     }
   }
+
+  window.PortalDashboard = {
+    refreshUser: function (updatedUser) {
+      if (updatedUser) {
+        renderProfile(updatedUser);
+      }
+    }
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initDashboard);
