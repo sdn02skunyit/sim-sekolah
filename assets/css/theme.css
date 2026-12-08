@@ -1,7 +1,7 @@
 :root {
   --bg-page: #eef2f6;
   --bg-card: #ffffff;
-  --bg-subtle: #f1f5f9;
+  --bg-subtle: #f8fafc;
   --border: #cbd5e1;
   --border-light: #e2e8f0;
   --text-main: #0f172a;
@@ -9,7 +9,22 @@
   --navy: #1e3a8a;
   --navy-dark: #172554;
   --gold: #eab308;
-  --gold-bright: #fde047;
+  --gold-dark: #ca8a04;
+  --gold-light: #fde047;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 .hidden {
@@ -17,205 +32,121 @@
 }
 
 .portal-main {
-  min-height: 75vh;
-  padding: 20px 14px;
+  flex: 1;
+  padding: 24px 16px 32px;
 }
 
-/* Wadah utama full-width dalam batas kontainer portal */
-.portal-shell {
+.sdn-header {
+  background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+  color: #ffffff;
+  padding: 18px 22px;
+  border-bottom: 3.5px solid var(--gold);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.sdn-brand { display: flex; align-items: center; gap: 14px; }
+.sdn-brand--center { flex-direction: column; text-align: center; width: 100%; gap: 8px; }
+
+.sdn-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.28));
+}
+
+.sdn-instansi {
+  font-size: 16.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.75px;
+  color: var(--gold-light);
+  line-height: 1.25;
+}
+
+.sdn-title { margin: 2px 0 0; font-size: 15px; font-weight: 700; color: #ffffff; line-height: 1.3; }
+.sdn-subtitle { margin: 3px 0 0; font-size: 12px; color: #dbeafe; line-height: 1.35; }
+
+.sdn-portal-footer {
+  width: 100%;
+  margin-top: auto;
+  padding: 12px 20px;
+  background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+  border-top: 3px solid var(--gold);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.sdn-portal-footer strong { color: var(--gold-light); font-weight: 700; }
+.sdn-portal-footer__loc { color: #cbd5e1; font-size: 11px; }
+
+.card-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.09);
+  overflow: hidden;
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--navy-dark), var(--navy));
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+
+.btn-logout {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-logout:hover { background: rgba(220, 38, 38, 0.9); border-color: transparent; }
+
+.alert-error {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+ * Tambahan Khusus Dashboard SDN 02 (Tidak mengubah style login & footer)
+ * ========================================================================== */
+.dash-shell {
   max-width: 1180px;
   width: 100%;
   margin: 0 auto;
 }
 
-.card-box {
-  width: 100%;
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  border-radius: 10px;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
-  overflow: hidden;
-}
-
-/* Header & Topbar Biru-Emas SDN 02 */
-.sdn-topbar {
-  background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
-  color: #ffffff;
-  padding: 15px 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
-  border-bottom: 3.5px solid var(--gold);
-}
-
-.brand-block {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.sdn-logo {
-  width: 54px;
-  height: 54px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.topbar-title .instansi-name {
-  font-size: 18px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
-  color: var(--gold-bright);
-  line-height: 1.2;
-}
-
-.topbar-title h1,
-.topbar-title .sdn-title {
-  margin: 2px 0 2px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #ffffff;
-  line-height: 1.3;
-}
-
-.topbar-title p,
-.topbar-title .sdn-subtitle {
-  margin: 0;
-  font-size: 11.5px;
-  color: #dbeafe;
-  line-height: 1.35;
-}
-
-/* Form Login */
-.login-body {
-  padding: 24px 22px;
-}
-
-.field {
-  margin-bottom: 14px;
-}
-
-.field label {
-  display: block;
-  font-weight: 700;
-  font-size: 12.5px;
-  margin-bottom: 6px;
-  color: var(--text-main);
-}
-
-.field input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1.5px solid #94a3b8;
-  border-radius: 7px;
-  font-size: 13.5px;
-  color: var(--text-main);
-  background: #ffffff;
-  box-sizing: border-box;
-}
-
-.field input:focus {
-  outline: none;
-  border-color: var(--navy);
-  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.14);
-}
-
-.password-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.password-wrap input {
-  padding-right: 40px;
-}
-
-.btn-toggle-pw {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.btn-toggle-pw:hover {
-  background: var(--bg-subtle);
-  color: var(--navy);
-}
-
-.btn-toggle-pw:focus-visible {
-  outline: 2px solid var(--navy);
-  outline-offset: 1px;
-}
-
-.form-error-inline {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 2px 0 12px;
-  color: #dc2626;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.form-error-inline svg {
-  flex-shrink: 0;
-}
-
-.btn-primary {
-  width: 100%;
-  padding: 10px 16px;
-  border: none;
-  border-radius: 7px;
-  background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-  border-bottom: 2.5px solid var(--gold);
-}
-
-.btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-
-.btn-primary:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.btn-gold-sm {
-  background: var(--gold);
-  color: var(--sdn-navy-dark, #172554);
-  border: none;
-  padding: 6px 11px;
-  border-radius: 5px;
-  font-size: 11.5px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.btn-gold-sm:hover {
-  background: #facc15;
-}
-
-/* Bar Profil & Avatar Lingkaran di Dashboard */
-.session-bar {
+.dash-session-bar {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -267,33 +198,47 @@
   font-weight: 800;
   font-size: 12px;
   letter-spacing: 0.4px;
-  color: var(--gold-bright);
+  color: var(--gold-light);
   user-select: none;
 }
 
-.profile-meta {
+.dash-profile-meta {
   line-height: 1.25;
   margin-right: 4px;
 }
 
-.profile-name {
+.dash-profile-name {
   font-size: 13px;
   font-weight: 800;
   color: #ffffff;
 }
 
-.profile-sub {
+.dash-profile-sub {
   font-size: 11px;
-  color: #fef08a;
+  color: var(--gold-light);
   font-weight: 600;
 }
 
-/* Konten & Banner Dashboard */
+.btn-gold-sm {
+  background: var(--gold);
+  color: var(--navy-dark);
+  border: none;
+  padding: 6px 11px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn-gold-sm:hover {
+  background: var(--gold-light);
+}
+
 .dash-content {
   padding: 20px;
 }
 
-.info-banner {
+.dash-info-banner {
   background: #eff6ff;
   border: 1px solid #bfdbfe;
   border-left: 4px solid var(--navy);
@@ -307,19 +252,18 @@
   gap: 10px;
 }
 
-.info-banner .title {
+.dash-info-title {
   font-weight: 800;
   color: var(--navy-dark);
   font-size: 13px;
   margin-bottom: 2px;
 }
 
-.info-banner .desc {
+.dash-info-desc {
   font-size: 12px;
   color: var(--text-muted);
 }
 
-/* Animasi Lingkaran Memuat */
 .sync-status {
   display: inline-flex;
   align-items: center;
@@ -374,7 +318,6 @@
   color: var(--navy-dark);
 }
 
-/* Grid Menu Modul */
 .menu-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -424,3 +367,81 @@
   color: var(--text-muted);
   line-height: 1.45;
 }
+```[cite: 6]
+
+Dan ini **`dashboard.html` lengkap** yang disesuaikan memakai *class* baru di `theme.css` tersebut tanpa blok `<style>` tambahan:
+
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - SIM Administrasi Sekolah</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+  <main class="portal-main">
+    <div class="dash-shell">
+      <div class="card-box">
+        <header class="sdn-header">
+          <div class="sdn-brand">
+            <img
+              src="https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png"
+              alt="Logo SD Negeri 02 Sungai Kunyit"
+              class="sdn-logo"
+            >
+            <div>
+              <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+              <h1 class="sdn-title">Dashboard SIM Administrasi Sekolah</h1>
+              <p class="sdn-subtitle">Portal pengelolaan administrasi terpadu &amp; akses modul aktif</p>
+            </div>
+          </div>
+
+          <div class="dash-session-bar">
+            <span class="avatar-circle-wrap" title="Profil Pengguna">
+              <span class="avatar-inner">
+                <img id="userAvatarImg" class="hidden" alt="Avatar pengguna">
+                <span id="userAvatarFallback" class="avatar-fallback">PT</span>
+              </span>
+            </span>
+            <div class="dash-profile-meta">
+              <div id="userNameDisplay" class="dash-profile-name">Memuat...</div>
+              <div id="userMetaDisplay" class="dash-profile-sub">PTK</div>
+            </div>
+            <button type="button" id="btnLogout" class="btn-gold-sm">Keluar</button>
+          </div>
+        </header>
+
+        <div class="dash-content">
+          <div class="dash-info-banner">
+            <div>
+              <div class="dash-info-title">Selamat datang, <span id="welcomeName">Staf Sekolah</span></div>
+              <div class="dash-info-desc">Pilih modul administrasi yang tersedia untuk mulai bekerja.</div>
+            </div>
+            <div class="sync-status" id="sessionSyncInfo">
+              <span class="rw-spinner" id="dashSpinner"></span>
+              <span id="sessionSyncText">Memverifikasi sesi...</span>
+            </div>
+          </div>
+
+          <div id="menuGrid" class="menu-grid" aria-label="Daftar modul administrasi">
+            <div class="rw-loading-box">
+              <div class="rw-dual-spinner"></div>
+              <div class="rw-loading-title">Memuat modul dashboard...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="portalFooter"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/footer.js"></script>
+  <script src="assets/js/dashboard.js"></script>
+</body>
+</html>
