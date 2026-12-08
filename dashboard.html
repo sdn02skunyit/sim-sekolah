@@ -4,46 +4,49 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard - SIM Administrasi Sekolah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
 </head>
 <body>
   <main class="portal-main">
-    <div class="portal-shell">
+    <div class="dash-shell">
       <div class="card-box">
-        <header class="sdn-topbar">
-          <div class="brand-block">
+        <header class="sdn-header">
+          <div class="sdn-brand">
             <img
               src="https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png"
               alt="Logo SD Negeri 02 Sungai Kunyit"
               class="sdn-logo"
             >
-            <div class="topbar-title">
-              <div class="instansi-name">SD NEGERI 02 SUNGAI KUNYIT</div>
-              <h1>Dashboard SIM Administrasi Sekolah</h1>
-              <p>Portal pengelolaan administrasi terpadu &amp; akses modul aktif</p>
+            <div>
+              <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+              <h1 class="sdn-title">Dashboard SIM Administrasi Sekolah</h1>
+              <p class="sdn-subtitle">Portal pengelolaan administrasi terpadu &amp; akses modul aktif</p>
             </div>
           </div>
 
-          <div class="session-bar">
+          <div class="dash-session-bar">
             <span class="avatar-circle-wrap" title="Profil Pengguna">
               <span class="avatar-inner">
                 <img id="userAvatarImg" class="hidden" alt="Avatar pengguna">
                 <span id="userAvatarFallback" class="avatar-fallback">PT</span>
               </span>
             </span>
-            <div class="profile-meta">
-              <div id="userNameDisplay" class="profile-name">Memuat...</div>
-              <div id="userMetaDisplay" class="profile-sub">PTK</div>
+            <div class="dash-profile-meta">
+              <div id="userNameDisplay" class="dash-profile-name">Memuat...</div>
+              <div id="userMetaDisplay" class="dash-profile-sub">PTK</div>
             </div>
             <button type="button" id="btnLogout" class="btn-gold-sm">Keluar</button>
           </div>
         </header>
 
         <div class="dash-content">
-          <div class="info-banner">
+          <div class="dash-info-banner">
             <div>
-              <div class="title">Selamat datang, <span id="welcomeName">Staf Sekolah</span></div>
-              <div class="desc">Pilih modul administrasi yang tersedia untuk mulai bekerja.</div>
+              <div class="dash-info-title">Selamat datang, <span id="welcomeName">Staf Sekolah</span></div>
+              <div class="dash-info-desc">Pilih modul administrasi yang tersedia untuk mulai bekerja.</div>
             </div>
             <div class="sync-status" id="sessionSyncInfo">
               <span class="rw-spinner" id="dashSpinner"></span>
