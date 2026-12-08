@@ -115,10 +115,20 @@ textarea {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
 .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+
+.btn-primary .mini-spinner {
+  border-color: rgba(255, 255, 255, 0.25);
+  border-top-color: var(--gold-light);
+  border-right-color: var(--gold);
+}
 
 .btn-logout {
   background: rgba(255, 255, 255, 0.14);
@@ -517,208 +527,3 @@ textarea {
   color: var(--text-muted);
   line-height: 1.45;
 }
-```[cite: 5]
-
-### 2. `index.html` (sama dengan `index_3.html` yang sudah bersih)
-
-```html
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login SIM Administrasi Sekolah</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/theme.css">
-</head>
-<body>
-  <main class="portal-main">
-    <div class="login-wrap card-box">
-      <div class="sdn-header">
-        <div class="sdn-brand sdn-brand--center">
-          <img
-            src="https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png"
-            alt="Logo SD Negeri 02 Sungai Kunyit"
-            class="sdn-logo"
-          >
-          <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
-          <div class="sdn-title">SIM Administrasi Sekolah</div>
-          <div class="sdn-subtitle">Aplikasi Pengelola Administrasi Terpadu</div>
-        </div>
-      </div>
-
-      <form id="loginForm" class="login-body">
-        <div class="field">
-          <label for="username">Username</label>
-          <input type="text" id="username" name="username" autocomplete="username" required placeholder="Contoh: betaria_sonata">
-        </div>
-
-        <div class="field">
-          <label for="password">Password</label>
-          <div class="password-wrap">
-            <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="Masukkan password">
-            <button type="button" id="togglePassword" class="btn-toggle-pw" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password">
-              <svg id="iconEyeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
-              <svg id="iconEyeClosed" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
-                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
-                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
-                <line x1="1" y1="1" x2="23" y2="23"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <div id="errorBox" class="form-error-inline hidden" role="alert">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="8" x2="12" y2="12"></line>
-            <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"></circle>
-          </svg>
-          <span id="errorText"></span>
-        </div>
-
-        <button type="submit" id="btnLogin" class="btn-primary">Masuk</button>
-
-        <div id="loginMsg" class="login-msg-inline" role="status" aria-live="polite"></div>
-      </form>
-    </div>
-  </main>
-
-  <div id="portalFooter"></div>
-
-  <script src="assets/js/config.js"></script>
-  <script src="assets/js/api.js"></script>
-  <script src="assets/js/auth.js"></script>
-  <script src="assets/js/footer.js"></script>
-  <script>
-    (function () {
-      let isSubmitting = false;
-
-      function setLoginStatus(msgEl, text, opts) {
-        if (!msgEl) return;
-        const options = opts || {};
-        msgEl.textContent = "";
-        msgEl.style.color = options.color || "#1e3a8a";
-
-        if (!text) return;
-
-        if (options.spinner) {
-          const spin = document.createElement("span");
-          spin.className = "mini-spinner";
-          spin.setAttribute("aria-hidden", "true");
-          msgEl.appendChild(spin);
-        }
-
-        const span = document.createElement("span");
-        span.textContent = text;
-        msgEl.appendChild(span);
-      }
-
-      async function initLoginPage() {
-        if (!window.PortalAuth || !window.PortalApi) return;
-
-        const form = document.getElementById("loginForm");
-        const usernameInput = document.getElementById("username");
-        const btn = document.getElementById("btnLogin");
-        const errBox = document.getElementById("errorBox");
-        const errText = document.getElementById("errorText");
-        const loginMsg = document.getElementById("loginMsg");
-        const pwInput = document.getElementById("password");
-        const togglePwBtn = document.getElementById("togglePassword");
-        const iconEyeOpen = document.getElementById("iconEyeOpen");
-        const iconEyeClosed = document.getElementById("iconEyeClosed");
-
-        function showError(msg) {
-          if (errText) errText.textContent = msg || "Gagal login.";
-          if (errBox) errBox.classList.remove("hidden");
-        }
-
-        function hideError() {
-          if (errText) errText.textContent = "";
-          if (errBox) errBox.classList.add("hidden");
-        }
-
-        if (window.PortalAuth.getToken() && window.PortalAuth.getUser()) {
-          setLoginStatus(loginMsg, "Memeriksa sesi aktif...", { spinner: true, color: "#1e3a8a" });
-          const existingUser = await window.PortalAuth.requireAuth(false);
-          if (existingUser) {
-            window.location.replace("dashboard.html");
-            return;
-          }
-          setLoginStatus(loginMsg, "");
-        }
-
-        if (togglePwBtn && pwInput) {
-          togglePwBtn.addEventListener("click", function () {
-            const isHidden = pwInput.type === "password";
-            pwInput.type = isHidden ? "text" : "password";
-            togglePwBtn.setAttribute("aria-pressed", String(isHidden));
-
-            const nextLabel = isHidden ? "Sembunyikan password" : "Tampilkan password";
-            togglePwBtn.setAttribute("aria-label", nextLabel);
-            togglePwBtn.setAttribute("title", nextLabel);
-
-            if (iconEyeOpen) iconEyeOpen.classList.toggle("hidden", isHidden);
-            if (iconEyeClosed) iconEyeClosed.classList.toggle("hidden", !isHidden);
-          });
-        }
-
-        if (!form) return;
-
-        form.addEventListener("submit", async function (e) {
-          e.preventDefault();
-          if (isSubmitting) return;
-
-          hideError();
-          setLoginStatus(loginMsg, "");
-
-          const username = usernameInput ? usernameInput.value.trim() : "";
-          const password = pwInput ? pwInput.value : "";
-
-          if (!username || !password) {
-            showError("Username dan password wajib diisi.");
-            return;
-          }
-
-          isSubmitting = true;
-          if (btn) {
-            btn.disabled = true;
-            btn.textContent = "Memeriksa kredensial...";
-          }
-          setLoginStatus(loginMsg, "Memeriksa kredensial...", { spinner: true, color: "#1e3a8a" });
-
-          try {
-            const res = await window.PortalApi.login(username, password);
-            if (!res || res.ok === false || !res.token) {
-              throw new Error((res && res.message) || "Username atau password salah.");
-            }
-
-            window.PortalAuth.saveSession(res.token, res.user || {});
-            window.location.replace("dashboard.html");
-          } catch (err) {
-            setLoginStatus(loginMsg, "");
-            showError((err && err.message) || "Gagal login.");
-            isSubmitting = false;
-            if (btn) {
-              btn.disabled = false;
-              btn.textContent = "Masuk";
-            }
-          }
-        });
-      }
-
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initLoginPage);
-      } else {
-        initLoginPage();
-      }
-    })();
-  </script>
-</body>
-</html>
