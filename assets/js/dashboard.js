@@ -35,9 +35,17 @@
     }
   ];
 
+  let sourceBitmap = null;
   let pendingBase64 = "";
   let pendingFileName = "";
   let isAccountBusy = false;
+  let cropState = { x: 50, y: 50, zoom: 1 };
+
+  function clamp(val, min, max, fallback) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.min(max, Math.max(min, num));
+  }
 
   function getInitials(name) {
     const parts = String(name || "PTK").trim().split(/\s+/).filter(Boolean);
@@ -58,6 +66,13 @@
       return window.PortalAuth.getToken() || "";
     }
     return "";
+  }
+
+  function clearSourceBitmap() {
+    if (sourceBitmap && typeof sourceBitmap.close === "function") {
+      sourceBitmap.close();
+    }
+    sourceBitmap = null;
   }
 
   function setSyncStatus(text, options) {
@@ -184,13 +199,91 @@
     const fileInput = document.getElementById("avatarFileInput");
     const saveBtn = document.getElementById("btnSaveAvatar");
     const resetBtn = document.getElementById("btnResetAvatar");
+    const centerBtn = document.getElementById("btnCenterCrop");
     const closeBtn = document.getElementById("btnCloseAccountModal");
+    const inputs = document.querySelectorAll(".avatar-crop-num, .avatar-crop-range");
 
     if (fileInput) fileInput.disabled = isAccountBusy;
     if (resetBtn) resetBtn.disabled = isAccountBusy;
+    if (centerBtn) centerBtn.disabled = isAccountBusy;
     if (closeBtn) closeBtn.disabled = isAccountBusy;
     if (saveBtn) {
       saveBtn.disabled = isAccountBusy || !pendingBase64;
+    }
+    inputs.forEach(function (el) {
+      el.disabled = isAccountBusy || !sourceBitmap;
+    });
+  }
+
+  function syncCropInputs() {
+    const xNum = document.getElementById("cropXNum");
+    const xRange = document.getElementById("cropXRange");
+    const yNum = document.getElementById("cropYNum");
+    const yRange = document.getElementById("cropYRange");
+    const zNum = document.getElementById("cropZoomNum");
+    const zRange = document.getElementById("cropZoomRange");
+
+    const xVal = Math.round(cropState.x);
+    const yVal = Math.round(cropState.y);
+    const zVal = Number(cropState.zoom.toFixed(2));
+
+    if (xNum) xNum.value = String(xVal);
+    if (xRange) xRange.value = String(xVal);
+    if (yNum) yNum.value = String(yVal);
+    if (yRange) yRange.value = String(yVal);
+    if (zNum) zNum.value = String(zVal);
+    if (zRange) zRange.value = String(zVal);
+  }
+
+  function renderCroppedDataUrl(bitmap, state) {
+    const canvas = document.createElement("canvas");
+    canvas.width = AVATAR_SIZE;
+    canvas.height = AVATAR_SIZE;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Kanvas browser tidak tersedia.");
+    }
+
+    const zoom = clamp(state.zoom, 1, 2.5, 1);
+    const xRatio = clamp(state.x, 0, 100, 50) / 100;
+    const yRatio = clamp(state.y, 0, 100, 50) / 100;
+
+    const baseSide = Math.min(bitmap.width, bitmap.height);
+    const cropSize = baseSide / zoom;
+    const maxOffsetX = Math.max(0, bitmap.width - cropSize);
+    const maxOffsetY = Math.max(0, bitmap.height - cropSize);
+
+    const sx = maxOffsetX * xRatio;
+    const sy = maxOffsetY * yRatio;
+
+    ctx.drawImage(bitmap, sx, sy, cropSize, cropSize, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+    return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+  }
+
+  function refreshCropPreview() {
+    if (!sourceBitmap) return;
+    pendingBase64 = renderCroppedDataUrl(sourceBitmap, cropState);
+    renderModalPreview(getCurrentUser(), pendingBase64);
+    const saveBtn = document.getElementById("btnSaveAvatar");
+    if (saveBtn) saveBtn.disabled = isAccountBusy || !pendingBase64;
+  }
+
+  function updateCropValue(field, rawValue) {
+    if (field === "x") {
+      cropState.x = clamp(rawValue, 0, 100, 50);
+    } else if (field === "y") {
+      cropState.y = clamp(rawValue, 0, 100, 50);
+    } else if (field === "zoom") {
+      cropState.zoom = clamp(rawValue, 1, 2.5, 1);
+    }
+    syncCropInputs();
+    if (sourceBitmap) {
+      refreshCropPreview();
+      setAccountStatus(
+        "Posisi X: " + Math.round(cropState.x) + "%, Y: " + Math.round(cropState.y) + "%, Zoom: " + cropState.zoom.toFixed(2) + "x.",
+        "neutral"
+      );
     }
   }
 
@@ -272,8 +365,11 @@
     const modal = document.getElementById("accountSettingsModal");
     if (!modal) return;
 
+    clearSourceBitmap();
     pendingBase64 = "";
     pendingFileName = "";
+    cropState = { x: 50, y: 50, zoom: 1 };
+    syncCropInputs();
 
     const fileInput = document.getElementById("avatarFileInput");
     if (fileInput) fileInput.value = "";
@@ -281,7 +377,7 @@
     const user = getCurrentUser();
     renderModalPreview(user);
     renderAccountSummary(user);
-    setAccountStatus("Pilih gambar baru untuk mengganti avatar atau klik reset untuk kembali ke avatar default.", "neutral");
+    setAccountStatus("Pilih gambar baru untuk mengatur posisi dan mengganti avatar, atau klik reset untuk kembali ke avatar default.", "neutral");
     setAccountBusy(false);
 
     switchAccountTab(initialTab || "avatar");
@@ -290,12 +386,13 @@
 
   function closeAccountModal() {
     if (isAccountBusy) return;
+    clearSourceBitmap();
     const modal = document.getElementById("accountSettingsModal");
     if (!modal) return;
     modal.classList.add("hidden");
   }
 
-  async function resizeImageFile(file) {
+  async function loadImageBitmap(file) {
     const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
     const mime = String(file.type || "").toLowerCase();
 
@@ -307,28 +404,7 @@
       throw new Error("Ukuran file melebihi batas 5 MB.");
     }
 
-    const bitmap = await createImageBitmap(file);
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = AVATAR_SIZE;
-      canvas.height = AVATAR_SIZE;
-
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        throw new Error("Kanvas browser tidak tersedia.");
-      }
-
-      const side = Math.min(bitmap.width, bitmap.height);
-      const sx = Math.floor((bitmap.width - side) / 2);
-      const sy = Math.floor((bitmap.height - side) / 2);
-
-      ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
-      return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
-    } finally {
-      if (typeof bitmap.close === "function") {
-        bitmap.close();
-      }
-    }
+    return await createImageBitmap(file);
   }
 
   async function postAvatarAction(payload) {
@@ -381,15 +457,19 @@
     if (!file) return;
 
     setAccountBusy(true);
-    setAccountStatus("Memproses dan menyesuaikan ukuran gambar (256x256)...", "neutral");
+    setAccountStatus("Memuat gambar dan menyiapkan pratinjau...", "neutral");
 
     try {
-      const dataUrl = await resizeImageFile(file);
-      pendingBase64 = dataUrl;
+      clearSourceBitmap();
+      sourceBitmap = await loadImageBitmap(file);
       pendingFileName = file.name || "avatar.jpg";
-      renderModalPreview(getCurrentUser(), dataUrl);
-      setAccountStatus("Gambar siap disimpan. Klik 'Simpan Avatar' untuk mengunggah.", "neutral");
+      cropState = { x: 50, y: 50, zoom: 1 };
+      syncCropInputs();
+      pendingBase64 = renderCroppedDataUrl(sourceBitmap, cropState);
+      renderModalPreview(getCurrentUser(), pendingBase64);
+      setAccountStatus("Gambar dimuat. Sesuaikan X, Y, atau Zoom bila perlu, lalu klik 'Simpan Avatar'.", "neutral");
     } catch (err) {
+      clearSourceBitmap();
       pendingBase64 = "";
       pendingFileName = "";
       setAccountStatus(err.message || "Gagal memproses gambar.", "error");
@@ -408,7 +488,7 @@
     }
 
     setAccountBusy(true);
-    setAccountStatus("Mengunggah avatar ke Google Drive...", "neutral");
+    setAccountStatus("Mengunggah avatar hasil crop ke Google Drive...", "neutral");
 
     try {
       const response = await postAvatarAction({
@@ -424,6 +504,7 @@
       }
 
       const finalUrl = String(response.avatarUrl || "").trim();
+      clearSourceBitmap();
       pendingBase64 = "";
       pendingFileName = "";
 
@@ -461,8 +542,11 @@
         throw new Error((response && response.message) || "Reset avatar gagal.");
       }
 
+      clearSourceBitmap();
       pendingBase64 = "";
       pendingFileName = "";
+      cropState = { x: 50, y: 50, zoom: 1 };
+      syncCropInputs();
 
       const fileInput = document.getElementById("avatarFileInput");
       if (fileInput) fileInput.value = "";
@@ -476,6 +560,27 @@
     }
   }
 
+  function bindCropPair(numId, rangeId, field) {
+    const numEl = document.getElementById(numId);
+    const rangeEl = document.getElementById(rangeId);
+
+    if (rangeEl) {
+      rangeEl.addEventListener("input", function () {
+        updateCropValue(field, rangeEl.value);
+      });
+    }
+
+    if (numEl) {
+      numEl.addEventListener("input", function () {
+        if (numEl.value === "") return;
+        updateCropValue(field, numEl.value);
+      });
+      numEl.addEventListener("change", function () {
+        updateCropValue(field, numEl.value);
+      });
+    }
+  }
+
   function bindAccountEvents() {
     const openBtn = document.getElementById("btnOpenAccountModal");
     const closeBtn = document.getElementById("btnCloseAccountModal");
@@ -483,6 +588,7 @@
     const fileInput = document.getElementById("avatarFileInput");
     const saveBtn = document.getElementById("btnSaveAvatar");
     const resetBtn = document.getElementById("btnResetAvatar");
+    const centerBtn = document.getElementById("btnCenterCrop");
 
     if (openBtn) {
       openBtn.addEventListener("click", function () {
@@ -517,6 +623,21 @@
         switchAccountTab(key);
       });
     });
+
+    bindCropPair("cropXNum", "cropXRange", "x");
+    bindCropPair("cropYNum", "cropYRange", "y");
+    bindCropPair("cropZoomNum", "cropZoomRange", "zoom");
+
+    if (centerBtn) {
+      centerBtn.addEventListener("click", function () {
+        cropState = { x: 50, y: 50, zoom: 1 };
+        syncCropInputs();
+        if (sourceBitmap) {
+          refreshCropPreview();
+          setAccountStatus("Posisi dikembalikan ke tengah (X: 50%, Y: 50%, Zoom: 1.00x).", "neutral");
+        }
+      });
+    }
 
     if (fileInput) {
       fileInput.addEventListener("change", handleAvatarFileSelected);
