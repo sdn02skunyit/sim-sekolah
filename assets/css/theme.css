@@ -264,8 +264,8 @@ textarea {
 
 .login-wrap .sdn-instansi {
   font-weight: 800;
-  font-size: 17px;
-  letter-spacing: 0.02em;
+  font-size: 18.5px;
+  letter-spacing: 0.03em;
   line-height: 1.25;
   margin-bottom: 3px;
 }
@@ -517,10 +517,9 @@ textarea {
   color: var(--text-muted);
   line-height: 1.45;
 }
-```[cite: 8]
+```[cite: 5]
 
-### 2. `index.html` (Bersih — Gaya Universal Sudah Dipindah ke CSS)
-`<style>` di `index.html` dihapus sepenuhnya karena semua aturannya sudah dipindahkan ke `theme.css`, dan *link* Google Fonts **Plus Jakarta Sans** dipasang di `<head>`[cite: 9].
+### 2. `index.html` (sama dengan `index_3.html` yang sudah bersih)
 
 ```html
 <!DOCTYPE html>
@@ -723,3 +722,6 @@ textarea {
   </script>
 </body>
 </html>
+```[cite: 6]
+
+Apakah ukuran `18.5px` dan ketebalan `800` untuk tulisan **"SD NEGERI 02 SUNGAI KUNYIT"** sudah pas di tampilanmu, atau perlu dinaikkan/diturunkan lagi?
