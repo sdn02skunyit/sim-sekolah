@@ -40,6 +40,20 @@
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
+  function setSyncStatus(text, options) {
+    const opts = options || {};
+    const textEl = document.getElementById("sessionSyncText");
+    const spinnerEl = document.getElementById("dashSpinner");
+
+    if (textEl && typeof text === "string") {
+      textEl.textContent = text;
+    }
+
+    if (spinnerEl) {
+      spinnerEl.classList.toggle("hidden", opts.spinner === false);
+    }
+  }
+
   function renderAvatar(user) {
     const imgEl = document.getElementById("userAvatarImg");
     const fallbackEl = document.getElementById("userAvatarFallback");
@@ -135,10 +149,18 @@
     renderProfile(cachedUser);
     renderMenus();
     bindLogout();
+    setSyncStatus("Memverifikasi sesi...", { spinner: true });
 
-    const verifiedUser = await window.PortalAuth.requireAuth(true);
-    if (verifiedUser) {
-      renderProfile(verifiedUser);
+    try {
+      const verifiedUser = await window.PortalAuth.requireAuth(true);
+      if (verifiedUser) {
+        renderProfile(verifiedUser);
+        setSyncStatus("Sesi terverifikasi", { spinner: false });
+      } else {
+        setSyncStatus("Mode sesi lokal", { spinner: false });
+      }
+    } catch (err) {
+      setSyncStatus("Verifikasi sesi tertunda", { spinner: false });
     }
   }
 
