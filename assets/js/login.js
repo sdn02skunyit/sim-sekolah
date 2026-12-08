@@ -1,6 +1,43 @@
 (function () {
   let isSubmitting = false;
 
+  function setLoginStatus(msgEl, text, opts) {
+    if (!msgEl) return;
+    const options = opts || {};
+    msgEl.textContent = "";
+    msgEl.style.color = options.color || "#1e3a8a";
+
+    if (!text) return;
+
+    if (options.spinner) {
+      const spin = document.createElement("span");
+      spin.className = "mini-spinner";
+      spin.setAttribute("aria-hidden", "true");
+      msgEl.appendChild(spin);
+    }
+
+    const span = document.createElement("span");
+    span.textContent = text;
+    msgEl.appendChild(span);
+  }
+
+  function setButtonLoading(buttonEl, isLoading, labelText) {
+    if (!buttonEl) return;
+    buttonEl.disabled = Boolean(isLoading);
+    buttonEl.textContent = "";
+
+    if (isLoading) {
+      const spin = document.createElement("span");
+      spin.className = "mini-spinner";
+      spin.setAttribute("aria-hidden", "true");
+      buttonEl.appendChild(spin);
+    }
+
+    const label = document.createElement("span");
+    label.textContent = labelText;
+    buttonEl.appendChild(label);
+  }
+
   async function initLoginPage() {
     if (!window.PortalAuth || !window.PortalApi) return;
 
@@ -9,6 +46,7 @@
     const btn = document.getElementById("btnLogin");
     const errBox = document.getElementById("errorBox");
     const errText = document.getElementById("errorText");
+    const loginMsg = document.getElementById("loginMsg");
     const pwInput = document.getElementById("password");
     const togglePwBtn = document.getElementById("togglePassword");
     const iconEyeOpen = document.getElementById("iconEyeOpen");
@@ -24,13 +62,22 @@
       if (errBox) errBox.classList.add("hidden");
     }
 
-    // Cek hanya jika sudah ada token di sessionStorage (hindari request checkSession yang tidak perlu)
+    if (usernameInput) {
+      usernameInput.addEventListener("input", hideError);
+    }
+
+    if (pwInput) {
+      pwInput.addEventListener("input", hideError);
+    }
+
     if (window.PortalAuth.getToken() && window.PortalAuth.getUser()) {
+      setLoginStatus(loginMsg, "Memeriksa sesi aktif...", { spinner: true, color: "#1e3a8a" });
       const existingUser = await window.PortalAuth.requireAuth(false);
       if (existingUser) {
         window.location.replace("dashboard.html");
         return;
       }
+      setLoginStatus(loginMsg, "");
     }
 
     if (togglePwBtn && pwInput) {
@@ -55,6 +102,7 @@
       if (isSubmitting) return;
 
       hideError();
+      setLoginStatus(loginMsg, "");
 
       const username = usernameInput ? usernameInput.value.trim() : "";
       const password = pwInput ? pwInput.value : "";
@@ -65,10 +113,7 @@
       }
 
       isSubmitting = true;
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Memeriksa kredensial...";
-      }
+      setButtonLoading(btn, true, "Sedang masuk...");
 
       try {
         const res = await window.PortalApi.login(username, password);
@@ -79,12 +124,10 @@
         window.PortalAuth.saveSession(res.token, res.user || {});
         window.location.replace("dashboard.html");
       } catch (err) {
+        setLoginStatus(loginMsg, "");
         showError((err && err.message) || "Gagal login.");
         isSubmitting = false;
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Masuk";
-        }
+        setButtonLoading(btn, false, "Masuk");
       }
     });
   }
