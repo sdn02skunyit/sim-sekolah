@@ -96,6 +96,23 @@
         msgEl.appendChild(span);
       }
 
+      function setButtonLoading(buttonEl, isLoading, labelText) {
+        if (!buttonEl) return;
+        buttonEl.disabled = Boolean(isLoading);
+        buttonEl.textContent = "";
+
+        if (isLoading) {
+          const spin = document.createElement("span");
+          spin.className = "mini-spinner";
+          spin.setAttribute("aria-hidden", "true");
+          buttonEl.appendChild(spin);
+        }
+
+        const label = document.createElement("span");
+        label.textContent = labelText;
+        buttonEl.appendChild(label);
+      }
+
       async function initLoginPage() {
         if (!window.PortalAuth || !window.PortalApi) return;
 
@@ -163,10 +180,7 @@
           }
 
           isSubmitting = true;
-          if (btn) {
-            btn.disabled = true;
-            btn.textContent = "Sedang masuk...";
-          }
+          setButtonLoading(btn, true, "Sedang masuk...");
 
           try {
             const res = await window.PortalApi.login(username, password);
@@ -180,10 +194,7 @@
             setLoginStatus(loginMsg, "");
             showError((err && err.message) || "Gagal login.");
             isSubmitting = false;
-            if (btn) {
-              btn.disabled = false;
-              btn.textContent = "Masuk";
-            }
+            setButtonLoading(btn, false, "Masuk");
           }
         });
       }
