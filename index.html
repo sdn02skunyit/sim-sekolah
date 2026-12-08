@@ -165,9 +165,8 @@
           isSubmitting = true;
           if (btn) {
             btn.disabled = true;
-            btn.textContent = "Memeriksa kredensial...";
+            btn.textContent = "Sedang masuk...";
           }
-          setLoginStatus(loginMsg, "Memeriksa kredensial...", { spinner: true, color: "#1e3a8a" });
 
           try {
             const res = await window.PortalApi.login(username, password);
