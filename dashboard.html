@@ -29,16 +29,24 @@
           </div>
 
           <div class="dash-session-bar">
-            <span class="avatar-circle-wrap" title="Profil Pengguna">
-              <span class="avatar-inner">
-                <img id="userAvatarImg" class="hidden" alt="Avatar pengguna">
-                <span id="userAvatarFallback" class="avatar-fallback">PT</span>
+            <button
+              type="button"
+              id="btnOpenAccountModal"
+              class="avatar-trigger-btn"
+              title="Pengaturan Akun &amp; Avatar"
+              aria-label="Buka pengaturan akun dan avatar"
+            >
+              <span class="avatar-circle-wrap">
+                <span class="avatar-inner">
+                  <img id="userAvatarImg" class="hidden" alt="Avatar pengguna">
+                  <span id="userAvatarFallback" class="avatar-fallback">PT</span>
+                </span>
               </span>
-            </span>
-            <div class="dash-profile-meta">
-              <div id="userNameDisplay" class="dash-profile-name">Memuat...</div>
-              <div id="userMetaDisplay" class="dash-profile-sub">PTK</div>
-            </div>
+              <span class="dash-profile-meta">
+                <span id="userNameDisplay" class="dash-profile-name">Memuat...</span>
+                <span id="userMetaDisplay" class="dash-profile-sub">PTK</span>
+              </span>
+            </button>
             <button type="button" id="btnLogout" class="btn-gold-sm">Keluar</button>
           </div>
         </header>
@@ -66,6 +74,147 @@
     </div>
   </main>
 
+  <div
+    id="accountSettingsModal"
+    class="account-modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="accountModalTitle"
+  >
+    <div class="account-modal-card">
+      <div class="account-modal-header">
+        <div>
+          <h2 id="accountModalTitle" class="account-modal-title">Pengaturan Akun</h2>
+          <p class="account-modal-subtitle">Kelola foto profil/avatar dan lihat menu pengaturan akun</p>
+        </div>
+        <button
+          type="button"
+          id="btnCloseAccountModal"
+          class="account-close-btn"
+          aria-label="Tutup pengaturan akun"
+        >&times;</button>
+      </div>
+
+      <div class="account-tabs" role="tablist" aria-label="Kategori pengaturan akun">
+        <button
+          type="button"
+          class="account-tab-btn is-active"
+          role="tab"
+          aria-selected="true"
+          data-account-tab="avatar"
+        >Avatar</button>
+        <button
+          type="button"
+          class="account-tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-account-tab="profil"
+        >Profil Akun</button>
+        <button
+          type="button"
+          class="account-tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-account-tab="keamanan"
+        >Keamanan</button>
+        <button
+          type="button"
+          class="account-tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-account-tab="preferensi"
+        >Preferensi</button>
+      </div>
+
+      <div class="account-modal-body">
+        <section
+          id="accountTabAvatar"
+          class="account-tab-panel"
+          role="tabpanel"
+          data-account-panel="avatar"
+        >
+          <div class="avatar-editor-grid">
+            <div class="avatar-large-preview">
+              <img id="modalAvatarPreviewImg" class="hidden" alt="Pratinjau avatar">
+              <span id="modalAvatarPreviewFallback" class="avatar-large-fallback">PT</span>
+            </div>
+
+            <div class="avatar-editor-controls">
+              <input
+                type="file"
+                id="avatarFileInput"
+                accept="image/jpeg,image/png,image/webp"
+              >
+              <p class="avatar-help-text">
+                Format didukung: JPG, PNG, WebP. Gambar otomatis dipotong persegi dan disesuaikan ke ukuran <strong>256&times;256 px</strong> sebelum dikirim.
+              </p>
+            </div>
+          </div>
+
+          <div id="avatarModalStatus" class="avatar-status-box">
+            Pilih gambar baru untuk mengganti avatar atau klik reset untuk kembali ke avatar default.
+          </div>
+
+          <div class="account-actions-row">
+            <button type="button" id="btnSaveAvatar" class="account-btn is-primary" disabled>
+              Simpan Avatar
+            </button>
+            <button type="button" id="btnResetAvatar" class="account-btn">
+              Reset ke Default
+            </button>
+          </div>
+        </section>
+
+        <section
+          id="accountTabProfil"
+          class="account-tab-panel hidden"
+          role="tabpanel"
+          data-account-panel="profil"
+        >
+          <div class="account-placeholder-box">
+            <strong>Profil &amp; Identitas Akun</strong>
+            <p class="avatar-help-text">
+              Menu ini disiapkan untuk menampilkan dan mengelola detail identitas pengguna (seperti Nama Lengkap, NIP, Jabatan, dan Username). Fitur pembaruan data profil akan dikembangkan pada tahap berikutnya.
+            </p>
+            <ul id="accountProfileSummaryList" class="account-info-list">
+              <li>Nama: <span id="summaryNama">-</span></li>
+              <li>Username: <span id="summaryUsername">-</span></li>
+              <li>Jabatan / Role: <span id="summaryRole">-</span></li>
+            </ul>
+          </div>
+        </section>
+
+        <section
+          id="accountTabKeamanan"
+          class="account-tab-panel hidden"
+          role="tabpanel"
+          data-account-panel="keamanan"
+        >
+          <div class="account-placeholder-box">
+            <strong>Keamanan &amp; Kata Sandi</strong>
+            <p class="avatar-help-text">
+              Menu ini disiapkan untuk pengaturan penggantian kata sandi dan informasi keamanan sesi akun. Fitur ini akan dikembangkan pada tahap berikutnya.
+            </p>
+          </div>
+        </section>
+
+        <section
+          id="accountTabPreferensi"
+          class="account-tab-panel hidden"
+          role="tabpanel"
+          data-account-panel="preferensi"
+        >
+          <div class="account-placeholder-box">
+            <strong>Preferensi Tampilan &amp; Notifikasi</strong>
+            <p class="avatar-help-text">
+              Menu ini disiapkan untuk pengaturan preferensi antarmuka dan perilaku dashboard pengguna. Fitur ini akan dikembangkan pada tahap berikutnya.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <div id="portalFooter"></div>
 
   <script src="assets/js/config.js"></script>
@@ -73,5 +222,6 @@
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/footer.js"></script>
   <script src="assets/js/dashboard.js"></script>
+  <script src="assets/js/account-settings.js"></script>
 </body>
 </html>
