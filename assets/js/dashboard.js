@@ -1,150 +1,76 @@
-(function () {
-  const DEFAULT_LOGO =
-    "https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png";
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - SIM Administrasi Sekolah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+  <main class="portal-main">
+    <div class="dash-shell">
+      <div class="card-box">
+        <header class="sdn-header">
+          <div class="sdn-brand">
+            <img
+              src="https://raw.githubusercontent.com/sdn02skunyit/Asset/refs/heads/main/%5BBorder%20Putih%5D%20Logo%20SDN%2002%20Sungai%20Kunyit%20%5BREVISI1%5D.png"
+              alt="Logo SD Negeri 02 Sungai Kunyit"
+              class="sdn-logo"
+            >
+            <div>
+              <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+              <h1 class="sdn-title">Dashboard SIM Administrasi Sekolah</h1>
+              <p class="sdn-subtitle">Portal pengelolaan administrasi terpadu &amp; akses modul aktif</p>
+            </div>
+          </div>
 
-  const MENU_ITEMS = [
-    {
-      id: "persuratan",
-      title: "Administrasi & Surat",
-      desc: "Kelola surat masuk/keluar, agenda, dan arsip dokumen.",
-      badge: "Modul",
-      href: "#persuratan"
-    },
-    {
-      id: "kepegawaian",
-      title: "Data PTK & Kepegawaian",
-      desc: "Rekap data guru/tenaga kependidikan dan berkas pendukung.",
-      badge: "Modul",
-      href: "#kepegawaian"
-    },
-    {
-      id: "kesiswaan",
-      title: "Data Peserta Didik",
-      desc: "Pemantauan data siswa, mutasi, dan administrasi kelas.",
-      badge: "Modul",
-      href: "#kesiswaan"
-    },
-    {
-      id: "sarpras",
-      title: "Sarpras & Inventaris",
-      desc: "Pendataan aset sekolah, kondisi barang, dan pemeliharaan.",
-      badge: "Modul",
-      href: "#sarpras"
-    }
-  ];
+          <div class="dash-session-bar">
+            <span class="avatar-circle-wrap" title="Profil Pengguna">
+              <span class="avatar-inner">
+                <img id="userAvatarImg" class="hidden" alt="Avatar pengguna">
+                <span id="userAvatarFallback" class="avatar-fallback">PT</span>
+              </span>
+            </span>
+            <div class="dash-profile-meta">
+              <div id="userNameDisplay" class="dash-profile-name">Memuat...</div>
+              <div id="userMetaDisplay" class="dash-profile-sub">PTK</div>
+            </div>
+            <button type="button" id="btnLogout" class="btn-gold-sm">Keluar</button>
+          </div>
+        </header>
 
-  function getInitials(name) {
-    const parts = String(name || "PTK").trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return "PT";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
+        <div class="dash-content">
+          <div class="dash-info-banner">
+            <div>
+              <div class="dash-info-title">Selamat datang, <span id="welcomeName">Staf Sekolah</span></div>
+              <div class="dash-info-desc">Pilih modul administrasi yang tersedia untuk mulai bekerja.</div>
+            </div>
+            <div class="sync-status" id="sessionSyncInfo">
+              <span class="rw-spinner" id="dashSpinner"></span>
+              <span id="sessionSyncText">Memverifikasi sesi...</span>
+            </div>
+          </div>
 
-  function renderAvatar(user) {
-    const imgEl = document.getElementById("userAvatarImg");
-    const fallbackEl = document.getElementById("userAvatarFallback");
-    const displayName = user.namaLengkap || user.nama || user.username || "Pengguna";
+          <div id="menuGrid" class="menu-grid" aria-label="Daftar modul administrasi">
+            <div class="rw-loading-box">
+              <div class="rw-dual-spinner"></div>
+              <div class="rw-loading-title">Memuat modul dashboard...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
 
-    if (fallbackEl) {
-      fallbackEl.textContent = getInitials(displayName);
-    }
+  <div id="portalFooter"></div>
 
-    if (!imgEl) return;
-
-    const customUrl = String(user.avatarUrl || user.avatar_url || "").trim();
-    imgEl.alt = "Avatar " + displayName;
-
-    imgEl.onload = function () {
-      imgEl.classList.remove("hidden");
-      if (fallbackEl) fallbackEl.classList.add("hidden");
-    };
-
-    imgEl.onerror = function () {
-      if (imgEl.dataset.triedLogo !== "1") {
-        imgEl.dataset.triedLogo = "1";
-        imgEl.src = DEFAULT_LOGO;
-      } else {
-        imgEl.classList.add("hidden");
-        if (fallbackEl) fallbackEl.classList.remove("hidden");
-      }
-    };
-
-    if (customUrl) {
-      imgEl.src = customUrl;
-    } else {
-      imgEl.dataset.triedLogo = "1";
-      imgEl.src = DEFAULT_LOGO;
-    }
-  }
-
-  function renderProfile(user) {
-    const nameEl = document.getElementById("userNameDisplay");
-    const metaEl = document.getElementById("userMetaDisplay");
-    const greetEl = document.getElementById("welcomeName");
-
-    const nama = user.namaLengkap || user.nama || user.username || "Staf Sekolah";
-    const role = user.jabatan || user.role || "PTK";
-
-    if (nameEl) nameEl.textContent = nama;
-    if (metaEl) metaEl.textContent = role;
-    if (greetEl) greetEl.textContent = nama;
-
-    renderAvatar(user);
-  }
-
-  function renderMenus() {
-    const grid = document.getElementById("menuGrid");
-    if (!grid) return;
-
-    grid.innerHTML = MENU_ITEMS.map(function (item) {
-      return (
-        '<a class="menu-card" href="' + item.href + '" data-menu="' + item.id + '">' +
-          '<div class="menu-card-top">' +
-            '<span class="menu-badge">' + item.badge + "</span>" +
-          "</div>" +
-          '<div class="menu-title">' + item.title + "</div>" +
-          '<p class="menu-desc">' + item.desc + "</p>" +
-        "</a>"
-      );
-    }).join("");
-  }
-
-  function bindLogout() {
-    const btnLogout = document.getElementById("btnLogout");
-    if (!btnLogout) return;
-
-    btnLogout.addEventListener("click", function () {
-      if (window.PortalAuth && typeof window.PortalAuth.logout === "function") {
-        window.PortalAuth.logout();
-      } else {
-        sessionStorage.clear();
-        window.location.replace("index.html");
-      }
-    });
-  }
-
-  async function initDashboard() {
-    if (!window.PortalAuth) return;
-
-    const cachedUser = typeof window.PortalAuth.getUser === "function" ? window.PortalAuth.getUser() : null;
-    if (!window.PortalAuth.getToken() || !cachedUser) {
-      window.location.replace("index.html");
-      return;
-    }
-
-    renderProfile(cachedUser);
-    renderMenus();
-    bindLogout();
-
-    const verifiedUser = await window.PortalAuth.requireAuth(true);
-    if (verifiedUser) {
-      renderProfile(verifiedUser);
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initDashboard);
-  } else {
-    initDashboard();
-  }
-})();
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/footer.js"></script>
+  <script src="assets/js/dashboard.js"></script>
+</body>
+</html>
