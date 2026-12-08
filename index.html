@@ -137,6 +137,14 @@
           if (errBox) errBox.classList.add("hidden");
         }
 
+        if (usernameInput) {
+          usernameInput.addEventListener("input", hideError);
+        }
+
+        if (pwInput) {
+          pwInput.addEventListener("input", hideError);
+        }
+
         if (window.PortalAuth.getToken() && window.PortalAuth.getUser()) {
           setLoginStatus(loginMsg, "Memeriksa sesi aktif...", { spinner: true, color: "#1e3a8a" });
           const existingUser = await window.PortalAuth.requireAuth(false);
