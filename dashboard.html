@@ -151,7 +151,7 @@
                 accept="image/jpeg,image/png,image/webp"
               >
               <p class="avatar-help-text">
-                Format didukung: JPG, PNG, WebP. Atur koordinat <strong>X</strong>, <strong>Y</strong> (0–100%), dan <strong>Zoom</strong> (1.0x–2.5x) agar posisi pas, lalu simpan dalam ukuran <strong>256&times;256 px</strong>.
+                Format didukung: JPG, PNG, WebP. Atur koordinat <strong>X</strong>, <strong>Y</strong> (0–100%), <strong>Zoom</strong> (1.0x–2.5x), dan warna latar transparansi, lalu simpan dalam ukuran <strong>256&times;256 px</strong>.
               </p>
             </div>
           </div>
@@ -179,6 +179,37 @@
                 <input type="number" id="cropZoomNum" class="avatar-crop-num" min="1" max="2.5" step="0.05" value="1">
               </div>
               <input type="range" id="cropZoomRange" class="avatar-crop-range" min="1" max="2.5" step="0.05" value="1">
+            </div>
+          </div>
+
+          <div class="avatar-bg-box">
+            <div class="avatar-bg-top">
+              <label for="avatarBgColorPicker" class="avatar-bg-title">Warna Latar Transparansi</label>
+              <div class="avatar-bg-picker-group">
+                <input
+                  type="color"
+                  id="avatarBgColorPicker"
+                  class="avatar-bg-color-input"
+                  value="#ffffff"
+                  aria-label="Pilih warna latar transparansi"
+                >
+                <span id="avatarBgHex" class="avatar-bg-hex">#FFFFFF</span>
+              </div>
+            </div>
+
+            <div class="avatar-bg-presets" role="group" aria-label="Pilihan cepat warna latar">
+              <button type="button" class="avatar-bg-swatch is-selected" data-bg-color="#ffffff" style="--swatch-bg:#ffffff" title="Putih" aria-label="Warna latar Putih"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#eff6ff" style="--swatch-bg:#eff6ff" title="Biru Sangat Muda" aria-label="Warna latar Biru Sangat Muda"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#dbeafe" style="--swatch-bg:#dbeafe" title="Biru Langit" aria-label="Warna latar Biru Langit"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#e0f2fe" style="--swatch-bg:#e0f2fe" title="Cyan Lembut" aria-label="Warna latar Cyan Lembut"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#dcfce7" style="--swatch-bg:#dcfce7" title="Hijau Mint" aria-label="Warna latar Hijau Mint"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#fef9c3" style="--swatch-bg:#fef9c3" title="Kuning Lembut" aria-label="Warna latar Kuning Lembut"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#ffedd5" style="--swatch-bg:#ffedd5" title="Persik / Oranye Muda" aria-label="Warna latar Persik"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#fce7f3" style="--swatch-bg:#fce7f3" title="Merah Muda Lembut" aria-label="Warna latar Merah Muda Lembut"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#f3e8ff" style="--swatch-bg:#f3e8ff" title="Ungu Lavender" aria-label="Warna latar Ungu Lavender"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#f1f5f9" style="--swatch-bg:#f1f5f9" title="Abu Terang" aria-label="Warna latar Abu Terang"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#1e3a8a" style="--swatch-bg:#1e3a8a" title="Biru Navy" aria-label="Warna latar Biru Navy"></button>
+              <button type="button" class="avatar-bg-swatch" data-bg-color="#0f172a" style="--swatch-bg:#0f172a" title="Gelap Slate" aria-label="Warna latar Gelap Slate"></button>
             </div>
           </div>
 
