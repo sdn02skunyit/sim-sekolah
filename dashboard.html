@@ -63,9 +63,7 @@
                     <span id="sessionSyncText">Memverifikasi sesi...</span>
                   </div>
                 </div>
-                <p id="bannerQuoteText" class="dash-banner-quote">
-                  &ldquo;Ketertiban administrasi adalah fondasi tenang bagi pelayanan pendidikan setiap hari.&rdquo;
-                </p>
+                <p id="bannerQuoteText" class="dash-banner-quote"></p>
               </div>
             </div>
           </div>
@@ -92,7 +90,7 @@
       <div class="account-modal-header">
         <div>
           <h2 id="accountModalTitle" class="account-modal-title">Pengaturan Akun</h2>
-          <p class="account-modal-subtitle">Kelola foto profil/avatar dan lihat menu pengaturan akun</p>
+          <p class="account-modal-subtitle">Kelola foto profil/avatar, bio, dan lihat menu pengaturan akun</p>
         </div>
         <button
           type="button"
@@ -209,14 +207,38 @@
         >
           <div class="account-placeholder-box">
             <strong>Profil &amp; Identitas Akun</strong>
-            <p class="avatar-help-text">
-              Menu ini disiapkan untuk menampilkan dan mengelola detail identitas pengguna (seperti Nama Lengkap, NIP, Jabatan, dan Username). Fitur pembaruan data profil akan dikembangkan pada tahap berikutnya.
-            </p>
             <ul id="accountProfileSummaryList" class="account-info-list">
               <li>Nama: <span id="summaryNama">-</span></li>
               <li>Username: <span id="summaryUsername">-</span></li>
               <li>Jabatan / Role: <span id="summaryRole">-</span></li>
             </ul>
+          </div>
+
+          <div class="profile-bio-form">
+            <div class="profile-bio-header">
+              <label for="profileBioInput" class="profile-bio-label">Bio / Quote Banner</label>
+              <span id="bioCharCount" class="profile-bio-counter">0 / 300</span>
+            </div>
+            <textarea
+              id="profileBioInput"
+              class="profile-bio-textarea"
+              rows="3"
+              maxlength="300"
+              placeholder="Tulis bio atau quote favorit Anda (maksimal 300 karakter). Kosongkan lalu simpan bila ingin mengosongkan."
+            ></textarea>
+            <p class="avatar-help-text">
+              Ditampilkan pada banner sambutan dashboard sesuai isian Anda. Jika dikosongkan lalu disimpan, teks bio di banner akan ikut kosong.
+            </p>
+
+            <div id="bioModalStatus" class="avatar-status-box">
+              Ubah teks bio/quote lalu klik Simpan Bio untuk memperbarui tampilan banner.
+            </div>
+
+            <div class="account-actions-row">
+              <button type="button" id="btnSaveBio" class="account-btn is-primary">
+                Simpan Bio
+              </button>
+            </div>
           </div>
         </section>
 
