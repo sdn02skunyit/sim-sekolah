@@ -131,15 +131,6 @@
     }
   }
 
-  function renderAvatar(user) {
-    const imgEl = document.getElementById("userAvatarImg");
-    const fallbackEl = document.getElementById("userAvatarFallback");
-    const displayName = user.namaLengkap || user.nama || user.username || "Pengguna";
-    const customUrl = String(user.avatarUrl || user.avatar_url || "").trim();
-
-    bindAvatarSource(imgEl, fallbackEl, displayName, customUrl, "Avatar ");
-  }
-
   function renderBannerIdentity(user) {
     const quoteEl = document.getElementById("bannerQuoteText");
     const imgEl = document.getElementById("bannerAvatarImg");
@@ -166,7 +157,6 @@
     if (metaEl) metaEl.textContent = role;
     if (greetEl) greetEl.textContent = nama;
 
-    renderAvatar(user);
     renderBannerIdentity(user);
   }
 
