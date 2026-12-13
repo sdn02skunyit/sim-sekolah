@@ -416,6 +416,11 @@ textarea {
   color: #1e3a8a;
   line-height: 1.48;
   letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.dash-banner-quote:empty {
+  display: none;
 }
 
 .dash-banner-avatar-wrap {
@@ -757,7 +762,7 @@ textarea {
 }
 
 .account-placeholder-box {
-  padding: 16px;
+  padding: 14px 16px;
   border-radius: 12px;
   background: var(--bg-subtle);
   border: 1px dashed var(--border);
@@ -767,10 +772,59 @@ textarea {
 }
 
 .account-info-list {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   padding-left: 18px;
   font-size: 0.86rem;
   color: var(--text-main);
+}
+
+.profile-bio-form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-light);
+}
+
+.profile-bio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.profile-bio-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--navy-dark);
+}
+
+.profile-bio-counter {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.profile-bio-counter.is-limit {
+  color: #b91c1c;
+}
+
+.profile-bio-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-main);
+  background: var(--bg-card);
+  resize: vertical;
+  min-height: 76px;
+}
+
+.profile-bio-textarea:focus {
+  outline: none;
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
 }
 
 /* ==========================================================================
