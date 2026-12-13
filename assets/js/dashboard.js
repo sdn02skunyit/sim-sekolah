@@ -1,5 +1,6 @@
 (function () {
   const DEFAULT_LOGO = "assets/img/logo-sdn02.png";
+  const DEFAULT_BG_COLOR = "#ffffff";
   const MAX_BIO_CHARS = 300;
   const AVATAR_SIZE = 256;
   const JPEG_QUALITY = 0.84;
@@ -41,12 +42,26 @@
   let pendingFileName = "";
   let isAccountBusy = false;
   let isBioSaving = false;
-  let cropState = { x: 50, y: 50, zoom: 1 };
+  let cropState = { x: 50, y: 50, zoom: 1, bgColor: DEFAULT_BG_COLOR };
 
   function clamp(val, min, max, fallback) {
     const num = Number(val);
     if (!Number.isFinite(num)) return fallback;
     return Math.min(max, Math.max(min, num));
+  }
+
+  function normalizeHexColor(rawColor) {
+    const cleaned = String(rawColor || "").trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(cleaned)) {
+      return cleaned.toLowerCase();
+    }
+    if (/^#[0-9a-fA-F]{3}$/.test(cleaned)) {
+      const r = cleaned[1];
+      const g = cleaned[2];
+      const b = cleaned[3];
+      return ("#" + r + r + g + g + b + b).toLowerCase();
+    }
+    return DEFAULT_BG_COLOR;
   }
 
   function getInitials(name) {
@@ -260,6 +275,22 @@
     setBioStatus("Ubah teks bio/quote lalu klik Simpan Bio untuk memperbarui tampilan banner.", "neutral");
   }
 
+  function syncBgColorControls() {
+    const colorHex = normalizeHexColor(cropState.bgColor);
+    cropState.bgColor = colorHex;
+
+    const pickerEl = document.getElementById("avatarBgColorPicker");
+    const hexEl = document.getElementById("avatarBgHex");
+
+    if (pickerEl) pickerEl.value = colorHex;
+    if (hexEl) hexEl.textContent = colorHex.toUpperCase();
+
+    document.querySelectorAll("[data-bg-color]").forEach(function (swatchBtn) {
+      const swatchHex = normalizeHexColor(swatchBtn.getAttribute("data-bg-color"));
+      swatchBtn.classList.toggle("is-selected", swatchHex === colorHex);
+    });
+  }
+
   function setAccountBusy(busy) {
     isAccountBusy = Boolean(busy);
     const fileInput = document.getElementById("avatarFileInput");
@@ -267,17 +298,23 @@
     const resetBtn = document.getElementById("btnResetAvatar");
     const centerBtn = document.getElementById("btnCenterCrop");
     const closeBtn = document.getElementById("btnCloseAccountModal");
+    const pickerEl = document.getElementById("avatarBgColorPicker");
     const inputs = document.querySelectorAll(".avatar-crop-num, .avatar-crop-range");
+    const swatches = document.querySelectorAll("[data-bg-color]");
 
     if (fileInput) fileInput.disabled = isAccountBusy;
     if (resetBtn) resetBtn.disabled = isAccountBusy;
     if (centerBtn) centerBtn.disabled = isAccountBusy;
     if (closeBtn && !isBioSaving) closeBtn.disabled = isAccountBusy;
+    if (pickerEl) pickerEl.disabled = isAccountBusy;
     if (saveBtn) {
       saveBtn.disabled = isAccountBusy || !pendingBase64;
     }
     inputs.forEach(function (el) {
       el.disabled = isAccountBusy || !sourceBitmap;
+    });
+    swatches.forEach(function (btn) {
+      btn.disabled = isAccountBusy;
     });
   }
 
@@ -310,6 +347,10 @@
     if (!ctx) {
       throw new Error("Kanvas browser tidak tersedia.");
     }
+
+    const bgColor = normalizeHexColor(state.bgColor);
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
 
     const zoom = clamp(state.zoom, 1, 2.5, 1);
     const xRatio = clamp(state.x, 0, 100, 50) / 100;
@@ -347,7 +388,19 @@
     if (sourceBitmap) {
       refreshCropPreview();
       setAccountStatus(
-        "Posisi X: " + Math.round(cropState.x) + "%, Y: " + Math.round(cropState.y) + "%, Zoom: " + cropState.zoom.toFixed(2) + "x.",
+        "Posisi X: " + Math.round(cropState.x) + "%, Y: " + Math.round(cropState.y) + "%, Zoom: " + cropState.zoom.toFixed(2) + "x, Latar: " + cropState.bgColor.toUpperCase() + ".",
+        "neutral"
+      );
+    }
+  }
+
+  function updateBgColor(rawColor) {
+    cropState.bgColor = normalizeHexColor(rawColor);
+    syncBgColorControls();
+    if (sourceBitmap) {
+      refreshCropPreview();
+      setAccountStatus(
+        "Warna latar transparansi diatur ke " + cropState.bgColor.toUpperCase() + ".",
         "neutral"
       );
     }
@@ -405,8 +458,9 @@
     clearSourceBitmap();
     pendingBase64 = "";
     pendingFileName = "";
-    cropState = { x: 50, y: 50, zoom: 1 };
+    cropState = { x: 50, y: 50, zoom: 1, bgColor: DEFAULT_BG_COLOR };
     syncCropInputs();
+    syncBgColorControls();
 
     const fileInput = document.getElementById("avatarFileInput");
     if (fileInput) fileInput.value = "";
@@ -555,11 +609,12 @@
       clearSourceBitmap();
       sourceBitmap = await loadImageBitmap(file);
       pendingFileName = file.name || "avatar.jpg";
-      cropState = { x: 50, y: 50, zoom: 1 };
+      cropState = { x: 50, y: 50, zoom: 1, bgColor: normalizeHexColor(cropState.bgColor) };
       syncCropInputs();
+      syncBgColorControls();
       pendingBase64 = renderCroppedDataUrl(sourceBitmap, cropState);
       renderModalPreview(getCurrentUser(), pendingBase64);
-      setAccountStatus("Gambar dimuat. Sesuaikan X, Y, atau Zoom bila perlu, lalu klik 'Simpan Avatar'.", "neutral");
+      setAccountStatus("Gambar dimuat. Sesuaikan X, Y, Zoom, atau warna latar bila perlu, lalu klik 'Simpan Avatar'.", "neutral");
     } catch (err) {
       clearSourceBitmap();
       pendingBase64 = "";
@@ -637,8 +692,9 @@
       clearSourceBitmap();
       pendingBase64 = "";
       pendingFileName = "";
-      cropState = { x: 50, y: 50, zoom: 1 };
+      cropState = { x: 50, y: 50, zoom: 1, bgColor: DEFAULT_BG_COLOR };
       syncCropInputs();
+      syncBgColorControls();
 
       const fileInput = document.getElementById("avatarFileInput");
       if (fileInput) fileInput.value = "";
@@ -683,6 +739,7 @@
     const centerBtn = document.getElementById("btnCenterCrop");
     const bioInput = document.getElementById("profileBioInput");
     const saveBioBtn = document.getElementById("btnSaveBio");
+    const bgPickerEl = document.getElementById("avatarBgColorPicker");
 
     if (openBtn) {
       openBtn.addEventListener("click", function () {
@@ -722,9 +779,26 @@
     bindCropPair("cropYNum", "cropYRange", "y");
     bindCropPair("cropZoomNum", "cropZoomRange", "zoom");
 
+    if (bgPickerEl) {
+      bgPickerEl.addEventListener("input", function () {
+        updateBgColor(bgPickerEl.value);
+      });
+      bgPickerEl.addEventListener("change", function () {
+        updateBgColor(bgPickerEl.value);
+      });
+    }
+
+    document.querySelectorAll("[data-bg-color]").forEach(function (swatchBtn) {
+      swatchBtn.addEventListener("click", function () {
+        updateBgColor(swatchBtn.getAttribute("data-bg-color"));
+      });
+    });
+
     if (centerBtn) {
       centerBtn.addEventListener("click", function () {
-        cropState = { x: 50, y: 50, zoom: 1 };
+        cropState.x = 50;
+        cropState.y = 50;
+        cropState.zoom = 1;
         syncCropInputs();
         if (sourceBitmap) {
           refreshCropPreview();
