@@ -1,6 +1,6 @@
 (function () {
   const DEFAULT_LOGO = "assets/img/logo-sdn02.png";
-  const DEFAULT_QUOTE = "Ketertiban administrasi adalah fondasi tenang bagi pelayanan pendidikan setiap hari.";
+  const MAX_BIO_CHARS = 300;
   const AVATAR_SIZE = 256;
   const JPEG_QUALITY = 0.84;
   const MAX_RAW_BYTES = 5 * 1024 * 1024;
@@ -40,6 +40,7 @@
   let pendingBase64 = "";
   let pendingFileName = "";
   let isAccountBusy = false;
+  let isBioSaving = false;
   let cropState = { x: 50, y: 50, zoom: 1 };
 
   function clamp(val, min, max, fallback) {
@@ -55,11 +56,12 @@
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
-  function resolveUserQuote(user) {
+  function resolveUserBio(user) {
     const current = user || {};
-    const rawQuote = current.quote || current.bio || current.kutipan || "";
-    const cleaned = String(rawQuote || "").trim();
-    return cleaned || DEFAULT_QUOTE;
+    const rawBio = current.bio !== undefined && current.bio !== null
+      ? current.bio
+      : (current.quote !== undefined && current.quote !== null ? current.quote : "");
+    return String(rawBio).replace(/\r\n/g, "\n").trim();
   }
 
   function getCurrentUser() {
@@ -88,7 +90,7 @@
     const textEl = document.getElementById("sessionSyncText");
     const spinnerEl = document.getElementById("dashSpinner");
 
-    if (textEl && typeof text === "string") {
+    if (textEl && typeof textEl.textContent === "string" && typeof text === "string") {
       textEl.textContent = text;
     }
 
@@ -137,9 +139,10 @@
     const fallbackEl = document.getElementById("bannerAvatarFallback");
     const displayName = user.namaLengkap || user.nama || user.username || "Pengguna";
     const customUrl = String(user.avatarUrl || user.avatar_url || "").trim();
+    const bioText = resolveUserBio(user);
 
     if (quoteEl) {
-      quoteEl.textContent = "\u201C" + resolveUserQuote(user) + "\u201D";
+      quoteEl.textContent = bioText ? "\u201C" + bioText + "\u201D" : "";
     }
 
     bindAvatarSource(imgEl, fallbackEl, displayName, customUrl, "");
@@ -212,6 +215,51 @@
     }
   }
 
+  function setBioStatus(message, state) {
+    const statusEl = document.getElementById("bioModalStatus");
+    if (!statusEl) return;
+
+    statusEl.textContent = message;
+    statusEl.classList.remove("is-error", "is-success");
+
+    if (state === "error") {
+      statusEl.classList.add("is-error");
+    } else if (state === "success") {
+      statusEl.classList.add("is-success");
+    }
+  }
+
+  function updateBioCharCounter() {
+    const inputEl = document.getElementById("profileBioInput");
+    const countEl = document.getElementById("bioCharCount");
+    if (!inputEl || !countEl) return;
+
+    const len = String(inputEl.value || "").length;
+    countEl.textContent = len + " / " + MAX_BIO_CHARS;
+    countEl.classList.toggle("is-limit", len > MAX_BIO_CHARS);
+  }
+
+  function setBioSaving(saving) {
+    isBioSaving = Boolean(saving);
+    const inputEl = document.getElementById("profileBioInput");
+    const saveBtn = document.getElementById("btnSaveBio");
+    const closeBtn = document.getElementById("btnCloseAccountModal");
+
+    if (inputEl) inputEl.disabled = isBioSaving;
+    if (saveBtn) saveBtn.disabled = isBioSaving;
+    if (closeBtn && !isAccountBusy) closeBtn.disabled = isBioSaving;
+  }
+
+  function syncBioEditor(user) {
+    const inputEl = document.getElementById("profileBioInput");
+    const currentBio = resolveUserBio(user || getCurrentUser());
+    if (inputEl) {
+      inputEl.value = currentBio;
+    }
+    updateBioCharCounter();
+    setBioStatus("Ubah teks bio/quote lalu klik Simpan Bio untuk memperbarui tampilan banner.", "neutral");
+  }
+
   function setAccountBusy(busy) {
     isAccountBusy = Boolean(busy);
     const fileInput = document.getElementById("avatarFileInput");
@@ -224,7 +272,7 @@
     if (fileInput) fileInput.disabled = isAccountBusy;
     if (resetBtn) resetBtn.disabled = isAccountBusy;
     if (centerBtn) centerBtn.disabled = isAccountBusy;
-    if (closeBtn) closeBtn.disabled = isAccountBusy;
+    if (closeBtn && !isBioSaving) closeBtn.disabled = isAccountBusy;
     if (saveBtn) {
       saveBtn.disabled = isAccountBusy || !pendingBase64;
     }
@@ -366,15 +414,17 @@
     const user = getCurrentUser();
     renderModalPreview(user);
     renderAccountSummary(user);
+    syncBioEditor(user);
     setAccountStatus("Pilih gambar baru untuk mengatur posisi dan mengganti avatar, atau klik reset untuk kembali ke avatar default.", "neutral");
     setAccountBusy(false);
+    setBioSaving(false);
 
     switchAccountTab(initialTab || "avatar");
     modal.classList.remove("hidden");
   }
 
   function closeAccountModal() {
-    if (isAccountBusy) return;
+    if (isAccountBusy || isBioSaving) return;
     clearSourceBitmap();
     const modal = document.getElementById("accountSettingsModal");
     if (!modal) return;
@@ -396,7 +446,7 @@
     return await createImageBitmap(file);
   }
 
-  async function postAvatarAction(payload) {
+  async function postAccountAction(payload) {
     if (window.PortalApi && typeof window.PortalApi.post === "function") {
       return await window.PortalApi.post(payload);
     }
@@ -422,12 +472,13 @@
     return await res.json();
   }
 
-  function syncLocalSessionUser(newAvatarUrl, serverUser) {
+  function syncLocalSessionUser(patchObj, serverUser) {
     const current = getCurrentUser();
-    const merged = Object.assign({}, current, serverUser || {}, {
-      avatarUrl: newAvatarUrl,
-      avatar_url: newAvatarUrl
-    });
+    const merged = Object.assign({}, current, serverUser || {}, patchObj || {});
+
+    if (patchObj && Object.prototype.hasOwnProperty.call(patchObj, "avatarUrl")) {
+      merged.avatar_url = patchObj.avatarUrl;
+    }
 
     if (window.PortalAuth && typeof window.PortalAuth.setUser === "function") {
       window.PortalAuth.setUser(merged);
@@ -438,6 +489,58 @@
     renderProfile(merged);
     renderModalPreview(merged);
     renderAccountSummary(merged);
+  }
+
+  async function handleSaveBio() {
+    if (isBioSaving) return;
+
+    const token = getCurrentToken();
+    if (!token) {
+      setBioStatus("Sesi tidak ditemukan. Silakan login ulang.", "error");
+      return;
+    }
+
+    const inputEl = document.getElementById("profileBioInput");
+    const rawVal = inputEl ? String(inputEl.value || "") : "";
+    const cleanedBio = rawVal.replace(/\r\n/g, "\n").trim();
+
+    if (cleanedBio.length > MAX_BIO_CHARS) {
+      setBioStatus("Bio maksimal " + MAX_BIO_CHARS + " karakter.", "error");
+      return;
+    }
+
+    setBioSaving(true);
+    setBioStatus(cleanedBio ? "Menyimpan bio/quote..." : "Mengosongkan bio/quote...", "neutral");
+
+    try {
+      const response = await postAccountAction({
+        action: "updateBio",
+        token: token,
+        bio: cleanedBio
+      });
+
+      if (!response || !response.ok) {
+        throw new Error((response && response.message) || "Gagal menyimpan bio.");
+      }
+
+      const finalBio = response.bio !== undefined && response.bio !== null
+        ? String(response.bio)
+        : cleanedBio;
+
+      if (inputEl) {
+        inputEl.value = finalBio;
+      }
+      updateBioCharCounter();
+      syncLocalSessionUser({ bio: finalBio }, response.user);
+      setBioStatus(
+        response.message || (finalBio ? "Bio/quote berhasil disimpan." : "Bio/quote berhasil dikosongkan."),
+        "success"
+      );
+    } catch (err) {
+      setBioStatus(err.message || "Terjadi kesalahan saat menyimpan bio.", "error");
+    } finally {
+      setBioSaving(false);
+    }
   }
 
   async function handleAvatarFileSelected(event) {
@@ -480,7 +583,7 @@
     setAccountStatus("Mengunggah avatar hasil crop ke Google Drive...", "neutral");
 
     try {
-      const response = await postAvatarAction({
+      const response = await postAccountAction({
         action: "uploadAvatar",
         token: token,
         base64Data: pendingBase64,
@@ -500,7 +603,7 @@
       const fileInput = document.getElementById("avatarFileInput");
       if (fileInput) fileInput.value = "";
 
-      syncLocalSessionUser(finalUrl, response.user);
+      syncLocalSessionUser({ avatarUrl: finalUrl }, response.user);
       setAccountStatus(response.message || "Avatar berhasil diperbarui.", "success");
     } catch (err) {
       setAccountStatus(err.message || "Terjadi kesalahan saat menyimpan avatar.", "error");
@@ -522,7 +625,7 @@
     setAccountStatus("Mereset avatar ke default...", "neutral");
 
     try {
-      const response = await postAvatarAction({
+      const response = await postAccountAction({
         action: "resetAvatar",
         token: token
       });
@@ -540,7 +643,7 @@
       const fileInput = document.getElementById("avatarFileInput");
       if (fileInput) fileInput.value = "";
 
-      syncLocalSessionUser("", response.user);
+      syncLocalSessionUser({ avatarUrl: "" }, response.user);
       setAccountStatus(response.message || "Avatar berhasil direset ke default.", "success");
     } catch (err) {
       setAccountStatus(err.message || "Terjadi kesalahan saat mereset avatar.", "error");
@@ -578,6 +681,8 @@
     const saveBtn = document.getElementById("btnSaveAvatar");
     const resetBtn = document.getElementById("btnResetAvatar");
     const centerBtn = document.getElementById("btnCenterCrop");
+    const bioInput = document.getElementById("profileBioInput");
+    const saveBioBtn = document.getElementById("btnSaveBio");
 
     if (openBtn) {
       openBtn.addEventListener("click", function () {
@@ -638,6 +743,14 @@
 
     if (resetBtn) {
       resetBtn.addEventListener("click", handleResetAvatar);
+    }
+
+    if (bioInput) {
+      bioInput.addEventListener("input", updateBioCharCounter);
+    }
+
+    if (saveBioBtn) {
+      saveBioBtn.addEventListener("click", handleSaveBio);
     }
   }
 
