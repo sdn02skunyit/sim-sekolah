@@ -53,13 +53,24 @@
 
         <div class="dash-content">
           <div class="dash-info-banner">
-            <div>
-              <div class="dash-info-title">Selamat datang, <span id="welcomeName">Staf Sekolah</span></div>
-              <div class="dash-info-desc">Pilih modul administrasi yang tersedia untuk mulai bekerja.</div>
+            <div class="dash-banner-main">
+              <div class="dash-banner-top">
+                <div class="dash-info-title">Selamat datang, <span id="welcomeName">Staf Sekolah</span></div>
+                <div class="sync-status" id="sessionSyncInfo">
+                  <span class="rw-spinner" id="dashSpinner"></span>
+                  <span id="sessionSyncText">Memverifikasi sesi...</span>
+                </div>
+              </div>
+              <p id="bannerQuoteText" class="dash-banner-quote">
+                &ldquo;Ketertiban administrasi adalah fondasi tenang bagi pelayanan pendidikan setiap hari.&rdquo;
+              </p>
             </div>
-            <div class="sync-status" id="sessionSyncInfo">
-              <span class="rw-spinner" id="dashSpinner"></span>
-              <span id="sessionSyncText">Memverifikasi sesi...</span>
+
+            <div class="dash-banner-avatar-wrap" aria-hidden="true">
+              <span class="dash-banner-avatar-inner">
+                <img id="bannerAvatarImg" class="hidden" alt="">
+                <span id="bannerAvatarFallback" class="dash-banner-avatar-fallback">PT</span>
+              </span>
             </div>
           </div>
 
