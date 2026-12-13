@@ -1,5 +1,6 @@
 (function () {
   const DEFAULT_LOGO = "assets/img/logo-sdn02.png";
+  const DEFAULT_QUOTE = "Ketertiban administrasi adalah fondasi tenang bagi pelayanan pendidikan setiap hari.";
   const AVATAR_SIZE = 256;
   const JPEG_QUALITY = 0.84;
   const MAX_RAW_BYTES = 5 * 1024 * 1024;
@@ -54,6 +55,13 @@
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
+  function resolveUserQuote(user) {
+    const current = user || {};
+    const rawQuote = current.quote || current.bio || current.kutipan || "";
+    const cleaned = String(rawQuote || "").trim();
+    return cleaned || DEFAULT_QUOTE;
+  }
+
   function getCurrentUser() {
     if (window.PortalAuth && typeof window.PortalAuth.getUser === "function") {
       return window.PortalAuth.getUser() || {};
@@ -89,19 +97,15 @@
     }
   }
 
-  function renderAvatar(user) {
-    const imgEl = document.getElementById("userAvatarImg");
-    const fallbackEl = document.getElementById("userAvatarFallback");
-    const displayName = user.namaLengkap || user.nama || user.username || "Pengguna";
-
+  function bindAvatarSource(imgEl, fallbackEl, displayName, customUrl, altPrefix) {
     if (fallbackEl) {
       fallbackEl.textContent = getInitials(displayName);
     }
 
     if (!imgEl) return;
 
-    const customUrl = String(user.avatarUrl || user.avatar_url || "").trim();
-    imgEl.alt = "Avatar " + displayName;
+    const cleanedUrl = String(customUrl || "").trim();
+    imgEl.alt = (altPrefix || "Avatar ") + displayName;
     imgEl.dataset.triedLogo = "";
 
     imgEl.onload = function () {
@@ -119,12 +123,35 @@
       }
     };
 
-    if (customUrl) {
-      imgEl.src = customUrl;
+    if (cleanedUrl) {
+      imgEl.src = cleanedUrl;
     } else {
       imgEl.dataset.triedLogo = "1";
       imgEl.src = DEFAULT_LOGO;
     }
+  }
+
+  function renderAvatar(user) {
+    const imgEl = document.getElementById("userAvatarImg");
+    const fallbackEl = document.getElementById("userAvatarFallback");
+    const displayName = user.namaLengkap || user.nama || user.username || "Pengguna";
+    const customUrl = String(user.avatarUrl || user.avatar_url || "").trim();
+
+    bindAvatarSource(imgEl, fallbackEl, displayName, customUrl, "Avatar ");
+  }
+
+  function renderBannerIdentity(user) {
+    const quoteEl = document.getElementById("bannerQuoteText");
+    const imgEl = document.getElementById("bannerAvatarImg");
+    const fallbackEl = document.getElementById("bannerAvatarFallback");
+    const displayName = user.namaLengkap || user.nama || user.username || "Pengguna";
+    const customUrl = String(user.avatarUrl || user.avatar_url || "").trim();
+
+    if (quoteEl) {
+      quoteEl.textContent = "\u201C" + resolveUserQuote(user) + "\u201D";
+    }
+
+    bindAvatarSource(imgEl, fallbackEl, displayName, customUrl, "");
   }
 
   function renderProfile(user) {
@@ -140,6 +167,7 @@
     if (greetEl) greetEl.textContent = nama;
 
     renderAvatar(user);
+    renderBannerIdentity(user);
   }
 
   function renderMenus() {
@@ -293,40 +321,11 @@
     const current = user || getCurrentUser();
     const displayName = current.namaLengkap || current.nama || current.username || "Pengguna";
 
-    if (fallbackEl) {
-      fallbackEl.textContent = getInitials(displayName);
-    }
-
-    if (!imgEl) return;
-
     const urlToShow = overrideUrl !== undefined
       ? String(overrideUrl || "").trim()
       : String(current.avatarUrl || current.avatar_url || "").trim();
 
-    imgEl.alt = "Pratinjau avatar " + displayName;
-    imgEl.dataset.triedLogo = "";
-
-    imgEl.onload = function () {
-      imgEl.classList.remove("hidden");
-      if (fallbackEl) fallbackEl.classList.add("hidden");
-    };
-
-    imgEl.onerror = function () {
-      if (imgEl.dataset.triedLogo !== "1") {
-        imgEl.dataset.triedLogo = "1";
-        imgEl.src = DEFAULT_LOGO;
-      } else {
-        imgEl.classList.add("hidden");
-        if (fallbackEl) fallbackEl.classList.remove("hidden");
-      }
-    };
-
-    if (urlToShow) {
-      imgEl.src = urlToShow;
-    } else {
-      imgEl.dataset.triedLogo = "1";
-      imgEl.src = DEFAULT_LOGO;
-    }
+    bindAvatarSource(imgEl, fallbackEl, displayName, urlToShow, "Pratinjau avatar ");
   }
 
   function renderAccountSummary(user) {
