@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editor Surat - SIM Administrasi Sekolah</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+  <main class="portal-main">
+    <div class="dash-shell">
+      <div class="card-box">
+        <header class="sdn-header">
+          <div class="sdn-brand">
+            <img
+              src="assets/img/logo-sdn02.png"
+              alt="Logo SD Negeri 02 Sungai Kunyit"
+              class="sdn-logo"
+            >
+            <div>
+              <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+              <h1 class="sdn-title">Editor Dokumen Surat</h1>
+              <p id="editorSubtitle" class="sdn-subtitle">Memuat identitas dokumen surat...</p>
+            </div>
+          </div>
+
+          <div class="dash-session-bar">
+            <span class="dash-profile-meta">
+              <span id="editorUserName" class="dash-profile-name">Memuat...</span>
+              <span id="editorUserRole" class="dash-profile-sub">PTK</span>
+            </span>
+            <a href="dashboard.html" class="btn-gold-sm">Kembali ke Dashboard</a>
+          </div>
+        </header>
+
+        <div class="dash-content">
+          <div class="dash-info-banner">
+            <div class="dash-banner-main">
+              <div class="dash-banner-meta-row">
+                <div class="dash-info-title">
+                  Nomor Surat: <span id="docNoSurat">-</span>
+                </div>
+                <div class="sync-status" id="editorSyncInfo">
+                  <span class="rw-spinner" id="editorSpinner"></span>
+                  <span id="editorSyncText">Memverifikasi sesi...</span>
+                </div>
+              </div>
+              <p id="docMetaSummary" class="dash-banner-quote"></p>
+            </div>
+          </div>
+
+          <div class="account-placeholder-box" style="margin-bottom: 16px;">
+            <strong>Informasi Arsip Dokumen</strong>
+            <ul class="account-info-list">
+              <li>ID Surat: <span id="docIdSurat">-</span></li>
+              <li>Nama File: <span id="docNamaFile">-</span></li>
+              <li>Google Docs ID: <span id="docFileId">-</span></li>
+            </ul>
+
+            <div class="account-actions-row" style="margin-top: 12px;">
+              <a
+                id="btnOpenGoogleDocs"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="account-btn is-primary hidden"
+              >Buka Dokumen di Google Docs</a>
+              <button type="button" id="btnCopyNoSurat" class="account-btn">
+                Salin Nomor Surat
+              </button>
+              <button type="button" id="btnCopyNamaFile" class="account-btn">
+                Salin Nama File
+              </button>
+            </div>
+          </div>
+
+          <div id="editorStatusBox" class="avatar-status-box" style="margin-bottom: 16px;">
+            Siap digunakan. Anda dapat membuka dokumen langsung di Google Docs atau menyusun isi surat pada panel editor di bawah.
+          </div>
+
+          <div class="profile-bio-form">
+            <div class="profile-bio-header">
+              <label for="editorBodyInput" class="profile-bio-label">Draf Isi / Catatan Surat</label>
+              <span id="editorBodyCounter" class="profile-bio-counter">0 karakter</span>
+            </div>
+            <textarea
+              id="editorBodyInput"
+              class="profile-bio-textarea"
+              rows="10"
+              placeholder="Tulis atau susun draf isi surat di sini sesuai kebutuhan dokumen..."
+            ></textarea>
+            <p class="avatar-help-text">
+              Draf lokal di halaman ini tersimpan otomatis di browser (per ID surat) agar tidak hilang saat berpindah tab.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="portalFooter"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/footer.js"></script>
+  <script src="assets/js/editor-surat.js"></script>
+</body>
+</html>
