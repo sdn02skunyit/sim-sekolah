@@ -79,6 +79,98 @@
     </div>
   </main>
 
+  <!-- Modal Pilihan & Pembuatan Surat (Menuju Laman Editor Terpisah) -->
+  <div
+    id="suratPickerModal"
+    class="account-modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="suratPickerModalTitle"
+  >
+    <div class="account-modal-card">
+      <div class="account-modal-header">
+        <div>
+          <h2 id="suratPickerModalTitle" class="account-modal-title">Pengaturan Awal Surat</h2>
+          <p class="account-modal-subtitle">Pilih jenis surat, tanggal, dan nomor/kode sebelum membuka laman editor</p>
+        </div>
+        <button
+          type="button"
+          id="btnCloseSuratPickerModal"
+          class="account-close-btn"
+          aria-label="Tutup jendela pilihan surat"
+        >&times;</button>
+      </div>
+
+      <div class="account-modal-body">
+        <form id="formPilihSurat" class="profile-bio-form">
+          <div class="profile-bio-form">
+            <label for="pickerJenisSurat" class="profile-bio-label">Jenis Surat</label>
+            <select id="pickerJenisSurat" class="profile-bio-textarea" style="min-height:42px;padding:8px 12px;">
+              <option value="Surat Keluar">Surat Keluar</option>
+              <option value="Surat Keterangan">Surat Keterangan</option>
+              <option value="Surat Tugas">Surat Tugas</option>
+              <option value="Surat Undangan">Surat Undangan</option>
+            </select>
+          </div>
+
+          <div class="profile-bio-form">
+            <label for="pickerTanggalSurat" class="profile-bio-label">Tanggal Surat</label>
+            <input type="date" id="pickerTanggalSurat" required>
+          </div>
+
+          <div class="profile-bio-form">
+            <label for="pickerKodeKlasifikasi" class="profile-bio-label">Kode Klasifikasi</label>
+            <input type="text" id="pickerKodeKlasifikasi" value="400.3.5" placeholder="Contoh: 400.3.5" required>
+          </div>
+
+          <div class="profile-bio-form">
+            <label for="pickerPrefixFile" class="profile-bio-label">Prefix Nama File</label>
+            <input type="text" id="pickerPrefixFile" value="SKL" placeholder="Contoh: SKL" required>
+          </div>
+
+          <div class="profile-bio-form">
+            <label for="pickerJudulSurat" class="profile-bio-label">Judul Surat</label>
+            <input type="text" id="pickerJudulSurat" placeholder="Contoh: Surat Keterangan Aktif Bersekolah" required>
+          </div>
+
+          <div class="profile-bio-form">
+            <label for="pickerPerihal" class="profile-bio-label">Perihal</label>
+            <input type="text" id="pickerPerihal" placeholder="Contoh: Keterangan Aktif Bersekolah" required>
+          </div>
+
+          <div class="profile-bio-form">
+            <label for="pickerTujuan" class="profile-bio-label">Tujuan Surat</label>
+            <input type="text" id="pickerTujuan" placeholder="Contoh: Orang Tua / Wali Murid" required>
+          </div>
+
+          <div class="profile-bio-form">
+            <label for="pickerTempatSurat" class="profile-bio-label">Tempat Surat (Opsional)</label>
+            <input type="text" id="pickerTempatSurat" placeholder="Kosongkan untuk memakai Config default">
+          </div>
+
+          <div class="account-placeholder-box">
+            <strong>Format Nomor Surat (Otomatis Ditetapkan Server Saat Dibuat)</strong>
+            <div id="pickerNomorPreview" class="avatar-help-text">[Kode]/00X/[Instansi]/[Tahun]</div>
+          </div>
+
+          <div id="suratPickerStatus" class="avatar-status-box">
+            Periksa pilihan surat lalu klik BUAT SURAT untuk membuka laman editor.
+          </div>
+
+          <div class="account-actions-row">
+            <button type="submit" id="btnBuatSuratKeEditor" class="account-btn is-primary">
+              BUAT SURAT
+            </button>
+            <button type="button" id="btnBatalPilihSurat" class="account-btn">
+              Batal
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan Akun -->
   <div
     id="accountSettingsModal"
     class="account-modal-backdrop hidden"
