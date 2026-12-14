@@ -1,6 +1,7 @@
 (function () {
   const DEFAULT_LOGO = "assets/img/logo-sdn02.png";
   const DEFAULT_BG_COLOR = "#ffffff";
+  const EDITOR_PAGE_URL = "editor.html";
   const MAX_BIO_CHARS = 300;
   const AVATAR_SIZE = 256;
   const JPEG_QUALITY = 0.84;
@@ -42,6 +43,7 @@
   let pendingFileName = "";
   let isAccountBusy = false;
   let isBioSaving = false;
+  let isSuratCreating = false;
   let cropState = { x: 50, y: 50, zoom: 1, bgColor: DEFAULT_BG_COLOR };
 
   function clamp(val, min, max, fallback) {
@@ -214,6 +216,185 @@
 
     grid.textContent = "";
     grid.appendChild(fragment);
+  }
+
+  function getTodayLocalIso() {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return yyyy + "-" + mm + "-" + dd;
+  }
+
+  function updateNomorSuratPreview() {
+    const previewEl = document.getElementById("pickerNomorPreview");
+    if (!previewEl) return;
+
+    const kode = String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim() || "[Kode]";
+    const tglRaw = String(document.getElementById("pickerTanggalSurat")?.value || "").trim();
+    const tahun = /^\d{4}-\d{2}-\d{2}$/.test(tglRaw)
+      ? tglRaw.slice(0, 4)
+      : String(new Date().getFullYear());
+
+    previewEl.textContent = kode + "/00X/[Instansi]/" + tahun;
+  }
+
+  function setSuratPickerStatus(message, state) {
+    const statusEl = document.getElementById("suratPickerStatus");
+    if (!statusEl) return;
+
+    statusEl.textContent = message;
+    statusEl.classList.remove("is-error", "is-success");
+    if (state === "error") statusEl.classList.add("is-error");
+    if (state === "success") statusEl.classList.add("is-success");
+  }
+
+  function setSuratCreating(creating) {
+    isSuratCreating = Boolean(creating);
+    const submitBtn = document.getElementById("btnBuatSuratKeEditor");
+    const cancelBtn = document.getElementById("btnBatalPilihSurat");
+    const closeBtn = document.getElementById("btnCloseSuratPickerModal");
+    const formEl = document.getElementById("formPilihSurat");
+
+    if (submitBtn) {
+      submitBtn.disabled = isSuratCreating;
+      submitBtn.textContent = isSuratCreating ? "MEMBUAT SURAT..." : "BUAT SURAT";
+    }
+    if (cancelBtn) cancelBtn.disabled = isSuratCreating;
+    if (closeBtn) closeBtn.disabled = isSuratCreating;
+    if (formEl) {
+      formEl.querySelectorAll("input, select").forEach(function (el) {
+        el.disabled = isSuratCreating;
+      });
+    }
+  }
+
+  function openSuratPickerModal() {
+    const modal = document.getElementById("suratPickerModal");
+    if (!modal) return;
+
+    const tglInput = document.getElementById("pickerTanggalSurat");
+    const jenisInput = document.getElementById("pickerJenisSurat");
+    const prefixInput = document.getElementById("pickerPrefixFile");
+
+    if (jenisInput && !jenisInput.value) jenisInput.value = "Surat Keluar";
+    if (tglInput && !tglInput.value) tglInput.value = getTodayLocalIso();
+    if (prefixInput && !prefixInput.value) prefixInput.value = "SKL";
+
+    updateNomorSuratPreview();
+    setSuratPickerStatus("Periksa pilihan surat lalu klik BUAT SURAT untuk membuka laman editor.", "neutral");
+    setSuratCreating(false);
+    modal.classList.remove("hidden");
+  }
+
+  function closeSuratPickerModal() {
+    if (isSuratCreating) return;
+    const modal = document.getElementById("suratPickerModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  async function handleSubmitPilihSurat(event) {
+    event.preventDefault();
+    if (isSuratCreating) return;
+
+    const token = getCurrentToken();
+    if (!token) {
+      setSuratPickerStatus("Sesi tidak ditemukan. Silakan login ulang.", "error");
+      return;
+    }
+
+    const payload = {
+      jenisSurat: String(document.getElementById("pickerJenisSurat")?.value || "Surat Keluar").trim(),
+      tanggalSurat: String(document.getElementById("pickerTanggalSurat")?.value || "").trim(),
+      kodeKlasifikasi: String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim(),
+      prefixFile: String(document.getElementById("pickerPrefixFile")?.value || "SKL").trim(),
+      judulSurat: String(document.getElementById("pickerJudulSurat")?.value || "").trim(),
+      perihal: String(document.getElementById("pickerPerihal")?.value || "").trim(),
+      tujuan: String(document.getElementById("pickerTujuan")?.value || "").trim(),
+      tempatSurat: String(document.getElementById("pickerTempatSurat")?.value || "").trim()
+    };
+
+    if (!payload.kodeKlasifikasi || !payload.tanggalSurat || !payload.judulSurat) {
+      setSuratPickerStatus("Tanggal surat, kode klasifikasi, dan judul surat wajib diisi.", "error");
+      return;
+    }
+
+    setSuratCreating(true);
+    setSuratPickerStatus("Menyiapkan nomor surat & dokumen di server...", "neutral");
+
+    try {
+      const response = await postAccountAction({
+        action: "buatSuratKeluar",
+        token: token,
+        payload: payload
+      });
+
+      if (!response || !response.ok) {
+        throw new Error((response && response.message) || "Gagal membuat surat.");
+      }
+
+      const info = response.data || {};
+      try {
+        sessionStorage.setItem("portal_active_surat", JSON.stringify(info));
+      } catch (e) {}
+
+      setSuratPickerStatus("Surat berhasil dibuat. Mengarahkan ke laman editor...", "success");
+
+      const params = new URLSearchParams();
+      if (info.idSurat) params.set("id", info.idSurat);
+      if (info.fileId) params.set("docId", info.fileId);
+      if (info.noSuratResmi) params.set("no", info.noSuratResmi);
+
+      const queryString = params.toString();
+      const targetUrl = queryString ? EDITOR_PAGE_URL + "?" + queryString : EDITOR_PAGE_URL;
+      window.location.href = targetUrl;
+    } catch (err) {
+      setSuratPickerStatus(err.message || "Terjadi kesalahan saat membuat surat.", "error");
+      setSuratCreating(false);
+    }
+  }
+
+  function bindSuratPickerEvents() {
+    const menuGrid = document.getElementById("menuGrid");
+    const closeBtn = document.getElementById("btnCloseSuratPickerModal");
+    const cancelBtn = document.getElementById("btnBatalPilihSurat");
+    const backdrop = document.getElementById("suratPickerModal");
+    const formEl = document.getElementById("formPilihSurat");
+    const kodeEl = document.getElementById("pickerKodeKlasifikasi");
+    const tglEl = document.getElementById("pickerTanggalSurat");
+
+    if (menuGrid) {
+      menuGrid.addEventListener("click", function (event) {
+        const card = event.target.closest(".menu-card");
+        if (!card) return;
+        if (card.dataset.menu === "persuratan") {
+          event.preventDefault();
+          openSuratPickerModal();
+        }
+      });
+    }
+
+    if (closeBtn) closeBtn.addEventListener("click", closeSuratPickerModal);
+    if (cancelBtn) cancelBtn.addEventListener("click", closeSuratPickerModal);
+
+    if (backdrop) {
+      backdrop.addEventListener("click", function (event) {
+        if (event.target === backdrop) closeSuratPickerModal();
+      });
+    }
+
+    if (kodeEl) kodeEl.addEventListener("input", updateNomorSuratPreview);
+    if (tglEl) tglEl.addEventListener("change", updateNomorSuratPreview);
+    if (formEl) formEl.addEventListener("submit", handleSubmitPilihSurat);
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        const modal = document.getElementById("suratPickerModal");
+        if (modal && !modal.classList.contains("hidden")) {
+          closeSuratPickerModal();
+        }
+      }
+    });
   }
 
   function setAccountStatus(message, state) {
@@ -854,6 +1035,7 @@
     renderProfile(cachedUser);
     renderMenus();
     bindAccountEvents();
+    bindSuratPickerEvents();
     bindLogout();
     setSyncStatus("Memverifikasi sesi...", { spinner: true });
 
