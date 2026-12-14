@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_LOGO = "assets/img/logo-sdn02.png";
   const DEFAULT_BG_COLOR = "#ffffff";
-  const EDITOR_PAGE_URL = "editor.html";
+  const EDITOR_PAGE_URL = "editor-surat.html";
   const MAX_BIO_CHARS = 300;
   const AVATAR_SIZE = 256;
   const JPEG_QUALITY = 0.84;
