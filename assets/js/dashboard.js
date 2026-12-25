@@ -8,6 +8,10 @@
   const JPEG_QUALITY = 0.84;
   const MAX_RAW_BYTES = 5 * 1024 * 1024;
   const JENIS_SURAT_OPTIONS = ["Surat Keluar", "Surat Tugas", "Surat Keputusan"];
+  const FORMAT_TEMPLATE_OPTIONS = [
+    { value: "STANDAR", label: "Surat Standar" },
+    { value: "JUDUL_TENGAH", label: "Surat Judul Tengah" }
+  ];
 
   const MENU_ITEMS = [
     {
@@ -47,6 +51,7 @@
   let isBioSaving = false;
   let isSuratCreating = false;
   let kodeSuratCache = null;
+  let serverDefaultSdKode = DEFAULT_SD_KODE;
   let filteredKodeOptions = [];
   let activeKodeIndex = -1;
   let selectedKodeItem = null;
@@ -275,7 +280,7 @@
     const formatEl = document.getElementById("pickerFormatTemplate");
 
     const jenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
-    const format = normalizeFormatTemplateClient(formatEl ? formatEl.value : "JUDUL_TENGAH");
+    const format = normalizeFormatTemplateClient(formatEl ? formatEl.value : "STANDAR");
 
     return format === "JUDUL_TENGAH" || jenis === "Surat Keputusan";
   }
@@ -294,27 +299,146 @@
     }
   }
 
-  function syncJenisSuratSelectOptions() {
-    const jenisEl = document.getElementById("pickerJenisSurat");
-    if (!jenisEl) return;
+  function getFormatTemplateLabel_(value) {
+    const normalized = normalizeFormatTemplateClient(value);
+    const hit = FORMAT_TEMPLATE_OPTIONS.find(function (o) { return o.value === normalized; });
+    return hit ? hit.label : "Surat Standar";
+  }
 
-    const currentNormalized = normalizeJenisSuratClient(jenisEl.value);
-    const existingValues = Array.from(jenisEl.options).map(function (o) { return o.value; });
-    const needsRebuild =
-      existingValues.length !== JENIS_SURAT_OPTIONS.length ||
-      JENIS_SURAT_OPTIONS.some(function (optVal) { return existingValues.indexOf(optVal) === -1; });
+  function closeAllCustomDropdowns_(exceptListId) {
+    const configs = [
+      { listId: "pickerJenisSuratList", triggerId: "pickerJenisSuratTrigger" },
+      { listId: "pickerFormatTemplateList", triggerId: "pickerFormatTemplateTrigger" },
+      { listId: "pickerKodeList", triggerId: "pickerKodeInput" }
+    ];
 
-    if (needsRebuild) {
-      jenisEl.textContent = "";
-      JENIS_SURAT_OPTIONS.forEach(function (label) {
-        const opt = document.createElement("option");
-        opt.value = label;
-        opt.textContent = label;
-        jenisEl.appendChild(opt);
+    configs.forEach(function (cfg) {
+      if (exceptListId && cfg.listId === exceptListId) return;
+      const listEl = document.getElementById(cfg.listId);
+      const triggerEl = document.getElementById(cfg.triggerId);
+      if (listEl) listEl.classList.add("hidden");
+      if (triggerEl) triggerEl.setAttribute("aria-expanded", "false");
+    });
+    activeKodeIndex = -1;
+  }
+
+  function renderCustomSelectList_(config) {
+    const selectEl = document.getElementById(config.selectId);
+    const listEl = document.getElementById(config.listId);
+    const labelEl = document.getElementById(config.labelId);
+    if (!selectEl || !listEl) return;
+
+    const currentVal = selectEl.value;
+    const activeItem = config.options.find(function (opt) { return opt.value === currentVal; }) || config.options[0];
+    if (labelEl && activeItem) {
+      labelEl.textContent = activeItem.label;
+    }
+
+    listEl.textContent = "";
+    config.options.forEach(function (opt) {
+      const li = document.createElement("li");
+      li.className = "surat-combo-option" + (opt.value === currentVal ? " is-active" : "");
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", opt.value === currentVal ? "true" : "false");
+      li.textContent = opt.label;
+
+      li.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        selectEl.value = opt.value;
+        renderCustomSelectList_(config);
+        listEl.classList.add("hidden");
+        const triggerEl = document.getElementById(config.triggerId);
+        if (triggerEl) {
+          triggerEl.setAttribute("aria-expanded", "false");
+          triggerEl.focus();
+        }
+        selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+
+      listEl.appendChild(li);
+    });
+  }
+
+  function initCustomDropdowns_() {
+    const jenisSelect = document.getElementById("pickerJenisSurat");
+    const jenisTrigger = document.getElementById("pickerJenisSuratTrigger");
+    const jenisList = document.getElementById("pickerJenisSuratList");
+
+    const formatSelect = document.getElementById("pickerFormatTemplate");
+    const formatTrigger = document.getElementById("pickerFormatTemplateTrigger");
+    const formatList = document.getElementById("pickerFormatTemplateList");
+
+    const jenisConfig = {
+      selectId: "pickerJenisSurat",
+      listId: "pickerJenisSuratList",
+      triggerId: "pickerJenisSuratTrigger",
+      labelId: "pickerJenisSuratLabel",
+      options: JENIS_SURAT_OPTIONS.map(function (val) { return { value: val, label: val }; })
+    };
+
+    const formatConfig = {
+      selectId: "pickerFormatTemplate",
+      listId: "pickerFormatTemplateList",
+      triggerId: "pickerFormatTemplateTrigger",
+      labelId: "pickerFormatTemplateLabel",
+      options: FORMAT_TEMPLATE_OPTIONS
+    };
+
+    if (jenisSelect) {
+      jenisSelect.value = normalizeJenisSuratClient(jenisSelect.value);
+      renderCustomSelectList_(jenisConfig);
+    }
+    if (formatSelect) {
+      formatSelect.value = normalizeFormatTemplateClient(formatSelect.value);
+      renderCustomSelectList_(formatConfig);
+    }
+
+    if (jenisTrigger && jenisList) {
+      jenisTrigger.addEventListener("click", function () {
+        if (jenisTrigger.disabled) return;
+        const willOpen = jenisList.classList.contains("hidden");
+        closeAllCustomDropdowns_(willOpen ? jenisConfig.listId : null);
+        renderCustomSelectList_(jenisConfig);
+        jenisList.classList.toggle("hidden", !willOpen);
+        jenisTrigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
       });
     }
 
-    jenisEl.value = currentNormalized;
+    if (formatTrigger && formatList) {
+      formatTrigger.addEventListener("click", function () {
+        if (formatTrigger.disabled) return;
+        const willOpen = formatList.classList.contains("hidden");
+        closeAllCustomDropdowns_(willOpen ? formatConfig.listId : null);
+        renderCustomSelectList_(formatConfig);
+        formatList.classList.toggle("hidden", !willOpen);
+        formatTrigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      });
+    }
+
+    window.__portalSyncCustomDropdowns = function () {
+      if (jenisSelect) {
+        jenisSelect.value = normalizeJenisSuratClient(jenisSelect.value);
+        renderCustomSelectList_(jenisConfig);
+      }
+      if (formatSelect) {
+        formatSelect.value = normalizeFormatTemplateClient(formatSelect.value);
+        renderCustomSelectList_(formatConfig);
+      }
+    };
+  }
+
+  function syncJenisSuratSelectOptions() {
+    const jenisEl = document.getElementById("pickerJenisSurat");
+    const formatEl = document.getElementById("pickerFormatTemplate");
+    if (jenisEl) {
+      jenisEl.value = normalizeJenisSuratClient(jenisEl.value);
+    }
+    if (formatEl) {
+      formatEl.value = normalizeFormatTemplateClient(formatEl.value);
+    }
+    if (typeof window.__portalSyncCustomDropdowns === "function") {
+      window.__portalSyncCustomDropdowns();
+    }
     syncPrefixByJenisSurat_();
     syncJudulSuratVisibility_();
   }
@@ -427,6 +551,8 @@
     const closeBtn = document.getElementById("btnCloseSuratPickerModal");
     const toggleBtn = document.getElementById("btnToggleKodeList");
     const presetSdBtn = document.getElementById("btnPresetKodeSd");
+    const jenisTrigger = document.getElementById("pickerJenisSuratTrigger");
+    const formatTrigger = document.getElementById("pickerFormatTemplateTrigger");
     const formEl = document.getElementById("formPilihSurat");
 
     if (submitBtn) {
@@ -437,6 +563,8 @@
     if (closeBtn) closeBtn.disabled = isSuratCreating;
     if (toggleBtn) toggleBtn.disabled = isSuratCreating;
     if (presetSdBtn) presetSdBtn.disabled = isSuratCreating;
+    if (jenisTrigger) jenisTrigger.disabled = isSuratCreating;
+    if (formatTrigger) formatTrigger.disabled = isSuratCreating;
     if (formEl) {
       formEl.querySelectorAll("input, select, textarea").forEach(function (el) {
         if (el.id === "pickerKodeKlasifikasi" || el.id === "pickerPrefixFile") return;
@@ -461,6 +589,7 @@
     const listEl = document.getElementById("pickerKodeList");
     const inputEl = document.getElementById("pickerKodeInput");
     if (!listEl || !inputEl) return;
+    closeAllCustomDropdowns_("pickerKodeList");
     listEl.classList.remove("hidden");
     inputEl.setAttribute("aria-expanded", "true");
   }
@@ -488,20 +617,21 @@
   }
 
   function applyPresetKodeSd_() {
+    const targetKode = String(serverDefaultSdKode || DEFAULT_SD_KODE).trim() || DEFAULT_SD_KODE;
     const allItems = Array.isArray(kodeSuratCache) ? kodeSuratCache : [];
     const found = allItems.find(function (it) {
-      return String(it.kode || "").trim() === DEFAULT_SD_KODE;
+      return String(it.kode || "").trim() === targetKode;
     });
 
     if (found) {
       selectKodeItem_(found, true);
     } else {
       selectKodeItem_({
-        kode: DEFAULT_SD_KODE,
+        kode: targetKode,
         uraian: "Pendidikan Dasar dan Menengah Pertama"
       }, true);
     }
-    setSuratPickerStatus("Kode SD (" + DEFAULT_SD_KODE + ") diterapkan.", "neutral");
+    setSuratPickerStatus("Kode SD (" + targetKode + ") diterapkan.", "neutral");
   }
 
   function renderKodeListOptions_(queryText) {
@@ -511,11 +641,12 @@
 
     const allItems = Array.isArray(kodeSuratCache) ? kodeSuratCache : [];
     const q = String(queryText || "").trim().toLowerCase();
+    const targetKode = String(serverDefaultSdKode || DEFAULT_SD_KODE).trim() || DEFAULT_SD_KODE;
 
     const sourceList = allItems.length > 0
       ? allItems
       : [{
-          kode: DEFAULT_SD_KODE,
+          kode: targetKode,
           uraian: "Pendidikan Dasar dan Menengah Pertama"
         }];
 
@@ -592,9 +723,13 @@
         throw new Error((response && response.message) || "Gagal memuat Master_Kode_Surat.");
       }
 
+      if (response.defaultKodeSd) {
+        serverDefaultSdKode = String(response.defaultKodeSd).trim() || DEFAULT_SD_KODE;
+      }
+
       kodeSuratCache = Array.isArray(response.data) ? response.data : [];
       if (inputEl) {
-        inputEl.placeholder = "Ketik kode atau uraian (contoh: 400.3.5, BOS, cuti)...";
+        inputEl.placeholder = "Ketik kode atau uraian (contoh: " + serverDefaultSdKode + ", BOS, cuti)...";
       }
 
       if (kodeSuratCache.length === 0) {
@@ -604,7 +739,7 @@
       renderKodeListOptions_("");
     } catch (err) {
       kodeSuratCache = [];
-      if (inputEl) inputEl.placeholder = "Ketik kode klasifikasi (contoh: 400.3.5)...";
+      if (inputEl) inputEl.placeholder = "Ketik kode klasifikasi (contoh: " + serverDefaultSdKode + ")...";
       renderKodeListOptions_("");
       setSuratPickerStatus("Gagal memuat Master_Kode_Surat (" + err.message + ").", "error");
     } finally {
@@ -627,8 +762,8 @@
     const perihalInput = document.getElementById("pickerPerihal");
 
     selectedKodeItem = null;
-    if (jenisInput && !jenisInput.value) jenisInput.value = "Surat Keluar";
-    if (formatInput && !formatInput.value) formatInput.value = "JUDUL_TENGAH";
+    if (jenisInput) jenisInput.value = "Surat Keluar";
+    if (formatInput) formatInput.value = "STANDAR";
     syncJenisSuratSelectOptions();
 
     if (tglInput && !tglInput.value) tglInput.value = getTodayLocalIso();
@@ -636,7 +771,7 @@
     if (hiddenKode) hiddenKode.value = "";
     if (judulInput) judulInput.value = "";
     if (perihalInput) perihalInput.value = "";
-    closeKodeList_();
+    closeAllCustomDropdowns_(null);
 
     updateNomorSuratPreview();
     setSuratPickerStatus("Memuat kode klasifikasi dari database...", "neutral");
@@ -652,7 +787,7 @@
 
   function closeSuratPickerModal() {
     if (isSuratCreating) return;
-    closeKodeList_();
+    closeAllCustomDropdowns_(null);
     if (previewDebounceTimer) {
       clearTimeout(previewDebounceTimer);
       previewDebounceTimer = null;
@@ -766,6 +901,7 @@
     const toggleKodeBtn = document.getElementById("btnToggleKodeList");
     const tglEl = document.getElementById("pickerTanggalSurat");
 
+    initCustomDropdowns_();
     syncJenisSuratSelectOptions();
 
     if (menuGrid) {
@@ -784,8 +920,11 @@
 
     if (backdrop) {
       backdrop.addEventListener("click", function (event) {
-        if (event.target === backdrop) closeSuratPickerModal();
-        else if (!event.target.closest(".surat-combo-wrap")) closeKodeList_();
+        if (event.target === backdrop) {
+          closeSuratPickerModal();
+        } else if (!event.target.closest(".surat-combo-wrap") && !event.target.closest(".surat-select-wrap")) {
+          closeAllCustomDropdowns_(null);
+        }
       });
     }
 
@@ -800,6 +939,7 @@
 
     if (formatEl) {
       formatEl.addEventListener("change", function () {
+        formatEl.value = normalizeFormatTemplateClient(formatEl.value);
         syncJudulSuratVisibility_();
       });
     }
@@ -862,9 +1002,9 @@
 
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
-        const listEl = document.getElementById("pickerKodeList");
-        if (listEl && !listEl.classList.contains("hidden")) {
-          closeKodeList_();
+        const openCustomList = document.querySelector("#suratPickerModal .surat-combo-list:not(.hidden)");
+        if (openCustomList) {
+          closeAllCustomDropdowns_(null);
           return;
         }
         const modal = document.getElementById("suratPickerModal");
