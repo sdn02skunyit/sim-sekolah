@@ -46,6 +46,9 @@
   let isBioSaving = false;
   let isSuratCreating = false;
   let kodeSuratCache = null;
+  let filteredKodeOptions = [];
+  let activeKodeIndex = -1;
+  let selectedKodeItem = null;
   let prefixManuallyEdited = false;
   let previewDebounceTimer = null;
   let previewRequestSeq = 0;
@@ -238,6 +241,24 @@
     return "Surat Keluar";
   }
 
+  // Lapis 1: aturan default per kategori jenis surat
+  function getDefaultPrefixByJenis_(jenisSurat) {
+    const jenis = normalizeJenisSuratClient(jenisSurat);
+    if (jenis === "Surat Tugas") return "ST";
+    if (jenis === "Surat Keputusan") return "SK";
+    return "SKL";
+  }
+
+  // Lapis 2: override dari Master_Kode_Surat bila ada, fallback ke default kategori
+  function resolvePrefixForItem_(item, jenisSurat) {
+    const rawPrefix = item && item.prefixFile ? String(item.prefixFile).trim().toUpperCase() : "";
+    const defaultPrefix = getDefaultPrefixByJenis_(jenisSurat);
+    if (!rawPrefix) return defaultPrefix;
+    if (defaultPrefix === "SK" && rawPrefix === "SKL") return "SK";
+    if (defaultPrefix === "ST" && rawPrefix === "SKL") return "ST";
+    return rawPrefix;
+  }
+
   function syncJenisSuratSelectOptions() {
     const jenisEl = document.getElementById("pickerJenisSurat");
     if (!jenisEl) return;
@@ -367,6 +388,7 @@
     const submitBtn = document.getElementById("btnBuatSuratKeEditor");
     const cancelBtn = document.getElementById("btnBatalPilihSurat");
     const closeBtn = document.getElementById("btnCloseSuratPickerModal");
+    const toggleBtn = document.getElementById("btnToggleKodeList");
     const formEl = document.getElementById("formPilihSurat");
 
     if (submitBtn) {
@@ -375,27 +397,56 @@
     }
     if (cancelBtn) cancelBtn.disabled = isSuratCreating;
     if (closeBtn) closeBtn.disabled = isSuratCreating;
+    if (toggleBtn) toggleBtn.disabled = isSuratCreating;
     if (formEl) {
-      formEl.querySelectorAll("input, select").forEach(function (el) {
+      formEl.querySelectorAll("input, select, textarea").forEach(function (el) {
+        if (el.id === "pickerKodeKlasifikasi") return;
         el.disabled = isSuratCreating;
       });
     }
   }
 
-  function applySelectedKodeMeta() {
-    const selectEl = document.getElementById("pickerKodeKlasifikasi");
+  function formatKodeLabel_(item) {
+    if (!item) return "";
+    return item.uraian ? (item.kode + " — " + item.uraian) : String(item.kode || "");
+  }
+
+  function openKodeList_() {
+    const listEl = document.getElementById("pickerKodeList");
+    const inputEl = document.getElementById("pickerKodeInput");
+    if (!listEl || !inputEl) return;
+    listEl.classList.remove("hidden");
+    inputEl.setAttribute("aria-expanded", "true");
+  }
+
+  function closeKodeList_() {
+    const listEl = document.getElementById("pickerKodeList");
+    const inputEl = document.getElementById("pickerKodeInput");
+    if (!listEl || !inputEl) return;
+    listEl.classList.add("hidden");
+    inputEl.setAttribute("aria-expanded", "false");
+    activeKodeIndex = -1;
+  }
+
+  function selectKodeItem_(item, shouldClose) {
+    const hiddenEl = document.getElementById("pickerKodeKlasifikasi");
+    const inputEl = document.getElementById("pickerKodeInput");
     const prefixEl = document.getElementById("pickerPrefixFile");
     const perihalEl = document.getElementById("pickerPerihal");
     const judulEl = document.getElementById("pickerJudulSurat");
+    const jenisEl = document.getElementById("pickerJenisSurat");
+    const jenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
 
-    if (!selectEl) return;
-    const selectedOpt = selectEl.options[selectEl.selectedIndex];
-    const prefixVal = selectedOpt ? String(selectedOpt.dataset.prefix || "").trim() : "";
-    const uraianVal = selectedOpt ? String(selectedOpt.dataset.uraian || "").trim() : "";
+    selectedKodeItem = item || null;
+    if (hiddenEl) hiddenEl.value = item ? String(item.kode || "") : "";
+    if (inputEl && item) inputEl.value = formatKodeLabel_(item);
 
-    if (prefixEl && prefixVal && !prefixManuallyEdited) {
-      prefixEl.value = prefixVal;
+    const resolvedPrefix = resolvePrefixForItem_(item, jenis);
+    if (prefixEl && !prefixManuallyEdited) {
+      prefixEl.value = resolvedPrefix;
     }
+
+    const uraianVal = item ? String(item.uraian || "").trim() : "";
     if (perihalEl && uraianVal && !String(perihalEl.value || "").trim()) {
       perihalEl.value = uraianVal;
     }
@@ -403,76 +454,122 @@
       judulEl.value = uraianVal;
     }
 
+    if (shouldClose) closeKodeList_();
     updateNomorSuratPreview();
   }
 
-  function populateKodeSuratSelect(items, jenisFilter) {
-    const selectEl = document.getElementById("pickerKodeKlasifikasi");
-    if (!selectEl) return;
+  function renderKodeListOptions_(queryText) {
+    const listEl = document.getElementById("pickerKodeList");
+    const hiddenEl = document.getElementById("pickerKodeKlasifikasi");
+    const jenisEl = document.getElementById("pickerJenisSurat");
+    if (!listEl) return;
 
-    const list = Array.isArray(items) ? items : [];
-    const filterJenis = normalizeJenisSuratClient(jenisFilter).toLowerCase();
+    const jenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
+    const allItems = Array.isArray(kodeSuratCache) ? kodeSuratCache : [];
+    const q = String(queryText || "").trim().toLowerCase();
 
-    const filtered = filterJenis
-      ? list.filter(function (item) {
-          const itemJenis = normalizeJenisSuratClient(item.jenisSurat).toLowerCase();
-          return !item.jenisSurat || itemJenis === filterJenis;
-        })
-      : list;
-
-    const sourceList = filtered.length > 0 ? filtered : list;
-
-    selectEl.textContent = "";
-
+    let sourceList = allItems;
     if (sourceList.length === 0) {
-      const fallbackOpt = document.createElement("option");
-      fallbackOpt.value = "400.3.5";
-      fallbackOpt.textContent = "400.3.5 — Keterangan Aktif Bersekolah (Default)";
-      fallbackOpt.dataset.prefix = "SKL";
-      fallbackOpt.dataset.uraian = "Keterangan Aktif Bersekolah";
-      selectEl.appendChild(fallbackOpt);
-      applySelectedKodeMeta();
+      sourceList = [{
+        kode: "400.3.5",
+        uraian: "Keterangan Aktif Bersekolah (Default)",
+        prefixFile: getDefaultPrefixByJenis_(jenis),
+        jenisSurat: jenis
+      }];
+    }
+
+    filteredKodeOptions = q
+      ? sourceList.filter(function (item) {
+          const hay = (
+            String(item.kode || "") + " " +
+            String(item.uraian || "") + " " +
+            String(item.prefixFile || "")
+          ).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        })
+      : sourceList.slice();
+
+    listEl.textContent = "";
+
+    if (filteredKodeOptions.length === 0) {
+      const emptyLi = document.createElement("li");
+      emptyLi.className = "surat-combo-empty";
+      emptyLi.textContent = "Tidak ada kode klasifikasi yang cocok.";
+      listEl.appendChild(emptyLi);
+      activeKodeIndex = -1;
       return;
     }
 
-    sourceList.forEach(function (item, idx) {
-      const opt = document.createElement("option");
-      opt.value = item.kode;
-      opt.textContent = item.uraian
-        ? (item.kode + " — " + item.uraian)
-        : item.kode;
-      opt.dataset.prefix = item.prefixFile || "SKL";
-      opt.dataset.uraian = item.uraian || "";
-      if (idx === 0) opt.selected = true;
-      selectEl.appendChild(opt);
+    const currentKode = hiddenEl ? String(hiddenEl.value || "").trim() : "";
+    activeKodeIndex = filteredKodeOptions.findIndex(function (it) { return String(it.kode) === currentKode; });
+    if (activeKodeIndex === -1) activeKodeIndex = 0;
+
+    filteredKodeOptions.forEach(function (item, idx) {
+      const li = document.createElement("li");
+      li.className = "surat-combo-option" + (idx === activeKodeIndex ? " is-active" : "");
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", idx === activeKodeIndex ? "true" : "false");
+      li.textContent = formatKodeLabel_(item);
+
+      li.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        selectKodeItem_(item, true);
+      });
+
+      listEl.appendChild(li);
+    });
+  }
+
+  function syncKodeForJenisChange_(jenisSurat) {
+    const prefixEl = document.getElementById("pickerPrefixFile");
+    prefixManuallyEdited = false;
+
+    const allItems = Array.isArray(kodeSuratCache) ? kodeSuratCache : [];
+    const targetJenis = normalizeJenisSuratClient(jenisSurat).toLowerCase();
+    const matching = allItems.filter(function (item) {
+      const itemJenis = normalizeJenisSuratClient(item.jenisSurat).toLowerCase();
+      return itemJenis === targetJenis;
     });
 
-    applySelectedKodeMeta();
+    if (matching.length > 0) {
+      selectKodeItem_(matching[0], false);
+    } else {
+      selectedKodeItem = null;
+      if (prefixEl) prefixEl.value = getDefaultPrefixByJenis_(jenisSurat);
+      updateNomorSuratPreview();
+    }
+
+    const inputEl = document.getElementById("pickerKodeInput");
+    renderKodeListOptions_(inputEl ? inputEl.value : "");
   }
 
   async function loadKodeSuratOptions(forceRefresh) {
-    const selectEl = document.getElementById("pickerKodeKlasifikasi");
+    const inputEl = document.getElementById("pickerKodeInput");
     const jenisEl = document.getElementById("pickerJenisSurat");
     const currentJenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
 
     if (!forceRefresh && Array.isArray(kodeSuratCache)) {
-      populateKodeSuratSelect(kodeSuratCache, currentJenis);
+      renderKodeListOptions_("");
+      if (!selectedKodeItem && kodeSuratCache.length > 0) {
+        selectKodeItem_(kodeSuratCache[0], false);
+      } else if (inputEl && selectedKodeItem) {
+        inputEl.value = formatKodeLabel_(selectedKodeItem);
+      }
       return;
     }
 
     const token = getCurrentToken();
     if (!token) {
-      populateKodeSuratSelect([], currentJenis);
+      kodeSuratCache = [];
+      selectKodeItem_(null, false);
+      if (inputEl) inputEl.placeholder = "Ketik kode klasifikasi (contoh: 400.3.5)...";
+      renderKodeListOptions_("");
       return;
     }
 
-    if (selectEl) {
-      selectEl.disabled = true;
-      selectEl.textContent = "";
-      const loadingOpt = document.createElement("option");
-      loadingOpt.value = "";
-      loadingOpt.textContent = "Memuat kode klasifikasi...";
-      selectEl.appendChild(loadingOpt);
+    if (inputEl) {
+      inputEl.disabled = true;
+      inputEl.placeholder = "Memuat kode klasifikasi...";
     }
 
     try {
@@ -486,17 +583,30 @@
       }
 
       kodeSuratCache = Array.isArray(response.data) ? response.data : [];
-      populateKodeSuratSelect(kodeSuratCache, currentJenis);
-
-      if (kodeSuratCache.length === 0) {
-        setSuratPickerStatus("Master_Kode_Surat masih kosong. Menggunakan kode default sementara.", "neutral");
+      if (inputEl) {
+        inputEl.placeholder = "Ketik kode atau uraian (contoh: 400.3.5, tugas, cuti)...";
       }
+
+      if (kodeSuratCache.length > 0) {
+        const matchJenis = kodeSuratCache.find(function (it) {
+          return normalizeJenisSuratClient(it.jenisSurat).toLowerCase() === currentJenis.toLowerCase();
+        });
+        selectKodeItem_(matchJenis || kodeSuratCache[0], false);
+      } else {
+        selectKodeItem_(null, false);
+        setSuratPickerStatus("Master_Kode_Surat masih kosong. Menggunakan prefix default " + getDefaultPrefixByJenis_(currentJenis) + ".", "neutral");
+      }
+
+      renderKodeListOptions_("");
     } catch (err) {
-      populateKodeSuratSelect([], currentJenis);
-      setSuratPickerStatus("Gagal memuat Master_Kode_Surat (" + err.message + "). Menggunakan kode default.", "error");
+      kodeSuratCache = [];
+      selectKodeItem_(null, false);
+      if (inputEl) inputEl.placeholder = "Ketik kode klasifikasi (contoh: 400.3.5)...";
+      renderKodeListOptions_("");
+      setSuratPickerStatus("Gagal memuat Master_Kode_Surat (" + err.message + "). Menggunakan default.", "error");
     } finally {
-      if (selectEl && !isSuratCreating) {
-        selectEl.disabled = false;
+      if (inputEl && !isSuratCreating) {
+        inputEl.disabled = false;
       }
     }
   }
@@ -507,11 +617,20 @@
 
     const tglInput = document.getElementById("pickerTanggalSurat");
     const prefixInput = document.getElementById("pickerPrefixFile");
+    const jenisInput = document.getElementById("pickerJenisSurat");
+    const kodeInput = document.getElementById("pickerKodeInput");
+    const hiddenKode = document.getElementById("pickerKodeKlasifikasi");
 
     prefixManuallyEdited = false;
+    selectedKodeItem = null;
     syncJenisSuratSelectOptions();
+    const activeJenis = normalizeJenisSuratClient(jenisInput ? jenisInput.value : "Surat Keluar");
+
     if (tglInput && !tglInput.value) tglInput.value = getTodayLocalIso();
-    if (prefixInput && !prefixInput.value) prefixInput.value = "SKL";
+    if (prefixInput) prefixInput.value = getDefaultPrefixByJenis_(activeJenis);
+    if (kodeInput) kodeInput.value = "";
+    if (hiddenKode) hiddenKode.value = "";
+    closeKodeList_();
 
     updateNomorSuratPreview();
     setSuratPickerStatus("Memuat kode klasifikasi dari database...", "neutral");
@@ -527,6 +646,7 @@
 
   function closeSuratPickerModal() {
     if (isSuratCreating) return;
+    closeKodeList_();
     if (previewDebounceTimer) {
       clearTimeout(previewDebounceTimer);
       previewDebounceTimer = null;
@@ -545,11 +665,20 @@
       return;
     }
 
+    const jenisSurat = normalizeJenisSuratClient(document.getElementById("pickerJenisSurat")?.value);
+    const hiddenKode = String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim();
+    const typedKode = String(document.getElementById("pickerKodeInput")?.value || "").trim();
+    const parsedKode = hiddenKode || (typedKode.split("—")[0] || typedKode).trim();
+    const rawPrefix = String(document.getElementById("pickerPrefixFile")?.value || "").trim().toUpperCase();
+    const finalPrefix = rawPrefix || resolvePrefixForItem_(selectedKodeItem, jenisSurat);
+    const formatTemplate = String(document.getElementById("pickerFormatTemplate")?.value || "JUDUL_TENGAH").trim().toUpperCase();
+
     const payload = {
-      jenisSurat: normalizeJenisSuratClient(document.getElementById("pickerJenisSurat")?.value),
+      jenisSurat: jenisSurat,
+      formatTemplate: formatTemplate,
       tanggalSurat: String(document.getElementById("pickerTanggalSurat")?.value || "").trim(),
-      kodeKlasifikasi: String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim(),
-      prefixFile: String(document.getElementById("pickerPrefixFile")?.value || "SKL").trim(),
+      kodeKlasifikasi: parsedKode,
+      prefixFile: finalPrefix,
       judulSurat: String(document.getElementById("pickerJudulSurat")?.value || "").trim(),
       perihal: String(document.getElementById("pickerPerihal")?.value || "").trim(),
       tujuan: String(document.getElementById("pickerTujuan")?.value || "").trim(),
@@ -596,6 +725,20 @@
     }
   }
 
+  function highlightKodeOption_(newIndex) {
+    const listEl = document.getElementById("pickerKodeList");
+    if (!listEl || filteredKodeOptions.length === 0) return;
+
+    activeKodeIndex = (newIndex + filteredKodeOptions.length) % filteredKodeOptions.length;
+    const nodes = listEl.querySelectorAll(".surat-combo-option");
+    nodes.forEach(function (node, idx) {
+      const isAct = idx === activeKodeIndex;
+      node.classList.toggle("is-active", isAct);
+      node.setAttribute("aria-selected", isAct ? "true" : "false");
+      if (isAct) node.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   function bindSuratPickerEvents() {
     const menuGrid = document.getElementById("menuGrid");
     const closeBtn = document.getElementById("btnCloseSuratPickerModal");
@@ -603,7 +746,8 @@
     const backdrop = document.getElementById("suratPickerModal");
     const formEl = document.getElementById("formPilihSurat");
     const jenisEl = document.getElementById("pickerJenisSurat");
-    const kodeEl = document.getElementById("pickerKodeKlasifikasi");
+    const kodeInputEl = document.getElementById("pickerKodeInput");
+    const toggleKodeBtn = document.getElementById("btnToggleKodeList");
     const prefixEl = document.getElementById("pickerPrefixFile");
     const tglEl = document.getElementById("pickerTanggalSurat");
 
@@ -626,20 +770,66 @@
     if (backdrop) {
       backdrop.addEventListener("click", function (event) {
         if (event.target === backdrop) closeSuratPickerModal();
+        else if (!event.target.closest(".surat-combo-wrap")) closeKodeList_();
       });
     }
 
     if (jenisEl) {
       jenisEl.addEventListener("change", function () {
         jenisEl.value = normalizeJenisSuratClient(jenisEl.value);
-        if (Array.isArray(kodeSuratCache)) {
-          populateKodeSuratSelect(kodeSuratCache, jenisEl.value);
-        }
-        updateNomorSuratPreview();
+        syncKodeForJenisChange_(jenisEl.value);
       });
     }
 
-    if (kodeEl) kodeEl.addEventListener("change", applySelectedKodeMeta);
+    if (kodeInputEl) {
+      kodeInputEl.addEventListener("focus", function () {
+        renderKodeListOptions_(kodeInputEl.value);
+        openKodeList_();
+      });
+      kodeInputEl.addEventListener("input", function () {
+        const hiddenEl = document.getElementById("pickerKodeKlasifikasi");
+        if (hiddenEl) hiddenEl.value = "";
+        selectedKodeItem = null;
+        renderKodeListOptions_(kodeInputEl.value);
+        openKodeList_();
+      });
+      kodeInputEl.addEventListener("keydown", function (ev) {
+        const listEl = document.getElementById("pickerKodeList");
+        const isOpen = listEl && !listEl.classList.contains("hidden");
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          if (!isOpen) {
+            renderKodeListOptions_(kodeInputEl.value);
+            openKodeList_();
+          } else {
+            highlightKodeOption_(activeKodeIndex + 1);
+          }
+        } else if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          if (isOpen) highlightKodeOption_(activeKodeIndex - 1);
+        } else if (ev.key === "Enter" && isOpen && filteredKodeOptions[activeKodeIndex]) {
+          ev.preventDefault();
+          selectKodeItem_(filteredKodeOptions[activeKodeIndex], true);
+        } else if (ev.key === "Escape" && isOpen) {
+          ev.stopPropagation();
+          closeKodeList_();
+        }
+      });
+    }
+
+    if (toggleKodeBtn) {
+      toggleKodeBtn.addEventListener("click", function () {
+        const listEl = document.getElementById("pickerKodeList");
+        if (listEl && !listEl.classList.contains("hidden")) {
+          closeKodeList_();
+        } else if (kodeInputEl && !kodeInputEl.disabled) {
+          kodeInputEl.focus();
+          renderKodeListOptions_("");
+          openKodeList_();
+        }
+      });
+    }
+
     if (prefixEl) {
       prefixEl.addEventListener("input", function () {
         prefixManuallyEdited = true;
@@ -650,6 +840,11 @@
 
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        const listEl = document.getElementById("pickerKodeList");
+        if (listEl && !listEl.classList.contains("hidden")) {
+          closeKodeList_();
+          return;
+        }
         const modal = document.getElementById("suratPickerModal");
         if (modal && !modal.classList.contains("hidden")) {
           closeSuratPickerModal();
