@@ -93,7 +93,7 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
     }
 
-    .surat-jenis-hero .surat-control {
+    .surat-jenis-hero .surat-select-trigger {
       min-height: 48px;
       font-size: 1rem;
       font-weight: 700;
@@ -126,6 +126,67 @@
       min-height: 64px;
       resize: vertical;
       overflow-y: auto;
+    }
+
+    /* Native select disembunyikan di balik custom dropdown seragam */
+    .surat-native-select-hidden {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 1px;
+      height: 1px;
+    }
+
+    .surat-select-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .surat-select-trigger {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 38px 10px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      background-color: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 500;
+      line-height: 1.4;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .surat-select-trigger:hover:not(:disabled) {
+      border-color: rgba(30, 58, 138, 0.35);
+    }
+
+    .surat-select-trigger:focus-visible,
+    .surat-select-trigger[aria-expanded="true"] {
+      outline: none;
+      border-color: #1d4ed8;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+
+    .surat-select-trigger:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .surat-select-caret {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #334155;
+      font-size: 0.85rem;
+      pointer-events: none;
     }
 
     /* Combobox satu kotak: ketik langsung menyaring, klik membuka daftar */
@@ -218,8 +279,39 @@
     .surat-preview-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px 14px;
-      margin-top: 6px;
+      margin-top: 8px;
+      border-top: 1px solid rgba(202, 138, 4, 0.16);
+      padding-top: 8px;
+    }
+
+    .surat-preview-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .surat-preview-col:first-child {
+      padding-right: 16px;
+      border-right: 1px solid rgba(202, 138, 4, 0.28);
+    }
+
+    .surat-preview-col:last-child {
+      padding-left: 16px;
+    }
+
+    .surat-preview-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .surat-preview-value {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #0f172a;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     .surat-actions-sticky {
@@ -235,6 +327,18 @@
       .surat-form-grid,
       .surat-preview-grid {
         grid-template-columns: 1fr;
+      }
+
+      .surat-preview-col:first-child {
+        padding-right: 0;
+        padding-bottom: 10px;
+        border-right: 0;
+        border-bottom: 1px solid rgba(202, 138, 4, 0.28);
+      }
+
+      .surat-preview-col:last-child {
+        padding-left: 0;
+        padding-top: 10px;
       }
     }
   </style>
@@ -334,23 +438,51 @@
         <form id="formPilihSurat" class="surat-form-grid">
           <div class="surat-field surat-field--full surat-jenis-hero">
             <div class="surat-field-label-row">
-              <label for="pickerJenisSurat" class="profile-bio-label">Jenis Surat</label>
+              <label for="pickerJenisSuratTrigger" class="profile-bio-label">Jenis Surat</label>
               <span id="pickerPrefixReadonly" class="surat-prefix-readonly">Prefix: SKL</span>
             </div>
-            <select id="pickerJenisSurat" class="surat-control">
-              <option value="Surat Keluar">Surat Keluar</option>
-              <option value="Surat Tugas">Surat Tugas</option>
-              <option value="Surat Keputusan">Surat Keputusan</option>
-            </select>
+            <div class="surat-select-wrap" data-custom-select="jenis">
+              <select id="pickerJenisSurat" class="surat-native-select-hidden" tabindex="-1" aria-hidden="true">
+                <option value="Surat Keluar">Surat Keluar</option>
+                <option value="Surat Tugas">Surat Tugas</option>
+                <option value="Surat Keputusan">Surat Keputusan</option>
+              </select>
+              <button
+                type="button"
+                id="pickerJenisSuratTrigger"
+                class="surat-select-trigger"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="pickerJenisSuratList"
+              >
+                <span id="pickerJenisSuratLabel">Surat Keluar</span>
+                <span class="surat-select-caret" aria-hidden="true">&#9662;</span>
+              </button>
+              <ul id="pickerJenisSuratList" class="surat-combo-list hidden" role="listbox"></ul>
+            </div>
             <input type="hidden" id="pickerPrefixFile" value="SKL">
           </div>
 
           <div class="surat-field">
-            <label for="pickerFormatTemplate" class="profile-bio-label">Format Template Surat</label>
-            <select id="pickerFormatTemplate" class="surat-control">
-              <option value="JUDUL_TENGAH">Surat Judul Tengah</option>
-              <option value="STANDAR">Surat Standar</option>
-            </select>
+            <label for="pickerFormatTemplateTrigger" class="profile-bio-label">Format Template Surat</label>
+            <div class="surat-select-wrap" data-custom-select="format">
+              <select id="pickerFormatTemplate" class="surat-native-select-hidden" tabindex="-1" aria-hidden="true">
+                <option value="STANDAR">Surat Standar</option>
+                <option value="JUDUL_TENGAH">Surat Judul Tengah</option>
+              </select>
+              <button
+                type="button"
+                id="pickerFormatTemplateTrigger"
+                class="surat-select-trigger"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="pickerFormatTemplateList"
+              >
+                <span id="pickerFormatTemplateLabel">Surat Standar</span>
+                <span class="surat-select-caret" aria-hidden="true">&#9662;</span>
+              </button>
+              <ul id="pickerFormatTemplateList" class="surat-combo-list hidden" role="listbox"></ul>
+            </div>
           </div>
 
           <div class="surat-field">
@@ -407,14 +539,27 @@
               >Lihat Agenda</button>
             </div>
             <div class="surat-preview-grid">
-              <div class="avatar-help-text">
-                Nomor surat terakhir: <span id="pickerNomorTerakhir">-</span>
+              <div class="surat-preview-col">
+                <span class="surat-preview-label">Nomor surat terakhir</span>
+                <span id="pickerNomorTerakhir" class="surat-preview-value">-</span>
               </div>
-              <div class="avatar-help-text">
-                Prediksi nomor berikutnya: <strong id="pickerNomorBerikutnya">[Kode]/00X/[Instansi]/[Tahun]</strong>
+              <div class="surat-preview-col">
+                <span class="surat-preview-label">Prediksi nomor berikutnya</span>
+                <strong id="pickerNomorBerikutnya" class="surat-preview-value">[Kode]/00X/[Instansi]/[Tahun]</strong>
               </div>
             </div>
             <span id="pickerNomorPreview" class="hidden">[Kode]/00X/[Instansi]/[Tahun]</span>
+          </div>
+
+          <div id="fieldPerihalSurat" class="surat-field">
+            <label for="pickerPerihal" class="profile-bio-label">Perihal (Otomatis Jadi Nama File)</label>
+            <textarea
+              id="pickerPerihal"
+              class="surat-control surat-textarea"
+              rows="2"
+              placeholder="Isikan perihal surat..."
+              required
+            ></textarea>
           </div>
 
           <div id="fieldJudulSurat" class="surat-field">
@@ -424,17 +569,6 @@
               class="surat-control surat-textarea"
               rows="2"
               placeholder="Contoh: SURAT TUGAS, SURAT KETERANGAN, SURAT KUASA, dsb..."
-            ></textarea>
-          </div>
-
-          <div id="fieldPerihalSurat" class="surat-field">
-            <label for="pickerPerihal" class="profile-bio-label">Perihal</label>
-            <textarea
-              id="pickerPerihal"
-              class="surat-control surat-textarea"
-              rows="2"
-              placeholder="Isikan perihal surat..."
-              required
             ></textarea>
           </div>
 
