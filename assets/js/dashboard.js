@@ -6,6 +6,7 @@
   const AVATAR_SIZE = 256;
   const JPEG_QUALITY = 0.84;
   const MAX_RAW_BYTES = 5 * 1024 * 1024;
+  const JENIS_SURAT_OPTIONS = ["Surat Keluar", "Surat Tugas", "Surat Keputusan"];
 
   const MENU_ITEMS = [
     {
@@ -46,6 +47,8 @@
   let isSuratCreating = false;
   let kodeSuratCache = null;
   let prefixManuallyEdited = false;
+  let previewDebounceTimer = null;
+  let previewRequestSeq = 0;
   let cropState = { x: 50, y: 50, zoom: 1, bgColor: DEFAULT_BG_COLOR };
 
   function clamp(val, min, max, fallback) {
@@ -228,17 +231,125 @@
     return yyyy + "-" + mm + "-" + dd;
   }
 
-  function updateNomorSuratPreview() {
+  function normalizeJenisSuratClient(jenisSurat) {
+    const raw = String(jenisSurat || "").trim().toLowerCase();
+    if (raw.includes("tugas") || raw === "st") return "Surat Tugas";
+    if (raw.includes("keputusan") || raw === "sk") return "Surat Keputusan";
+    return "Surat Keluar";
+  }
+
+  function syncJenisSuratSelectOptions() {
+    const jenisEl = document.getElementById("pickerJenisSurat");
+    if (!jenisEl) return;
+
+    const currentNormalized = normalizeJenisSuratClient(jenisEl.value);
+    const existingValues = Array.from(jenisEl.options).map(function (o) { return o.value; });
+    const needsRebuild =
+      existingValues.length !== JENIS_SURAT_OPTIONS.length ||
+      JENIS_SURAT_OPTIONS.some(function (optVal) { return existingValues.indexOf(optVal) === -1; });
+
+    if (needsRebuild) {
+      jenisEl.textContent = "";
+      JENIS_SURAT_OPTIONS.forEach(function (label) {
+        const opt = document.createElement("option");
+        opt.value = label;
+        opt.textContent = label;
+        jenisEl.appendChild(opt);
+      });
+    }
+
+    jenisEl.value = currentNormalized;
+  }
+
+  function renderNomorSuratPreview(lastText, nextText) {
     const previewEl = document.getElementById("pickerNomorPreview");
     if (!previewEl) return;
 
+    const lastEl = document.getElementById("pickerNomorTerakhir");
+    const nextEl = document.getElementById("pickerNomorBerikutnya");
+
+    if (lastEl && nextEl) {
+      lastEl.textContent = lastText;
+      nextEl.textContent = nextText;
+      previewEl.textContent = nextText;
+    } else {
+      previewEl.textContent = "Terakhir: " + lastText + " | Prediksi: " + nextText;
+    }
+  }
+
+  function getLocalFallbackPreview() {
     const kode = String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim() || "[Kode]";
     const tglRaw = String(document.getElementById("pickerTanggalSurat")?.value || "").trim();
     const tahun = /^\d{4}-\d{2}-\d{2}$/.test(tglRaw)
       ? tglRaw.slice(0, 4)
       : String(new Date().getFullYear());
 
-    previewEl.textContent = kode + "/00X/[Instansi]/" + tahun;
+    return {
+      tahun: tahun,
+      nextPreview: kode + "/00X/[Instansi]/" + tahun
+    };
+  }
+
+  async function fetchAndRenderNomorSuratPreview() {
+    const previewEl = document.getElementById("pickerNomorPreview");
+    if (!previewEl) return;
+
+    const fallback = getLocalFallbackPreview();
+    const token = getCurrentToken();
+    const jenisSurat = normalizeJenisSuratClient(document.getElementById("pickerJenisSurat")?.value);
+    const tanggalSurat = String(document.getElementById("pickerTanggalSurat")?.value || "").trim() || getTodayLocalIso();
+    const kodeKlasifikasi = String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim();
+
+    if (!token) {
+      renderNomorSuratPreview("Belum login", fallback.nextPreview);
+      return;
+    }
+
+    const reqId = ++previewRequestSeq;
+    renderNomorSuratPreview("Memuat...", "Memuat...");
+
+    try {
+      const response = await postAccountAction({
+        action: "getPreviewNomorSurat",
+        token: token,
+        payload: {
+          jenisSurat: jenisSurat,
+          tanggalSurat: tanggalSurat,
+          kodeKlasifikasi: kodeKlasifikasi
+        }
+      });
+
+      if (reqId !== previewRequestSeq) return;
+
+      if (!response || !response.ok || !response.data) {
+        renderNomorSuratPreview("Tidak tersedia", fallback.nextPreview);
+        return;
+      }
+
+      const data = response.data;
+      const lastLabel = data.hasArchive && data.lastNoSuratResmi
+        ? data.lastNoSuratResmi
+        : ("Belum ada arsip tahun " + (data.tahun || fallback.tahun));
+      const nextLabel = data.nextNoSuratResmi || fallback.nextPreview;
+
+      renderNomorSuratPreview(lastLabel, nextLabel);
+    } catch (err) {
+      if (reqId !== previewRequestSeq) return;
+      renderNomorSuratPreview("Gagal memuat arsip", fallback.nextPreview);
+    }
+  }
+
+  function updateNomorSuratPreview() {
+    const fallback = getLocalFallbackPreview();
+    renderNomorSuratPreview("Memeriksa...", fallback.nextPreview);
+
+    if (previewDebounceTimer) {
+      clearTimeout(previewDebounceTimer);
+    }
+    previewDebounceTimer = setTimeout(function () {
+      previewDebounceTimer = null;
+      fetchAndRenderNomorSuratPreview();
+    }, 180);
   }
 
   function setSuratPickerStatus(message, state) {
@@ -300,12 +411,12 @@
     if (!selectEl) return;
 
     const list = Array.isArray(items) ? items : [];
-    const filterJenis = String(jenisFilter || "").trim().toLowerCase();
+    const filterJenis = normalizeJenisSuratClient(jenisFilter).toLowerCase();
 
     const filtered = filterJenis
       ? list.filter(function (item) {
-          const itemJenis = String(item.jenisSurat || "").trim().toLowerCase();
-          return !itemJenis || itemJenis === filterJenis;
+          const itemJenis = normalizeJenisSuratClient(item.jenisSurat).toLowerCase();
+          return !item.jenisSurat || itemJenis === filterJenis;
         })
       : list;
 
@@ -342,7 +453,7 @@
   async function loadKodeSuratOptions(forceRefresh) {
     const selectEl = document.getElementById("pickerKodeKlasifikasi");
     const jenisEl = document.getElementById("pickerJenisSurat");
-    const currentJenis = jenisEl ? jenisEl.value : "Surat Keluar";
+    const currentJenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
 
     if (!forceRefresh && Array.isArray(kodeSuratCache)) {
       populateKodeSuratSelect(kodeSuratCache, currentJenis);
@@ -395,11 +506,10 @@
     if (!modal) return;
 
     const tglInput = document.getElementById("pickerTanggalSurat");
-    const jenisInput = document.getElementById("pickerJenisSurat");
     const prefixInput = document.getElementById("pickerPrefixFile");
 
     prefixManuallyEdited = false;
-    if (jenisInput && !jenisInput.value) jenisInput.value = "Surat Keluar";
+    syncJenisSuratSelectOptions();
     if (tglInput && !tglInput.value) tglInput.value = getTodayLocalIso();
     if (prefixInput && !prefixInput.value) prefixInput.value = "SKL";
 
@@ -417,6 +527,10 @@
 
   function closeSuratPickerModal() {
     if (isSuratCreating) return;
+    if (previewDebounceTimer) {
+      clearTimeout(previewDebounceTimer);
+      previewDebounceTimer = null;
+    }
     const modal = document.getElementById("suratPickerModal");
     if (modal) modal.classList.add("hidden");
   }
@@ -432,7 +546,7 @@
     }
 
     const payload = {
-      jenisSurat: String(document.getElementById("pickerJenisSurat")?.value || "Surat Keluar").trim(),
+      jenisSurat: normalizeJenisSuratClient(document.getElementById("pickerJenisSurat")?.value),
       tanggalSurat: String(document.getElementById("pickerTanggalSurat")?.value || "").trim(),
       kodeKlasifikasi: String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim(),
       prefixFile: String(document.getElementById("pickerPrefixFile")?.value || "SKL").trim(),
@@ -493,6 +607,8 @@
     const prefixEl = document.getElementById("pickerPrefixFile");
     const tglEl = document.getElementById("pickerTanggalSurat");
 
+    syncJenisSuratSelectOptions();
+
     if (menuGrid) {
       menuGrid.addEventListener("click", function (event) {
         const card = event.target.closest(".menu-card");
@@ -515,9 +631,11 @@
 
     if (jenisEl) {
       jenisEl.addEventListener("change", function () {
+        jenisEl.value = normalizeJenisSuratClient(jenisEl.value);
         if (Array.isArray(kodeSuratCache)) {
           populateKodeSuratSelect(kodeSuratCache, jenisEl.value);
         }
+        updateNomorSuratPreview();
       });
     }
 
