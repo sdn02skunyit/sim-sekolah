@@ -9,6 +9,94 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
+  <style>
+    /* Penyesuaian khusus modal surat agar muat di layar & bentuk kontrol seragam */
+    #suratPickerModal .account-modal-card {
+      width: min(760px, calc(100vw - 24px));
+      max-height: calc(100dvh - 28px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #suratPickerModal .account-modal-body {
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+
+    .surat-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 14px;
+    }
+
+    .surat-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .surat-field--full {
+      grid-column: 1 / -1;
+    }
+
+    .surat-control {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      background-color: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.94rem;
+      line-height: 1.4;
+      box-sizing: border-box;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .surat-control:focus {
+      outline: none;
+      border-color: #1d4ed8;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+
+    .surat-textarea {
+      min-height: 64px;
+      resize: vertical;
+      overflow-y: auto;
+    }
+
+    .surat-kode-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .surat-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      margin-top: 6px;
+    }
+
+    .surat-actions-sticky {
+      position: sticky;
+      bottom: 0;
+      background: #ffffff;
+      padding-top: 10px;
+      margin-top: 4px;
+      border-top: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    @media (max-width: 640px) {
+      .surat-form-grid,
+      .surat-preview-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
   <main class="portal-main">
@@ -91,7 +179,7 @@
       <div class="account-modal-header">
         <div>
           <h2 id="suratPickerModalTitle" class="account-modal-title">Pengaturan Awal Surat</h2>
-          <p class="account-modal-subtitle">Pilih jenis surat, tanggal, dan kode klasifikasi sebelum membuka laman editor</p>
+          <p class="account-modal-subtitle">Pilih jenis surat, format template, dan kode klasifikasi sebelum membuka editor</p>
         </div>
         <button
           type="button"
@@ -102,69 +190,111 @@
       </div>
 
       <div class="account-modal-body">
-        <form id="formPilihSurat" class="profile-bio-form">
-          <div class="profile-bio-form">
+        <form id="formPilihSurat" class="surat-form-grid">
+          <div class="surat-field">
             <label for="pickerJenisSurat" class="profile-bio-label">Jenis Surat</label>
-            <select id="pickerJenisSurat" class="profile-bio-textarea" style="min-height:42px;padding:8px 12px;">
+            <select id="pickerJenisSurat" class="surat-control">
               <option value="Surat Keluar">Surat Keluar</option>
               <option value="Surat Tugas">Surat Tugas</option>
               <option value="Surat Keputusan">Surat Keputusan</option>
             </select>
           </div>
 
-          <div class="profile-bio-form">
-            <label for="pickerTanggalSurat" class="profile-bio-label">Tanggal Surat</label>
-            <input type="date" id="pickerTanggalSurat" required>
+          <div class="surat-field">
+            <label for="pickerPrefixFile" class="profile-bio-label">Awalan Nama File (Opsional)</label>
+            <input type="text" id="pickerPrefixFile" class="surat-control" value="SKL" placeholder="Otomatis dari kode (mis. SKL)">
           </div>
 
-          <div class="profile-bio-form">
-            <label for="pickerKodeKlasifikasi" class="profile-bio-label">Kode Klasifikasi</label>
-            <select id="pickerKodeKlasifikasi" class="profile-bio-textarea" style="min-height:42px;padding:8px 12px;" required>
-              <option value="">Memuat kode klasifikasi...</option>
+          <div class="surat-field">
+            <label for="pickerFormatTemplate" class="profile-bio-label">Format Template Surat</label>
+            <select id="pickerFormatTemplate" class="surat-control">
+              <option value="JUDUL_TENGAH">Surat Judul Tengah</option>
+              <option value="STANDAR">Surat Standar</option>
             </select>
           </div>
 
-          <div class="profile-bio-form">
-            <label for="pickerPrefixFile" class="profile-bio-label">Prefix Nama File</label>
-            <input type="text" id="pickerPrefixFile" value="SKL" placeholder="Contoh: SKL" required>
+          <div class="surat-field">
+            <label for="pickerTanggalSurat" class="profile-bio-label">Tanggal Surat</label>
+            <input type="date" id="pickerTanggalSurat" class="surat-control" required>
           </div>
 
-          <div class="profile-bio-form">
-            <label for="pickerJudulSurat" class="profile-bio-label">Judul Surat</label>
-            <input type="text" id="pickerJudulSurat" placeholder="Contoh: Surat Keterangan Aktif Bersekolah" required>
-          </div>
-
-          <div class="profile-bio-form">
-            <label for="pickerPerihal" class="profile-bio-label">Perihal</label>
-            <input type="text" id="pickerPerihal" placeholder="Contoh: Keterangan Aktif Bersekolah" required>
-          </div>
-
-          <div class="profile-bio-form">
-            <label for="pickerTujuan" class="profile-bio-label">Tujuan Surat</label>
-            <input type="text" id="pickerTujuan" placeholder="Contoh: Orang Tua / Wali Murid" required>
-          </div>
-
-          <div class="profile-bio-form">
-            <label for="pickerTempatSurat" class="profile-bio-label">Tempat Surat (Opsional)</label>
-            <input type="text" id="pickerTempatSurat" placeholder="Kosongkan untuk memakai Config default">
-          </div>
-
-          <div class="account-placeholder-box">
-            <strong>Preview Nomor Surat (Final Ditetapkan Server Saat Dibuat)</strong>
-            <div class="avatar-help-text">
-              Nomor surat terakhir: <span id="pickerNomorTerakhir">-</span>
+          <div class="surat-field surat-field--full">
+            <label for="pickerKodeKlasifikasi" class="profile-bio-label">Kode Klasifikasi</label>
+            <div class="surat-kode-stack">
+              <input
+                type="search"
+                id="pickerSearchKode"
+                class="surat-control"
+                placeholder="Cari kode atau uraian (contoh: 400.3.5, keterangan, tugas, cuti)..."
+                autocomplete="off"
+              >
+              <select id="pickerKodeKlasifikasi" class="surat-control" required>
+                <option value="">Memuat kode klasifikasi...</option>
+              </select>
             </div>
-            <div class="avatar-help-text">
-              Prediksi nomor berikutnya: <strong id="pickerNomorBerikutnya">[Kode]/00X/[Instansi]/[Tahun]</strong>
+          </div>
+
+          <div class="surat-field surat-field--full">
+            <label for="pickerJudulSurat" class="profile-bio-label">Judul Surat</label>
+            <textarea
+              id="pickerJudulSurat"
+              class="surat-control surat-textarea"
+              rows="2"
+              placeholder="Contoh: Surat Keterangan Aktif Bersekolah"
+              required
+            ></textarea>
+          </div>
+
+          <div class="surat-field surat-field--full">
+            <label for="pickerPerihal" class="profile-bio-label">Perihal</label>
+            <textarea
+              id="pickerPerihal"
+              class="surat-control surat-textarea"
+              rows="2"
+              placeholder="Contoh: Keterangan Aktif Bersekolah"
+              required
+            ></textarea>
+          </div>
+
+          <div class="surat-field">
+            <label for="pickerTujuan" class="profile-bio-label">Tujuan Surat</label>
+            <textarea
+              id="pickerTujuan"
+              class="surat-control surat-textarea"
+              rows="2"
+              placeholder="Contoh: Orang Tua / Wali Murid atau Instansi Tujuan"
+              required
+            ></textarea>
+          </div>
+
+          <div class="surat-field">
+            <label for="pickerTempatSurat" class="profile-bio-label">Tempat Surat (Opsional)</label>
+            <textarea
+              id="pickerTempatSurat"
+              class="surat-control surat-textarea"
+              rows="2"
+              placeholder="Kosongkan untuk memakai Config default"
+            ></textarea>
+          </div>
+
+          <div class="account-placeholder-box surat-field--full">
+            <strong>Preview Nomor Surat (Final Ditetapkan Server Saat Dibuat)</strong>
+            <div class="surat-preview-grid">
+              <div class="avatar-help-text">
+                Nomor surat terakhir: <span id="pickerNomorTerakhir">-</span>
+              </div>
+              <div class="avatar-help-text">
+                Prediksi nomor berikutnya: <strong id="pickerNomorBerikutnya">[Kode]/00X/[Instansi]/[Tahun]</strong>
+              </div>
             </div>
             <span id="pickerNomorPreview" class="hidden">[Kode]/00X/[Instansi]/[Tahun]</span>
           </div>
 
-          <div id="suratPickerStatus" class="avatar-status-box">
+          <div id="suratPickerStatus" class="avatar-status-box surat-field--full">
             Periksa pilihan surat lalu klik BUAT SURAT untuk membuka laman editor.
           </div>
 
-          <div class="account-actions-row">
+          <div class="account-actions-row surat-field--full surat-actions-sticky">
             <button type="submit" id="btnBuatSuratKeEditor" class="account-btn is-primary">
               BUAT SURAT
             </button>
