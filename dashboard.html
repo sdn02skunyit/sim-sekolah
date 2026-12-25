@@ -107,9 +107,8 @@
             <label for="pickerJenisSurat" class="profile-bio-label">Jenis Surat</label>
             <select id="pickerJenisSurat" class="profile-bio-textarea" style="min-height:42px;padding:8px 12px;">
               <option value="Surat Keluar">Surat Keluar</option>
-              <option value="Surat Keterangan">Surat Keterangan</option>
               <option value="Surat Tugas">Surat Tugas</option>
-              <option value="Surat Undangan">Surat Undangan</option>
+              <option value="Surat Keputusan">Surat Keputusan</option>
             </select>
           </div>
 
@@ -151,8 +150,14 @@
           </div>
 
           <div class="account-placeholder-box">
-            <strong>Format Nomor Surat (Otomatis Ditetapkan Server Saat Dibuat)</strong>
-            <div id="pickerNomorPreview" class="avatar-help-text">[Kode]/00X/[Instansi]/[Tahun]</div>
+            <strong>Preview Nomor Surat (Final Ditetapkan Server Saat Dibuat)</strong>
+            <div class="avatar-help-text">
+              Nomor surat terakhir: <span id="pickerNomorTerakhir">-</span>
+            </div>
+            <div class="avatar-help-text">
+              Prediksi nomor berikutnya: <strong id="pickerNomorBerikutnya">[Kode]/00X/[Instansi]/[Tahun]</strong>
+            </div>
+            <span id="pickerNomorPreview" class="hidden">[Kode]/00X/[Instansi]/[Tahun]</span>
           </div>
 
           <div id="suratPickerStatus" class="avatar-status-box">
