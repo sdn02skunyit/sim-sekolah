@@ -2,6 +2,7 @@
   const DEFAULT_LOGO = "assets/img/logo-sdn02.png";
   const DEFAULT_BG_COLOR = "#ffffff";
   const EDITOR_PAGE_URL = "editor-surat.html";
+  const DEFAULT_SD_KODE = "400.3.5";
   const MAX_BIO_CHARS = 300;
   const AVATAR_SIZE = 256;
   const JPEG_QUALITY = 0.84;
@@ -49,7 +50,6 @@
   let filteredKodeOptions = [];
   let activeKodeIndex = -1;
   let selectedKodeItem = null;
-  let prefixManuallyEdited = false;
   let previewDebounceTimer = null;
   let previewRequestSeq = 0;
   let cropState = { x: 50, y: 50, zoom: 1, bgColor: DEFAULT_BG_COLOR };
@@ -241,7 +241,15 @@
     return "Surat Keluar";
   }
 
-  // Lapis 1: aturan default per kategori jenis surat
+  function normalizeFormatTemplateClient(rawFormat) {
+    const raw = String(rawFormat || "").trim().toUpperCase();
+    if (raw === "STANDAR" || raw === "SURAT_STANDAR" || raw === "STANDARD") {
+      return "STANDAR";
+    }
+    return "JUDUL_TENGAH";
+  }
+
+  // Lapis 1: prefix terkunci ke kategori Jenis Surat
   function getDefaultPrefixByJenis_(jenisSurat) {
     const jenis = normalizeJenisSuratClient(jenisSurat);
     if (jenis === "Surat Tugas") return "ST";
@@ -249,14 +257,41 @@
     return "SKL";
   }
 
-  // Lapis 2: override dari Master_Kode_Surat bila ada, fallback ke default kategori
-  function resolvePrefixForItem_(item, jenisSurat) {
-    const rawPrefix = item && item.prefixFile ? String(item.prefixFile).trim().toUpperCase() : "";
-    const defaultPrefix = getDefaultPrefixByJenis_(jenisSurat);
-    if (!rawPrefix) return defaultPrefix;
-    if (defaultPrefix === "SK" && rawPrefix === "SKL") return "SK";
-    if (defaultPrefix === "ST" && rawPrefix === "SKL") return "ST";
-    return rawPrefix;
+  function syncPrefixByJenisSurat_() {
+    const jenisEl = document.getElementById("pickerJenisSurat");
+    const prefixHiddenEl = document.getElementById("pickerPrefixFile");
+    const prefixReadonlyEl = document.getElementById("pickerPrefixReadonly");
+
+    const jenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
+    const prefix = getDefaultPrefixByJenis_(jenis);
+
+    if (prefixHiddenEl) prefixHiddenEl.value = prefix;
+    if (prefixReadonlyEl) prefixReadonlyEl.textContent = "Prefix: " + prefix;
+    return prefix;
+  }
+
+  function shouldShowJudulSurat_() {
+    const jenisEl = document.getElementById("pickerJenisSurat");
+    const formatEl = document.getElementById("pickerFormatTemplate");
+
+    const jenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
+    const format = normalizeFormatTemplateClient(formatEl ? formatEl.value : "JUDUL_TENGAH");
+
+    return format === "JUDUL_TENGAH" || jenis === "Surat Keputusan";
+  }
+
+  function syncJudulSuratVisibility_() {
+    const fieldJudul = document.getElementById("fieldJudulSurat");
+    const fieldPerihal = document.getElementById("fieldPerihalSurat");
+    const inputJudul = document.getElementById("pickerJudulSurat");
+
+    const visible = shouldShowJudulSurat_();
+    if (fieldJudul) fieldJudul.classList.toggle("hidden", !visible);
+    if (fieldPerihal) fieldPerihal.classList.toggle("surat-field--full", !visible);
+    if (inputJudul) {
+      inputJudul.required = visible;
+      if (!visible) inputJudul.value = "";
+    }
   }
 
   function syncJenisSuratSelectOptions() {
@@ -280,6 +315,8 @@
     }
 
     jenisEl.value = currentNormalized;
+    syncPrefixByJenisSurat_();
+    syncJudulSuratVisibility_();
   }
 
   function renderNomorSuratPreview(lastText, nextText) {
@@ -389,6 +426,7 @@
     const cancelBtn = document.getElementById("btnBatalPilihSurat");
     const closeBtn = document.getElementById("btnCloseSuratPickerModal");
     const toggleBtn = document.getElementById("btnToggleKodeList");
+    const presetSdBtn = document.getElementById("btnPresetKodeSd");
     const formEl = document.getElementById("formPilihSurat");
 
     if (submitBtn) {
@@ -398,9 +436,10 @@
     if (cancelBtn) cancelBtn.disabled = isSuratCreating;
     if (closeBtn) closeBtn.disabled = isSuratCreating;
     if (toggleBtn) toggleBtn.disabled = isSuratCreating;
+    if (presetSdBtn) presetSdBtn.disabled = isSuratCreating;
     if (formEl) {
       formEl.querySelectorAll("input, select, textarea").forEach(function (el) {
-        if (el.id === "pickerKodeKlasifikasi") return;
+        if (el.id === "pickerKodeKlasifikasi" || el.id === "pickerPrefixFile") return;
         el.disabled = isSuratCreating;
       });
     }
@@ -409,6 +448,13 @@
   function formatKodeLabel_(item) {
     if (!item) return "";
     return item.uraian ? (item.kode + " — " + item.uraian) : String(item.kode || "");
+  }
+
+  function getKodeDepth_(kode) {
+    const clean = String(kode || "").trim();
+    if (!clean) return 0;
+    const parts = clean.split(".").filter(Boolean);
+    return Math.max(0, Math.min(3, parts.length - 2));
   }
 
   function openKodeList_() {
@@ -431,60 +477,51 @@
   function selectKodeItem_(item, shouldClose) {
     const hiddenEl = document.getElementById("pickerKodeKlasifikasi");
     const inputEl = document.getElementById("pickerKodeInput");
-    const prefixEl = document.getElementById("pickerPrefixFile");
-    const perihalEl = document.getElementById("pickerPerihal");
-    const judulEl = document.getElementById("pickerJudulSurat");
-    const jenisEl = document.getElementById("pickerJenisSurat");
-    const jenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
 
     selectedKodeItem = item || null;
     if (hiddenEl) hiddenEl.value = item ? String(item.kode || "") : "";
     if (inputEl && item) inputEl.value = formatKodeLabel_(item);
 
-    const resolvedPrefix = resolvePrefixForItem_(item, jenis);
-    if (prefixEl && !prefixManuallyEdited) {
-      prefixEl.value = resolvedPrefix;
-    }
-
-    const uraianVal = item ? String(item.uraian || "").trim() : "";
-    if (perihalEl && uraianVal && !String(perihalEl.value || "").trim()) {
-      perihalEl.value = uraianVal;
-    }
-    if (judulEl && uraianVal && !String(judulEl.value || "").trim()) {
-      judulEl.value = uraianVal;
-    }
-
+    syncPrefixByJenisSurat_();
     if (shouldClose) closeKodeList_();
     updateNomorSuratPreview();
+  }
+
+  function applyPresetKodeSd_() {
+    const allItems = Array.isArray(kodeSuratCache) ? kodeSuratCache : [];
+    const found = allItems.find(function (it) {
+      return String(it.kode || "").trim() === DEFAULT_SD_KODE;
+    });
+
+    if (found) {
+      selectKodeItem_(found, true);
+    } else {
+      selectKodeItem_({
+        kode: DEFAULT_SD_KODE,
+        uraian: "Pendidikan Dasar dan Menengah Pertama"
+      }, true);
+    }
+    setSuratPickerStatus("Kode SD (" + DEFAULT_SD_KODE + ") diterapkan.", "neutral");
   }
 
   function renderKodeListOptions_(queryText) {
     const listEl = document.getElementById("pickerKodeList");
     const hiddenEl = document.getElementById("pickerKodeKlasifikasi");
-    const jenisEl = document.getElementById("pickerJenisSurat");
     if (!listEl) return;
 
-    const jenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
     const allItems = Array.isArray(kodeSuratCache) ? kodeSuratCache : [];
     const q = String(queryText || "").trim().toLowerCase();
 
-    let sourceList = allItems;
-    if (sourceList.length === 0) {
-      sourceList = [{
-        kode: "400.3.5",
-        uraian: "Keterangan Aktif Bersekolah (Default)",
-        prefixFile: getDefaultPrefixByJenis_(jenis),
-        jenisSurat: jenis
-      }];
-    }
+    const sourceList = allItems.length > 0
+      ? allItems
+      : [{
+          kode: DEFAULT_SD_KODE,
+          uraian: "Pendidikan Dasar dan Menengah Pertama"
+        }];
 
     filteredKodeOptions = q
       ? sourceList.filter(function (item) {
-          const hay = (
-            String(item.kode || "") + " " +
-            String(item.uraian || "") + " " +
-            String(item.prefixFile || "")
-          ).toLowerCase();
+          const hay = (String(item.kode || "") + " " + String(item.uraian || "")).toLowerCase();
           return hay.indexOf(q) !== -1;
         })
       : sourceList.slice();
@@ -507,6 +544,7 @@
     filteredKodeOptions.forEach(function (item, idx) {
       const li = document.createElement("li");
       li.className = "surat-combo-option" + (idx === activeKodeIndex ? " is-active" : "");
+      li.style.setProperty("--kode-depth", String(getKodeDepth_(item.kode)));
       li.setAttribute("role", "option");
       li.setAttribute("aria-selected", idx === activeKodeIndex ? "true" : "false");
       li.textContent = formatKodeLabel_(item);
@@ -520,39 +558,12 @@
     });
   }
 
-  function syncKodeForJenisChange_(jenisSurat) {
-    const prefixEl = document.getElementById("pickerPrefixFile");
-    prefixManuallyEdited = false;
-
-    const allItems = Array.isArray(kodeSuratCache) ? kodeSuratCache : [];
-    const targetJenis = normalizeJenisSuratClient(jenisSurat).toLowerCase();
-    const matching = allItems.filter(function (item) {
-      const itemJenis = normalizeJenisSuratClient(item.jenisSurat).toLowerCase();
-      return itemJenis === targetJenis;
-    });
-
-    if (matching.length > 0) {
-      selectKodeItem_(matching[0], false);
-    } else {
-      selectedKodeItem = null;
-      if (prefixEl) prefixEl.value = getDefaultPrefixByJenis_(jenisSurat);
-      updateNomorSuratPreview();
-    }
-
-    const inputEl = document.getElementById("pickerKodeInput");
-    renderKodeListOptions_(inputEl ? inputEl.value : "");
-  }
-
   async function loadKodeSuratOptions(forceRefresh) {
     const inputEl = document.getElementById("pickerKodeInput");
-    const jenisEl = document.getElementById("pickerJenisSurat");
-    const currentJenis = normalizeJenisSuratClient(jenisEl ? jenisEl.value : "Surat Keluar");
 
     if (!forceRefresh && Array.isArray(kodeSuratCache)) {
       renderKodeListOptions_("");
-      if (!selectedKodeItem && kodeSuratCache.length > 0) {
-        selectKodeItem_(kodeSuratCache[0], false);
-      } else if (inputEl && selectedKodeItem) {
+      if (inputEl && selectedKodeItem) {
         inputEl.value = formatKodeLabel_(selectedKodeItem);
       }
       return;
@@ -561,7 +572,6 @@
     const token = getCurrentToken();
     if (!token) {
       kodeSuratCache = [];
-      selectKodeItem_(null, false);
       if (inputEl) inputEl.placeholder = "Ketik kode klasifikasi (contoh: 400.3.5)...";
       renderKodeListOptions_("");
       return;
@@ -584,26 +594,19 @@
 
       kodeSuratCache = Array.isArray(response.data) ? response.data : [];
       if (inputEl) {
-        inputEl.placeholder = "Ketik kode atau uraian (contoh: 400.3.5, tugas, cuti)...";
+        inputEl.placeholder = "Ketik kode atau uraian (contoh: 400.3.5, BOS, cuti)...";
       }
 
-      if (kodeSuratCache.length > 0) {
-        const matchJenis = kodeSuratCache.find(function (it) {
-          return normalizeJenisSuratClient(it.jenisSurat).toLowerCase() === currentJenis.toLowerCase();
-        });
-        selectKodeItem_(matchJenis || kodeSuratCache[0], false);
-      } else {
-        selectKodeItem_(null, false);
-        setSuratPickerStatus("Master_Kode_Surat masih kosong. Menggunakan prefix default " + getDefaultPrefixByJenis_(currentJenis) + ".", "neutral");
+      if (kodeSuratCache.length === 0) {
+        setSuratPickerStatus("Master_Kode_Surat masih kosong. Silakan isi kode klasifikasi atau klik Kode SD.", "neutral");
       }
 
       renderKodeListOptions_("");
     } catch (err) {
       kodeSuratCache = [];
-      selectKodeItem_(null, false);
       if (inputEl) inputEl.placeholder = "Ketik kode klasifikasi (contoh: 400.3.5)...";
       renderKodeListOptions_("");
-      setSuratPickerStatus("Gagal memuat Master_Kode_Surat (" + err.message + "). Menggunakan default.", "error");
+      setSuratPickerStatus("Gagal memuat Master_Kode_Surat (" + err.message + ").", "error");
     } finally {
       if (inputEl && !isSuratCreating) {
         inputEl.disabled = false;
@@ -616,20 +619,23 @@
     if (!modal) return;
 
     const tglInput = document.getElementById("pickerTanggalSurat");
-    const prefixInput = document.getElementById("pickerPrefixFile");
     const jenisInput = document.getElementById("pickerJenisSurat");
+    const formatInput = document.getElementById("pickerFormatTemplate");
     const kodeInput = document.getElementById("pickerKodeInput");
     const hiddenKode = document.getElementById("pickerKodeKlasifikasi");
+    const judulInput = document.getElementById("pickerJudulSurat");
+    const perihalInput = document.getElementById("pickerPerihal");
 
-    prefixManuallyEdited = false;
     selectedKodeItem = null;
+    if (jenisInput && !jenisInput.value) jenisInput.value = "Surat Keluar";
+    if (formatInput && !formatInput.value) formatInput.value = "JUDUL_TENGAH";
     syncJenisSuratSelectOptions();
-    const activeJenis = normalizeJenisSuratClient(jenisInput ? jenisInput.value : "Surat Keluar");
 
     if (tglInput && !tglInput.value) tglInput.value = getTodayLocalIso();
-    if (prefixInput) prefixInput.value = getDefaultPrefixByJenis_(activeJenis);
     if (kodeInput) kodeInput.value = "";
     if (hiddenKode) hiddenKode.value = "";
+    if (judulInput) judulInput.value = "";
+    if (perihalInput) perihalInput.value = "";
     closeKodeList_();
 
     updateNomorSuratPreview();
@@ -669,9 +675,12 @@
     const hiddenKode = String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim();
     const typedKode = String(document.getElementById("pickerKodeInput")?.value || "").trim();
     const parsedKode = hiddenKode || (typedKode.split("—")[0] || typedKode).trim();
-    const rawPrefix = String(document.getElementById("pickerPrefixFile")?.value || "").trim().toUpperCase();
-    const finalPrefix = rawPrefix || resolvePrefixForItem_(selectedKodeItem, jenisSurat);
-    const formatTemplate = String(document.getElementById("pickerFormatTemplate")?.value || "JUDUL_TENGAH").trim().toUpperCase();
+    const finalPrefix = syncPrefixByJenisSurat_();
+    const formatTemplate = normalizeFormatTemplateClient(document.getElementById("pickerFormatTemplate")?.value);
+    const judulVisible = shouldShowJudulSurat_();
+    const judulSurat = judulVisible
+      ? String(document.getElementById("pickerJudulSurat")?.value || "").trim()
+      : "";
 
     const payload = {
       jenisSurat: jenisSurat,
@@ -679,14 +688,19 @@
       tanggalSurat: String(document.getElementById("pickerTanggalSurat")?.value || "").trim(),
       kodeKlasifikasi: parsedKode,
       prefixFile: finalPrefix,
-      judulSurat: String(document.getElementById("pickerJudulSurat")?.value || "").trim(),
+      judulSurat: judulSurat,
       perihal: String(document.getElementById("pickerPerihal")?.value || "").trim(),
       tujuan: String(document.getElementById("pickerTujuan")?.value || "").trim(),
       tempatSurat: String(document.getElementById("pickerTempatSurat")?.value || "").trim()
     };
 
-    if (!payload.kodeKlasifikasi || !payload.tanggalSurat || !payload.judulSurat) {
-      setSuratPickerStatus("Tanggal surat, kode klasifikasi, dan judul surat wajib diisi.", "error");
+    if (!payload.kodeKlasifikasi || !payload.tanggalSurat || !payload.perihal) {
+      setSuratPickerStatus("Tanggal surat, kode klasifikasi, dan perihal wajib diisi.", "error");
+      return;
+    }
+
+    if (judulVisible && !payload.judulSurat) {
+      setSuratPickerStatus("Judul surat wajib diisi untuk format ini.", "error");
       return;
     }
 
@@ -746,9 +760,10 @@
     const backdrop = document.getElementById("suratPickerModal");
     const formEl = document.getElementById("formPilihSurat");
     const jenisEl = document.getElementById("pickerJenisSurat");
+    const formatEl = document.getElementById("pickerFormatTemplate");
+    const presetSdBtn = document.getElementById("btnPresetKodeSd");
     const kodeInputEl = document.getElementById("pickerKodeInput");
     const toggleKodeBtn = document.getElementById("btnToggleKodeList");
-    const prefixEl = document.getElementById("pickerPrefixFile");
     const tglEl = document.getElementById("pickerTanggalSurat");
 
     syncJenisSuratSelectOptions();
@@ -777,8 +792,20 @@
     if (jenisEl) {
       jenisEl.addEventListener("change", function () {
         jenisEl.value = normalizeJenisSuratClient(jenisEl.value);
-        syncKodeForJenisChange_(jenisEl.value);
+        syncPrefixByJenisSurat_();
+        syncJudulSuratVisibility_();
+        updateNomorSuratPreview();
       });
+    }
+
+    if (formatEl) {
+      formatEl.addEventListener("change", function () {
+        syncJudulSuratVisibility_();
+      });
+    }
+
+    if (presetSdBtn) {
+      presetSdBtn.addEventListener("click", applyPresetKodeSd_);
     }
 
     if (kodeInputEl) {
@@ -830,11 +857,6 @@
       });
     }
 
-    if (prefixEl) {
-      prefixEl.addEventListener("input", function () {
-        prefixManuallyEdited = true;
-      });
-    }
     if (tglEl) tglEl.addEventListener("change", updateNomorSuratPreview);
     if (formEl) formEl.addEventListener("submit", handleSubmitPilihSurat);
 
