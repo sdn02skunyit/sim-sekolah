@@ -35,6 +35,7 @@
       flex-direction: column;
       gap: 6px;
       min-width: 0;
+      position: relative;
     }
 
     .surat-field--full {
@@ -68,10 +69,75 @@
       overflow-y: auto;
     }
 
-    .surat-kode-stack {
+    /* Combobox satu kotak: ketik langsung menyaring, klik membuka daftar */
+    .surat-combo-wrap {
+      position: relative;
       display: flex;
-      flex-direction: column;
-      gap: 8px;
+      align-items: center;
+    }
+
+    .surat-combo-input {
+      padding-right: 40px;
+    }
+
+    .surat-combo-toggle {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #334155;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .surat-combo-toggle:hover {
+      background: rgba(15, 23, 42, 0.06);
+    }
+
+    .surat-combo-list {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 40;
+      max-height: 230px;
+      overflow-y: auto;
+      margin: 0;
+      padding: 6px;
+      list-style: none;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      background: #ffffff;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+
+    .surat-combo-option {
+      padding: 9px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      line-height: 1.35;
+      color: #0f172a;
+    }
+
+    .surat-combo-option:hover,
+    .surat-combo-option.is-active {
+      background: rgba(29, 78, 216, 0.1);
+      color: #1e3a8a;
+    }
+
+    .surat-combo-empty {
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      color: #64748b;
     }
 
     .surat-preview-grid {
@@ -202,7 +268,7 @@
 
           <div class="surat-field">
             <label for="pickerPrefixFile" class="profile-bio-label">Awalan Nama File (Opsional)</label>
-            <input type="text" id="pickerPrefixFile" class="surat-control" value="SKL" placeholder="Otomatis dari kode (mis. SKL)">
+            <input type="text" id="pickerPrefixFile" class="surat-control" value="SKL" placeholder="Otomatis: SKL / ST / SK">
           </div>
 
           <div class="surat-field">
@@ -219,19 +285,29 @@
           </div>
 
           <div class="surat-field surat-field--full">
-            <label for="pickerKodeKlasifikasi" class="profile-bio-label">Kode Klasifikasi</label>
-            <div class="surat-kode-stack">
+            <label for="pickerKodeInput" class="profile-bio-label">Kode Klasifikasi (Klik untuk pilih atau ketik untuk mencari)</label>
+            <div class="surat-combo-wrap">
               <input
-                type="search"
-                id="pickerSearchKode"
-                class="surat-control"
-                placeholder="Cari kode atau uraian (contoh: 400.3.5, keterangan, tugas, cuti)..."
+                type="text"
+                id="pickerKodeInput"
+                class="surat-control surat-combo-input"
+                placeholder="Memuat kode klasifikasi..."
                 autocomplete="off"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="pickerKodeList"
+                required
               >
-              <select id="pickerKodeKlasifikasi" class="surat-control" required>
-                <option value="">Memuat kode klasifikasi...</option>
-              </select>
+              <button
+                type="button"
+                id="btnToggleKodeList"
+                class="surat-combo-toggle"
+                aria-label="Buka atau tutup daftar kode klasifikasi"
+                tabindex="-1"
+              >&#9662;</button>
+              <ul id="pickerKodeList" class="surat-combo-list hidden" role="listbox"></ul>
             </div>
+            <input type="hidden" id="pickerKodeKlasifikasi" value="">
           </div>
 
           <div class="surat-field surat-field--full">
