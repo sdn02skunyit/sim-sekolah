@@ -91,7 +91,7 @@
       <div class="account-modal-header">
         <div>
           <h2 id="suratPickerModalTitle" class="account-modal-title">Pengaturan Awal Surat</h2>
-          <p class="account-modal-subtitle">Pilih jenis surat, tanggal, dan nomor/kode sebelum membuka laman editor</p>
+          <p class="account-modal-subtitle">Pilih jenis surat, tanggal, dan kode klasifikasi sebelum membuka laman editor</p>
         </div>
         <button
           type="button"
@@ -120,7 +120,9 @@
 
           <div class="profile-bio-form">
             <label for="pickerKodeKlasifikasi" class="profile-bio-label">Kode Klasifikasi</label>
-            <input type="text" id="pickerKodeKlasifikasi" value="400.3.5" placeholder="Contoh: 400.3.5" required>
+            <select id="pickerKodeKlasifikasi" class="profile-bio-textarea" style="min-height:42px;padding:8px 12px;" required>
+              <option value="">Memuat kode klasifikasi...</option>
+            </select>
           </div>
 
           <div class="profile-bio-form">
