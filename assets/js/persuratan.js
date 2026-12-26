@@ -1,7 +1,7 @@
 (function () {
   const EDITOR_PAGE_URL = "editor-surat.html";
   const DEFAULT_SD_KODE = "400.3.5";
-  const PAGE_SIZE = 20;
+  const PAGE_SIZE_OPTIONS = [20, 30, 50, 70, 100, 150, 500];
   const JENIS_SURAT_OPTIONS = ["Surat Keluar", "Surat Tugas", "Surat Keputusan"];
   const FORMAT_TEMPLATE_OPTIONS = [
     { value: "STANDAR", label: "Surat Standar" },
@@ -11,6 +11,8 @@
   let arsipCache = [];
   let currentFilteredRows = [];
   let currentPage = 1;
+  let pageSize = 20;
+  let sortState = { key: "tanggal", dir: "desc" };
   let kodeSuratCache = null;
   let serverDefaultSdKode = DEFAULT_SD_KODE;
   let filteredKodeOptions = [];
@@ -79,11 +81,46 @@
     }
   }
 
+  function getInitials(name) {
+    const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "PT";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
   function renderUserHeader(user) {
+    const u = user || {};
+    const displayName = u.namaLengkap || u.nama || u.username || "Staf Sekolah";
     const nameEl = document.getElementById("persuratanUserName");
     const metaEl = document.getElementById("persuratanUserMeta");
-    if (nameEl) nameEl.textContent = user.namaLengkap || user.nama || user.username || "Staf Sekolah";
-    if (metaEl) metaEl.textContent = user.jabatan || user.role || "PTK";
+    const avatarEl = document.getElementById("persuratanUserAvatar");
+    if (nameEl) nameEl.textContent = displayName;
+    if (metaEl) metaEl.textContent = u.jabatan || u.role || "PTK";
+
+    if (avatarEl) {
+      const avatarUrl = String(
+        u.avatarUrl || u.avatar_url || u.fotoUrl || u.foto_url || u.photoUrl || u.photo_url || ""
+      ).trim();
+      avatarEl.textContent = "";
+      if (avatarUrl) {
+        const img = document.createElement("img");
+        img.src = avatarUrl;
+        img.alt = displayName;
+        img.addEventListener("error", function () {
+          avatarEl.textContent = "";
+          const fb = document.createElement("span");
+          fb.className = "surat-header-avatar-fallback";
+          fb.textContent = getInitials(displayName);
+          avatarEl.appendChild(fb);
+        }, { once: true });
+        avatarEl.appendChild(img);
+      } else {
+        const fb = document.createElement("span");
+        fb.className = "surat-header-avatar-fallback";
+        fb.textContent = getInitials(displayName);
+        avatarEl.appendChild(fb);
+      }
+    }
   }
 
   function getActiveYearFilter() {
@@ -125,20 +162,68 @@
     }
   }
 
-  function buildAuditHoverTitle(row) {
+  function buildAuditItems(row) {
     const dibuatOleh = String(row.Dibuat_Oleh || row.dibuatOleh || row.Created_By || row.createdBy || "").trim();
     const diubahOleh = String(row.Diubah_Oleh || row.diubahOleh || row.Updated_By || row.updatedBy || "").trim();
     const dibuatAt = String(row.Tanggal_Dibuat || row.Created_At || row.createdAt || "").trim();
     const diubahAt = String(row.Terakhir_Diubah || row.Updated_At || row.updatedAt || "").trim();
 
-    const parts = [];
+    const items = [];
     if (dibuatOleh || dibuatAt) {
-      parts.push("Dibuat: " + (dibuatOleh || "-") + (dibuatAt ? " (" + dibuatAt + ")" : ""));
+      items.push({
+        label: "Dibuat oleh",
+        value: (dibuatOleh || "-") + (dibuatAt ? " · " + dibuatAt : "")
+      });
     }
     if (diubahOleh || diubahAt) {
-      parts.push("Diubah: " + (diubahOleh || "-") + (diubahAt ? " (" + diubahAt + ")" : ""));
+      items.push({
+        label: "Diubah oleh",
+        value: (diubahOleh || "-") + (diubahAt ? " · " + diubahAt : "")
+      });
     }
-    return parts.join(" | ");
+    return items;
+  }
+
+  function getRowSortValue(row, key) {
+    switch (key) {
+      case "noResmi":
+        return String(row.No_Surat_Resmi || row.noSuratResmi || "").toLowerCase();
+      case "jenis":
+        return normalizeJenisSurat(row.Jenis_Surat || row.jenisSurat).toLowerCase();
+      case "tanggal":
+        return String(row.Tanggal_Surat || row.tanggalSurat || "").toLowerCase();
+      case "perihal":
+        return String(row.Perihal || row.perihal || "").toLowerCase();
+      case "tujuan":
+        return String(row.Tujuan_Atau_Asal || row.tujuan || "").toLowerCase();
+      case "status":
+        return String(row.Status_Surat || row.statusSurat || "Draft").toLowerCase();
+      default:
+        return "";
+    }
+  }
+
+  function sortRows(rows) {
+    const key = sortState.key;
+    const dir = sortState.dir === "asc" ? 1 : -1;
+    return rows.slice().sort(function (a, b) {
+      const av = getRowSortValue(a, key);
+      const bv = getRowSortValue(b, key);
+      if (av === bv) return 0;
+      return av > bv ? dir : -dir;
+    });
+  }
+
+  function updateSortIndicators() {
+    document.querySelectorAll(".surat-sort-btn").forEach(function (btn) {
+      const key = btn.getAttribute("data-sort-key");
+      const ind = btn.querySelector(".surat-sort-ind");
+      const active = key === sortState.key;
+      btn.classList.toggle("is-sorted", active);
+      if (ind) {
+        ind.textContent = active ? (sortState.dir === "asc" ? "▲" : "▼") : "⇅";
+      }
+    });
   }
 
   function computeFilteredRows() {
@@ -149,7 +234,7 @@
     const yearRows = getYearScopedRows(arsipCache, tahunFilter);
     updateKpis(arsipCache, tahunFilter);
 
-    return yearRows.filter(function (row) {
+    const filtered = yearRows.filter(function (row) {
       const jenis = normalizeJenisSurat(row.Jenis_Surat || row.jenisSurat);
       const noResmi = String(row.No_Surat_Resmi || row.noSuratResmi || "");
       const perihal = String(row.Perihal || row.perihal || "");
@@ -162,6 +247,8 @@
       }
       return true;
     });
+
+    return sortRows(filtered);
   }
 
   function renderPagination(totalRows, totalPages) {
@@ -174,8 +261,8 @@
       if (totalRows === 0) {
         infoEl.textContent = "0 data";
       } else {
-        const startIdx = (currentPage - 1) * PAGE_SIZE + 1;
-        const endIdx = Math.min(totalRows, currentPage * PAGE_SIZE);
+        const startIdx = (currentPage - 1) * pageSize + 1;
+        const endIdx = Math.min(totalRows, currentPage * pageSize);
         infoEl.textContent = "Menampilkan " + startIdx + "–" + endIdx + " dari " + totalRows + " arsip";
       }
     }
@@ -185,6 +272,61 @@
     }
     if (prevBtn) prevBtn.disabled = currentPage <= 1 || totalRows === 0;
     if (nextBtn) nextBtn.disabled = currentPage >= totalPages || totalRows === 0;
+  }
+
+  function hideAuditTooltip() {
+    const tip = document.getElementById("suratAuditTooltip");
+    if (tip) tip.classList.add("hidden");
+  }
+
+  function showAuditTooltip(tr, items, clientX, clientY) {
+    const tip = document.getElementById("suratAuditTooltip");
+    if (!tip) return;
+
+    const list = Array.isArray(items) && items.length
+      ? items
+      : [{ label: "Metadata audit", value: "Belum tercatat di sheet" }];
+
+    tip.textContent = "";
+    list.forEach(function (it) {
+      const row = document.createElement("div");
+      row.className = "surat-audit-row";
+      const lbl = document.createElement("span");
+      lbl.className = "surat-audit-label";
+      lbl.textContent = it.label + ":";
+      const val = document.createElement("span");
+      val.className = "surat-audit-val";
+      val.textContent = it.value;
+      row.appendChild(lbl);
+      row.appendChild(val);
+      tip.appendChild(row);
+    });
+
+    tip.classList.remove("hidden");
+    positionAuditTooltip(tr, clientX, clientY);
+  }
+
+  function positionAuditTooltip(tr, clientX, clientY) {
+    const tip = document.getElementById("suratAuditTooltip");
+    if (!tip || tip.classList.contains("hidden")) return;
+
+    const pad = 12;
+    const rect = tip.getBoundingClientRect();
+    const baseX = typeof clientX === "number" && clientX > 0 ? clientX : (tr ? tr.getBoundingClientRect().left + 24 : pad);
+    const baseY = typeof clientY === "number" && clientY > 0 ? clientY : (tr ? tr.getBoundingClientRect().top : pad);
+
+    let left = baseX + 14;
+    let top = baseY - rect.height - 10;
+
+    if (left + rect.width > window.innerWidth - pad) {
+      left = Math.max(pad, window.innerWidth - rect.width - pad);
+    }
+    if (top < pad) {
+      top = Math.min(window.innerHeight - rect.height - pad, baseY + 18);
+    }
+
+    tip.style.left = Math.round(left) + "px";
+    tip.style.top = Math.round(top) + "px";
   }
 
   async function copyToClipboard(text) {
@@ -214,15 +356,18 @@
     const tbody = document.getElementById("arsipSuratBody");
     if (!tbody) return;
 
+    hideAuditTooltip();
+    updateSortIndicators();
+
     currentFilteredRows = computeFilteredRows();
     const totalRows = currentFilteredRows.length;
-    const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
+    const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
 
     if (resetPage) currentPage = 1;
     if (currentPage > totalPages) currentPage = totalPages;
 
-    const startIdx = (currentPage - 1) * PAGE_SIZE;
-    const pageRows = currentFilteredRows.slice(startIdx, startIdx + PAGE_SIZE);
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageRows = currentFilteredRows.slice(startIdx, startIdx + pageSize);
 
     tbody.textContent = "";
     if (totalRows === 0) {
@@ -241,8 +386,15 @@
 
     pageRows.forEach(function (row) {
       const tr = document.createElement("tr");
-      const hoverTitle = buildAuditHoverTitle(row);
-      if (hoverTitle) tr.title = hoverTitle;
+      const auditItems = buildAuditItems(row);
+
+      tr.addEventListener("mouseenter", function (ev) {
+        showAuditTooltip(tr, auditItems, ev.clientX, ev.clientY);
+      });
+      tr.addEventListener("mousemove", function (ev) {
+        positionAuditTooltip(tr, ev.clientX, ev.clientY);
+      });
+      tr.addEventListener("mouseleave", hideAuditTooltip);
 
       const noResmi = String(row.No_Surat_Resmi || row.noSuratResmi || "-");
       const jenis = normalizeJenisSurat(row.Jenis_Surat || row.jenisSurat);
@@ -305,65 +457,14 @@
     renderPagination(totalRows, totalPages);
   }
 
-  function escapeCsvField(value) {
-    const str = String(value == null ? "" : value);
-    return '"' + str.replace(/"/g, '""') + '"';
-  }
-
-  function exportFilteredCsv() {
-    if (!currentFilteredRows.length) {
-      setFeedback("Tidak ada data arsip pada filter aktif untuk diekspor.", 2500);
-      return;
-    }
-
-    const headers = [
-      "No. Surat Resmi",
-      "Jenis Surat",
-      "Tanggal Surat",
-      "Perihal",
-      "Tujuan / Asal",
-      "Status",
-      "Dibuat Oleh",
-      "Diubah Oleh",
-      "File URL"
-    ];
-
-    const lines = [headers.map(escapeCsvField).join(",")];
-    currentFilteredRows.forEach(function (row) {
-      const vals = [
-        row.No_Surat_Resmi || row.noSuratResmi || "",
-        normalizeJenisSurat(row.Jenis_Surat || row.jenisSurat),
-        row.Tanggal_Surat || row.tanggalSurat || "",
-        row.Perihal || row.perihal || "",
-        row.Tujuan_Atau_Asal || row.tujuan || "",
-        row.Status_Surat || row.statusSurat || "Draft",
-        row.Dibuat_Oleh || row.dibuatOleh || "",
-        row.Diubah_Oleh || row.diubahOleh || "",
-        row.File_URL || row.fileUrl || ""
-      ];
-      lines.push(vals.map(escapeCsvField).join(","));
-    });
-
-    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const tahun = getActiveYearFilter() || "semua-tahun";
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "arsip-surat-" + tahun + "-" + getTodayLocalIso() + ".csv";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    setFeedback("CSV diekspor (" + currentFilteredRows.length + " baris).", 2500);
-  }
-
   async function loadArsipSurat() {
     const token = getToken();
     if (!token) return;
     setSync("Memuat arsip surat...", true);
     try {
-      const res = await window.PortalApi.callModule("getArsipSurat", token, {});
+      const res = await window.PortalApi.callModule("getArsipSurat", token, {
+        limit: Math.max(pageSize, 500)
+      });
       const rows = Array.isArray(res && res.data) ? res.data : (Array.isArray(res && res.rows) ? res.rows : []);
       arsipCache = rows;
       renderArsipTable(true);
@@ -632,6 +733,31 @@
       tahunInput.value = String(new Date().getFullYear());
     }
 
+    const pageSizeSelect = document.getElementById("pageSizeSelect");
+    if (pageSizeSelect) {
+      const parsed = parseInt(pageSizeSelect.value, 10);
+      pageSize = PAGE_SIZE_OPTIONS.indexOf(parsed) !== -1 ? parsed : 20;
+      pageSizeSelect.addEventListener("change", function () {
+        const nextVal = parseInt(pageSizeSelect.value, 10);
+        pageSize = PAGE_SIZE_OPTIONS.indexOf(nextVal) !== -1 ? nextVal : 20;
+        renderArsipTable(true);
+      });
+    }
+
+    document.querySelectorAll(".surat-sort-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const key = btn.getAttribute("data-sort-key");
+        if (!key) return;
+        if (sortState.key === key) {
+          sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+        } else {
+          sortState.key = key;
+          sortState.dir = key === "tanggal" ? "desc" : "asc";
+        }
+        renderArsipTable(true);
+      });
+    });
+
     const jenisCfg = { selectId: "pickerJenisSurat", listId: "pickerJenisSuratList", triggerId: "pickerJenisSuratTrigger", labelId: "pickerJenisSuratLabel", options: JENIS_SURAT_OPTIONS.map(function (v) { return { value: v, label: v }; }) };
     const fmtCfg = { selectId: "pickerFormatTemplate", listId: "pickerFormatTemplateList", triggerId: "pickerFormatTemplateTrigger", labelId: "pickerFormatTemplateLabel", options: FORMAT_TEMPLATE_OPTIONS };
     renderSelectList(jenisCfg);
@@ -676,7 +802,6 @@
     document.getElementById("btnBatalPilihSurat")?.addEventListener("click", closeModal);
     document.getElementById("formPilihSurat")?.addEventListener("submit", handleSubmit);
     document.getElementById("btnRefreshArsip")?.addEventListener("click", loadArsipSurat);
-    document.getElementById("btnExportCsv")?.addEventListener("click", exportFilteredCsv);
     document.getElementById("filterJenisSurat")?.addEventListener("change", function () { renderArsipTable(true); });
     document.getElementById("filterTahunSurat")?.addEventListener("input", function () { renderArsipTable(true); });
     document.getElementById("filterCariSurat")?.addEventListener("input", function () { renderArsipTable(true); });
@@ -687,13 +812,16 @@
       }
     });
     document.getElementById("btnNextPage")?.addEventListener("click", function () {
-      const totalPages = Math.max(1, Math.ceil(currentFilteredRows.length / PAGE_SIZE));
+      const totalPages = Math.max(1, Math.ceil(currentFilteredRows.length / pageSize));
       if (currentPage < totalPages) {
         currentPage += 1;
         renderArsipTable(false);
       }
     });
     document.getElementById("btnLogout")?.addEventListener("click", function () { window.PortalAuth.logout(); });
+
+    window.addEventListener("scroll", hideAuditTooltip, { passive: true });
+    document.querySelector(".surat-table-wrap")?.addEventListener("scroll", hideAuditTooltip, { passive: true });
 
     try {
       const verified = await window.PortalAuth.requireAuth(true);
