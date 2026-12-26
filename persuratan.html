@@ -47,6 +47,11 @@
             </div>
           </div>
 
+          <div class="surat-kpi-header">
+            <span class="surat-kpi-heading">Ringkasan Arsip</span>
+            <span id="kpiYearBadge" class="surat-year-badge">Tahun aktif</span>
+          </div>
+
           <div class="surat-kpi-grid">
             <div class="surat-kpi-card">
               <div class="surat-kpi-label">Total Arsip Surat</div>
@@ -73,6 +78,19 @@
             <button type="button" id="btnRefreshArsip" class="account-btn">
               Muat Ulang Arsip
             </button>
+            <button
+              type="button"
+              id="btnAgendaMasuk"
+              class="account-btn"
+              disabled
+              aria-disabled="true"
+              title="Agenda surat masuk segera tersedia"
+            >
+              Agenda Masuk <span class="surat-pill-soon">Segera</span>
+            </button>
+            <button type="button" id="btnExportCsv" class="account-btn">
+              Ekspor CSV
+            </button>
             <span id="persuratanFeedback" class="surat-feedback-inline" role="status" aria-live="polite"></span>
           </div>
 
@@ -83,7 +101,7 @@
               <option value="Surat Tugas">Surat Tugas</option>
               <option value="Surat Keputusan">Surat Keputusan</option>
             </select>
-            <input id="filterTahunSurat" type="number" min="2000" max="2099" class="surat-control" placeholder="Tahun" aria-label="Filter tahun">
+            <input id="filterTahunSurat" type="number" min="2000" max="2099" class="surat-control" placeholder="Tahun (kosong = semua)" aria-label="Filter tahun">
             <input id="filterCariSurat" type="search" class="surat-control" placeholder="Cari nomor surat, perihal, atau tujuan..." aria-label="Cari arsip surat">
           </div>
 
@@ -108,6 +126,15 @@
             </table>
           </div>
 
+          <div id="suratPaginationBar" class="surat-pagination-bar">
+            <span id="suratPaginationInfo" class="surat-pagination-info">0 data</span>
+            <div class="surat-pagination-controls">
+              <button type="button" id="btnPrevPage" class="surat-link-btn" disabled>&larr; Sebelumnya</button>
+              <span id="suratPageIndicator" class="surat-page-indicator">Hal. 1 / 1</span>
+              <button type="button" id="btnNextPage" class="surat-link-btn" disabled>Berikutnya &rarr;</button>
+            </div>
+          </div>
+
           <div class="surat-roadmap-grid">
             <div class="account-placeholder-box">
               <strong>Agenda Surat Masuk</strong>
@@ -119,7 +146,7 @@
             </div>
             <div class="account-placeholder-box">
               <strong>Ekspor Rekap</strong>
-              <p class="avatar-help-text">Ekspor daftar arsip terfilter ke CSV/rekap periodik (tahap berikutnya).</p>
+              <p class="avatar-help-text">Ekspor CSV mengunduh baris arsip sesuai filter jenis, tahun, dan pencarian aktif.</p>
             </div>
           </div>
         </div>
