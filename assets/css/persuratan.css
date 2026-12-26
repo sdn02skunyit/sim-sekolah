@@ -4,7 +4,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .surat-breadcrumb {
@@ -24,6 +24,32 @@
 
 .surat-breadcrumb a:hover {
   text-decoration: underline;
+}
+
+.surat-kpi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.surat-kpi-heading {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.surat-year-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #eff6ff;
+  color: var(--navy-dark);
+  border: 1px solid #bfdbfe;
 }
 
 .surat-kpi-grid {
@@ -62,6 +88,16 @@
   margin-bottom: 18px;
 }
 
+.surat-pill-soon {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #64748b;
+}
+
 .surat-feedback-inline {
   font-size: 12px;
   font-weight: 600;
@@ -74,7 +110,7 @@
 
 .surat-filter-bar {
   display: grid;
-  grid-template-columns: 180px 130px minmax(200px, 1fr);
+  grid-template-columns: 180px 150px minmax(200px, 1fr);
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -108,6 +144,10 @@
   white-space: nowrap;
 }
 
+.surat-table tbody tr:hover {
+  background: #f8fafc;
+}
+
 .surat-badge {
   display: inline-block;
   padding: 2px 8px;
@@ -137,8 +177,41 @@
   cursor: pointer;
 }
 
-.surat-link-btn:hover {
+.surat-link-btn:hover:not(:disabled) {
   background: var(--bg-subtle);
+}
+
+.surat-link-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.surat-link-btn.is-copied {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #065f46;
+}
+
+.surat-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.surat-pagination-info,
+.surat-page-indicator {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.surat-pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .surat-roadmap-grid {
