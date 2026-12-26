@@ -73,6 +73,7 @@
             <button type="button" id="btnRefreshArsip" class="account-btn">
               Muat Ulang Arsip
             </button>
+            <span id="persuratanFeedback" class="surat-feedback-inline" role="status" aria-live="polite"></span>
           </div>
 
           <div class="surat-filter-bar">
@@ -82,7 +83,7 @@
               <option value="Surat Tugas">Surat Tugas</option>
               <option value="Surat Keputusan">Surat Keputusan</option>
             </select>
-            <input id="filterTahunSurat" type="number" class="surat-control" placeholder="Tahun (mis. 2026)" aria-label="Filter tahun">
+            <input id="filterTahunSurat" type="number" min="2000" max="2099" class="surat-control" placeholder="Tahun" aria-label="Filter tahun">
             <input id="filterCariSurat" type="search" class="surat-control" placeholder="Cari nomor surat, perihal, atau tujuan..." aria-label="Cari arsip surat">
           </div>
 
@@ -197,7 +198,14 @@
           <div class="account-placeholder-box surat-field--full surat-preview-box--soft">
             <div class="surat-preview-header">
               <strong>Preview Nomor Surat</strong>
-              <button type="button" id="btnLihatAgendaSurat" class="surat-mini-btn" disabled aria-disabled="true">Agenda (Segera)</button>
+              <button
+                type="button"
+                id="btnLihatAgendaSurat"
+                class="surat-mini-btn"
+                disabled
+                aria-disabled="true"
+                title="Cek buku agenda untuk memastikan urutan penomoran (segera tersedia)"
+              >Lihat Agenda</button>
             </div>
             <div class="surat-preview-grid">
               <div class="surat-preview-col">
