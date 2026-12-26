@@ -1,0 +1,399 @@
+.surat-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.surat-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.surat-breadcrumb a {
+  color: var(--navy);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.surat-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.surat-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.surat-kpi-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-top: 3px solid var(--navy);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.surat-kpi-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.surat-kpi-value {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--navy-dark);
+}
+
+.surat-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.surat-filter-bar {
+  display: grid;
+  grid-template-columns: 180px 130px minmax(200px, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.surat-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.surat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.surat-table th,
+.surat-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-light);
+  text-align: left;
+  vertical-align: top;
+}
+
+.surat-table th {
+  background: var(--bg-subtle);
+  color: var(--navy-dark);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.surat-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #eff6ff;
+  color: var(--navy-dark);
+  border: 1px solid #bfdbfe;
+}
+
+.surat-row-actions {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.surat-link-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--navy-dark);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.surat-link-btn:hover {
+  background: var(--bg-subtle);
+}
+
+.surat-roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+/* Modal & kontrol persuratan */
+#suratPickerModal .account-modal-card {
+  width: min(760px, calc(100vw - 24px));
+  max-height: calc(100dvh - 28px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#suratPickerModal .account-modal-body {
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.surat-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.surat-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  position: relative;
+}
+
+.surat-field--full {
+  grid-column: 1 / -1;
+}
+
+.surat-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.surat-field-label-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.surat-prefix-readonly {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  letter-spacing: 0.02em;
+}
+
+.surat-mini-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(30, 58, 138, 0.28);
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.surat-mini-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.surat-jenis-hero {
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(30, 58, 138, 0.28);
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+}
+
+.surat-control {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.92rem;
+}
+
+.surat-textarea {
+  min-height: 62px;
+  resize: vertical;
+}
+
+.surat-native-select-hidden {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+}
+
+.surat-select-wrap,
+.surat-combo-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.surat-select-trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 38px 10px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.surat-select-caret {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.surat-combo-input {
+  padding-right: 40px;
+}
+
+.surat-combo-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.surat-combo-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.surat-combo-option {
+  padding: 9px 11px;
+  padding-left: calc(11px + var(--kode-depth, 0) * 14px);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.surat-combo-option:hover,
+.surat-combo-option.is-active {
+  background: rgba(29, 78, 216, 0.1);
+  color: #1e3a8a;
+}
+
+.surat-combo-empty {
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  color: #64748b;
+}
+
+.surat-preview-box--soft {
+  background: #fefce8;
+  border: 1px solid #fde68a;
+  color: #1e293b;
+}
+
+.surat-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.surat-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 8px;
+  border-top: 1px solid rgba(202, 138, 4, 0.18);
+  padding-top: 8px;
+}
+
+.surat-preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.surat-preview-col:first-child {
+  padding-right: 14px;
+  border-right: 1px solid rgba(202, 138, 4, 0.28);
+}
+
+.surat-preview-col:last-child {
+  padding-left: 14px;
+}
+
+.surat-preview-label {
+  font-size: 0.78rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.surat-preview-value {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.surat-actions-sticky {
+  position: sticky;
+  bottom: 0;
+  background: #ffffff;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+@media (max-width: 640px) {
+  .surat-filter-bar,
+  .surat-form-grid,
+  .surat-preview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .surat-preview-col:first-child {
+    padding-right: 0;
+    padding-bottom: 10px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(202, 138, 4, 0.28);
+  }
+
+  .surat-preview-col:last-child {
+    padding-left: 0;
+    padding-top: 10px;
+  }
+}
