@@ -19,7 +19,7 @@
       title: "Administrasi & Surat",
       desc: "Kelola surat masuk/keluar, agenda, dan arsip dokumen.",
       badge: "Modul",
-      href: "#persuratan"
+      href: "persuratan.html"
     },
     {
       id: "kepegawaian",
@@ -903,17 +903,6 @@
 
     initCustomDropdowns_();
     syncJenisSuratSelectOptions();
-
-    if (menuGrid) {
-      menuGrid.addEventListener("click", function (event) {
-        const card = event.target.closest(".menu-card");
-        if (!card) return;
-        if (card.dataset.menu === "persuratan") {
-          event.preventDefault();
-          openSuratPickerModal();
-        }
-      });
-    }
 
     if (closeBtn) closeBtn.addEventListener("click", closeSuratPickerModal);
     if (cancelBtn) cancelBtn.addEventListener("click", closeSuratPickerModal);
