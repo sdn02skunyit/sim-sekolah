@@ -56,9 +56,20 @@
 
 .surat-actions-bar {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 18px;
+}
+
+.surat-feedback-inline {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.surat-feedback-inline:empty {
+  display: none;
 }
 
 .surat-filter-bar {
