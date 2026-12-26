@@ -26,9 +26,14 @@
           </div>
 
           <div class="dash-session-bar">
-            <div class="dash-profile-meta">
-              <span id="persuratanUserName" class="dash-profile-name">Memuat...</span>
-              <span id="persuratanUserMeta" class="dash-profile-sub">PTK</span>
+            <div class="surat-header-account">
+              <div id="persuratanUserAvatar" class="surat-header-avatar" aria-hidden="true">
+                <span id="persuratanUserInitials" class="surat-header-avatar-fallback">PT</span>
+              </div>
+              <div class="dash-profile-meta">
+                <span id="persuratanUserName" class="dash-profile-name">Memuat...</span>
+                <span id="persuratanUserMeta" class="dash-profile-sub">PTK</span>
+              </div>
             </div>
             <button type="button" id="btnLogout" class="btn-gold-sm">Keluar</button>
           </div>
@@ -37,7 +42,7 @@
         <div class="dash-content">
           <div class="surat-toolbar">
             <nav class="surat-breadcrumb" aria-label="Breadcrumb">
-              <a href="dashboard.html">&larr; Dashboard</a>
+              <a href="dashboard.html" class="surat-back-pill">&larr; Dashboard</a>
               <span>/</span>
               <span>Administrasi &amp; Surat</span>
             </nav>
@@ -78,19 +83,12 @@
             <button type="button" id="btnRefreshArsip" class="account-btn">
               Muat Ulang Arsip
             </button>
-            <button
-              type="button"
-              id="btnAgendaMasuk"
-              class="account-btn"
-              disabled
-              aria-disabled="true"
-              title="Agenda surat masuk segera tersedia"
-            >
-              Agenda Masuk <span class="surat-pill-soon">Segera</span>
-            </button>
-            <button type="button" id="btnExportCsv" class="account-btn">
-              Ekspor CSV
-            </button>
+            <a href="agenda-surat.html" class="account-btn surat-action-link">
+              Agenda Surat
+            </a>
+            <a href="kode-surat.html" class="account-btn surat-action-link">
+              Kode Surat
+            </a>
             <span id="persuratanFeedback" class="surat-feedback-inline" role="status" aria-live="polite"></span>
           </div>
 
@@ -109,12 +107,12 @@
             <table class="surat-table">
               <thead>
                 <tr>
-                  <th>No. Surat Resmi</th>
-                  <th>Jenis</th>
-                  <th>Tanggal</th>
-                  <th>Perihal</th>
-                  <th>Tujuan / Asal</th>
-                  <th>Status</th>
+                  <th><button type="button" class="surat-sort-btn" data-sort-key="noResmi">No. Surat Resmi <span class="surat-sort-ind" aria-hidden="true"></span></button></th>
+                  <th><button type="button" class="surat-sort-btn" data-sort-key="jenis">Jenis <span class="surat-sort-ind" aria-hidden="true"></span></button></th>
+                  <th><button type="button" class="surat-sort-btn" data-sort-key="tanggal">Tanggal <span class="surat-sort-ind" aria-hidden="true"></span></button></th>
+                  <th><button type="button" class="surat-sort-btn" data-sort-key="perihal">Perihal <span class="surat-sort-ind" aria-hidden="true"></span></button></th>
+                  <th><button type="button" class="surat-sort-btn" data-sort-key="tujuan">Tujuan / Asal <span class="surat-sort-ind" aria-hidden="true"></span></button></th>
+                  <th><button type="button" class="surat-sort-btn" data-sort-key="status">Status <span class="surat-sort-ind" aria-hidden="true"></span></button></th>
                   <th>Aksi</th>
                 </tr>
               </thead>
@@ -129,30 +127,27 @@
           <div id="suratPaginationBar" class="surat-pagination-bar">
             <span id="suratPaginationInfo" class="surat-pagination-info">0 data</span>
             <div class="surat-pagination-controls">
+              <label for="pageSizeSelect" class="surat-page-size-label">Baris:</label>
+              <select id="pageSizeSelect" class="surat-page-size-select" aria-label="Jumlah baris per halaman">
+                <option value="20" selected>20</option>
+                <option value="30">30</option>
+                <option value="50">50</option>
+                <option value="70">70</option>
+                <option value="100">100</option>
+                <option value="150">150</option>
+                <option value="500">500</option>
+              </select>
               <button type="button" id="btnPrevPage" class="surat-link-btn" disabled>&larr; Sebelumnya</button>
               <span id="suratPageIndicator" class="surat-page-indicator">Hal. 1 / 1</span>
               <button type="button" id="btnNextPage" class="surat-link-btn" disabled>Berikutnya &rarr;</button>
-            </div>
-          </div>
-
-          <div class="surat-roadmap-grid">
-            <div class="account-placeholder-box">
-              <strong>Agenda Surat Masuk</strong>
-              <p class="avatar-help-text">Slot terencana untuk pencatatan &amp; disposisi surat masuk (tahap berikutnya).</p>
-            </div>
-            <div class="account-placeholder-box">
-              <strong>Master Kode Klasifikasi</strong>
-              <p class="avatar-help-text">Referensi kode arsip terpusat dari sheet <code>Master_Kode_Surat</code>.</p>
-            </div>
-            <div class="account-placeholder-box">
-              <strong>Ekspor Rekap</strong>
-              <p class="avatar-help-text">Ekspor CSV mengunduh baris arsip sesuai filter jenis, tahun, dan pencarian aktif.</p>
             </div>
           </div>
         </div>
       </div>
     </div>
   </main>
+
+  <div id="suratAuditTooltip" class="surat-audit-tooltip hidden" role="tooltip"></div>
 
   <!-- Modal Pengaturan Awal Surat -->
   <div id="suratPickerModal" class="account-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="suratPickerModalTitle">
