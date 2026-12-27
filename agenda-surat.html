@@ -90,8 +90,9 @@
 
           <div class="surat-actions-bar agenda-actions-bar agenda-no-print">
             <div class="agenda-actions-left">
-              <a href="persuratan.html" class="account-btn surat-action-link">Kembali ke Arsip Surat</a>
+              <a href="persuratan.html" class="account-btn surat-action-link">Kembali ke Persuratan</a>
               <a href="kode-surat.html" class="account-btn surat-action-link">Kode Surat</a>
+              <button type="button" id="btnTabCreateAgenda" class="btn-gold-sm">+ Buat Surat Keluar</button>
               <span id="agendaFeedback" class="surat-feedback-inline" role="status" aria-live="polite"></span>
             </div>
             <div class="agenda-export-group">
@@ -116,11 +117,11 @@
               <thead id="agendaSuratHead"></thead>
               <tbody id="agendaSuratBody">
                 <tr>
-                  <td colspan="10">
+                  <td colspan="12">
                     <div class="rw-table-loading-box">
                       <div class="rw-dual-spinner"></div>
                       <div class="rw-table-loading-title">Memuat buku agenda surat...</div>
-                      <div class="rw-table-loading-sub">Menyiapkan data dan kolom sesuai kategori aktif</div>
+                      <div class="rw-table-loading-sub">Menyiapkan data, kolom status, dan kolom aksi sesuai kategori aktif</div>
                     </div>
                   </td>
                 </tr>
@@ -151,6 +152,88 @@
       </div>
     </div>
   </main>
+
+  <!-- Modal Tambah Surat Masuk (sinkron dengan sheet Agenda_Surat_Masuk tanpa No_Urut) -->
+  <div id="suratMasukModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="suratMasukModalTitle">
+    <div class="account-modal-card agenda-disposisi-card">
+      <div class="account-modal-header">
+        <div>
+          <h2 id="suratMasukModalTitle">Tambah Surat Masuk</h2>
+          <p class="account-modal-sub">Catat surat masuk ke sheet <code>Agenda_Surat_Masuk</code> menggunakan <code>ID_Entry</code> unik dan <code>Kode_Arsip</code> otomatis.</p>
+        </div>
+        <button type="button" id="btnCloseSuratMasukModal" class="account-modal-close" aria-label="Tutup modal surat masuk">&times;</button>
+      </div>
+
+      <form id="formSuratMasuk" class="account-modal-body">
+        <div class="surat-form-grid">
+          <div class="surat-field">
+            <label for="masukTahun">Tahun Agenda</label>
+            <input id="masukTahun" name="Tahun" type="number" min="2000" max="2099" class="surat-control" required>
+          </div>
+          <div class="surat-field">
+            <label for="masukKodeArsipPreview">Preview Kode Arsip</label>
+            <input id="masukKodeArsipPreview" type="text" class="surat-control" readonly placeholder="Otomatis dari Pengirim + ID_Entry">
+          </div>
+          <div class="surat-field">
+            <label for="masukTanggalTerima">Tanggal Terima</label>
+            <input id="masukTanggalTerima" name="Tanggal_Terima" type="date" class="surat-control" required>
+          </div>
+          <div class="surat-field">
+            <label for="masukTanggalSurat">Tanggal Surat</label>
+            <input id="masukTanggalSurat" name="Tanggal_Surat" type="date" class="surat-control" required>
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="masukNomorSurat">Nomor Surat</label>
+            <input id="masukNomorSurat" name="Nomor_Surat" type="text" class="surat-control" placeholder="Nomor surat resmi dari pengirim" required>
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="masukPengirim">Pengirim / Instansi Asal</label>
+            <input id="masukPengirim" name="Pengirim" type="text" class="surat-control" placeholder="Contoh: Dinas Pendidikan Kabupaten Mempawah" required>
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="masukPerihal">Perihal</label>
+            <textarea id="masukPerihal" name="Perihal" class="surat-control surat-textarea" placeholder="Ringkasan isi atau perihal surat masuk" required></textarea>
+          </div>
+          <div class="surat-field">
+            <label for="masukSifat">Sifat Surat</label>
+            <select id="masukSifat" name="Sifat_Surat" class="surat-control">
+              <option value="Biasa">Biasa</option>
+              <option value="Penting">Penting</option>
+              <option value="Segera">Segera</option>
+              <option value="Sangat Segera">Sangat Segera</option>
+              <option value="Rahasia">Rahasia</option>
+            </select>
+          </div>
+          <div class="surat-field">
+            <label for="masukStatus">Status</label>
+            <select id="masukStatus" name="Status" class="surat-control">
+              <option value="Diterima">Diterima</option>
+              <option value="Disposisi">Disposisi</option>
+              <option value="Ditindaklanjuti">Ditindaklanjuti</option>
+              <option value="Arsip">Arsip</option>
+            </select>
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="masukDiteruskan">Diteruskan Kepada</label>
+            <input id="masukDiteruskan" name="Diteruskan_Kepada" type="text" class="surat-control" placeholder="Contoh: Kepala Sekolah / Operator / Guru Kelas">
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="masukCatatanDisposisi">Catatan Disposisi (Opsional)</label>
+            <textarea id="masukCatatanDisposisi" name="Catatan_Disposisi" class="surat-control surat-textarea" placeholder="Arahan awal atau catatan disposisi (tidak tampil sebagai kolom terpisah di tabel)"></textarea>
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="masukFileUrl">Link Dokumen / Scan Drive (Opsional)</label>
+            <input id="masukFileUrl" name="File_URL" type="url" class="surat-control" placeholder="https://drive.google.com/...">
+          </div>
+        </div>
+
+        <div class="account-modal-actions surat-actions-sticky">
+          <button type="button" id="btnBatalSuratMasuk" class="account-btn">Batal</button>
+          <button type="submit" id="btnSimpanSuratMasuk" class="btn-gold-sm">Simpan Surat Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Modal Lembar Disposisi (khusus Surat Masuk) -->
   <div id="disposisiModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="disposisiModalTitle">
