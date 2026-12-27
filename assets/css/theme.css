@@ -471,18 +471,19 @@ textarea {
 .sync-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 500;
-  color: #64748b;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--navy);
 }
 
 .rw-spinner {
-  width: 12px;
-  height: 12px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  border: 1.8px solid rgba(71, 85, 105, 0.25);
-  border-top-color: #475569;
+  border: 2px solid rgba(234, 179, 8, 0.3);
+  border-top-color: var(--navy);
+  border-right-color: var(--gold);
   animation: rwSpin 0.75s linear infinite;
   flex-shrink: 0;
 }
@@ -491,7 +492,8 @@ textarea {
   to { transform: rotate(360deg); }
 }
 
-.rw-loading-box {
+.rw-loading-box,
+.rw-table-loading-box {
   grid-column: 1 / -1;
   padding: 28px 18px;
   display: flex;
@@ -516,10 +518,38 @@ textarea {
   to { transform: rotate(360deg); }
 }
 
-.rw-loading-title {
+.rw-loading-title,
+.rw-table-loading-title {
   font-size: 13px;
   font-weight: 700;
   color: var(--navy-dark);
+}
+
+.rw-table-loading-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.portal-spin-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center;
+}
+
+.is-loading .portal-spin-icon,
+.is-loading .portal-spin-icon svg {
+  animation: rwSpin 0.75s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-spinner,
+  .rw-spinner,
+  .rw-dual-spinner,
+  .is-loading .portal-spin-icon,
+  .is-loading .portal-spin-icon svg {
+    animation: none;
+  }
 }
 
 .menu-grid {
