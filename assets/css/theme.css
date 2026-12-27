@@ -471,17 +471,17 @@ textarea {
 .sync-status {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--navy);
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
 }
 
 .rw-spinner {
-  width: 15px;
-  height: 15px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  border: 2px solid rgba(234, 179, 8, 0.3);
+  border: 1.8px solid rgba(30, 58, 138, 0.22);
   border-top-color: var(--navy);
   border-right-color: var(--gold);
   animation: rwSpin 0.75s linear infinite;
@@ -492,8 +492,11 @@ textarea {
   to { transform: rotate(360deg); }
 }
 
-.rw-loading-box,
-.rw-table-loading-box {
+.is-loading .portal-spin-icon {
+  animation: rwSpin 0.8s linear infinite;
+}
+
+.rw-loading-box {
   grid-column: 1 / -1;
   padding: 28px 18px;
   display: flex;
@@ -501,6 +504,16 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 10px;
+  text-align: center;
+}
+
+.rw-table-loading-box {
+  padding: 30px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   text-align: center;
 }
 
@@ -528,28 +541,6 @@ textarea {
 .rw-table-loading-sub {
   font-size: 11.5px;
   color: var(--text-muted);
-}
-
-.portal-spin-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transform-origin: center;
-}
-
-.is-loading .portal-spin-icon,
-.is-loading .portal-spin-icon svg {
-  animation: rwSpin 0.75s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mini-spinner,
-  .rw-spinner,
-  .rw-dual-spinner,
-  .is-loading .portal-spin-icon,
-  .is-loading .portal-spin-icon svg {
-    animation: none;
-  }
 }
 
 .menu-grid {
