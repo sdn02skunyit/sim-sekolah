@@ -1,3 +1,20 @@
+/* Sedikit lebih compact dibanding Persuratan agar ruang kolom agenda lebih lega */
+.agenda-page .portal-main {
+  max-width: 1420px;
+}
+
+.agenda-breadcrumb {
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+
+.agenda-bc-current {
+  color: var(--navy-dark);
+  font-weight: 800;
+}
+
 .agenda-tabs {
   display: flex;
   align-items: stretch;
@@ -119,7 +136,12 @@
   margin-bottom: 14px;
 }
 
-/* Header tabel kontras Navy + aksen Emas */
+/* Header tabel kontras Navy + aksen Emas + separate untuk gap super sempit */
+.agenda-table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+
 .agenda-table thead th {
   background: linear-gradient(180deg, #172554 0%, #1e3a8a 100%);
   color: #ffffff;
@@ -138,7 +160,16 @@
   vertical-align: middle;
 }
 
-/* Tombol sortir di header kolom */
+/* Line jarak super sempit (tetap terlihat sebagai pemisah halus) */
+.agenda-col-gap {
+  width: 6px !important;
+  min-width: 6px !important;
+  max-width: 6px !important;
+  padding: 0 !important;
+  background: #cbd5e1 !important;
+  border: none !important;
+}
+
 .agenda-sort-btn {
   display: inline-flex;
   align-items: center;
@@ -190,38 +221,48 @@
   min-width: 92px;
   max-width: 120px;
   white-space: nowrap;
+  cursor: help;
 }
 
-.agenda-col-status {
-  width: 106px;
-  min-width: 96px;
+/* Subkolom di bawah Aksi */
+.agenda-col-status-sub {
+  width: 120px;
+  min-width: 112px;
   text-align: center !important;
   white-space: nowrap;
 }
 
-.agenda-col-doc {
-  white-space: nowrap;
-  text-align: center !important;
-}
-
-/* Pemisah tegas kolom Aksi */
-.agenda-col-aksi {
-  width: 116px;
-  min-width: 108px;
+.agenda-col-doc-sub {
+  width: 72px;
+  min-width: 64px;
   text-align: center !important;
   white-space: nowrap;
-  border-left: 2px solid #cbd5e1 !important;
 }
 
-.agenda-table tbody td.agenda-col-aksi {
-  background: #f8fafc;
-}
-
-.agenda-aksi-group {
+.agenda-status-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.agenda-status-btn.is-pending {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.agenda-status-btn.is-done {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
 }
 
 .agenda-col-kode-arsip {
@@ -233,30 +274,39 @@
   font-variant-numeric: tabular-nums;
 }
 
-.agenda-disposisi-trigger {
-  display: inline-flex;
+.agenda-rename-preview {
+  display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 7px;
-  border: 1px dashed rgba(30, 58, 138, 0.45);
-  background: #eff6ff;
-  color: var(--navy-dark);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #475569;
+  margin-top: 4px;
 }
 
-.agenda-disposisi-trigger:hover {
-  background: #dbeafe;
-  border-style: solid;
-  border-color: var(--navy);
+/* Pastikan modal selalu fixed overlay di atas halaman utama */
+.account-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2000 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(2px);
+}
+
+.account-modal.hidden {
+  display: none !important;
 }
 
 .agenda-disposisi-card {
   width: min(720px, calc(100vw - 24px));
+}
+
+.agenda-status-card {
+  width: min(440px, calc(100vw - 24px));
 }
 
 .agenda-print-header {
@@ -282,6 +332,9 @@
   .agenda-no-print,
   th.agenda-no-print,
   td.agenda-no-print,
+  .agenda-col-gap,
+  .account-modal,
+  .surat-audit-tooltip,
   .dash-session-bar,
   #portalFooter {
     display: none !important;
