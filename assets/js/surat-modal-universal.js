@@ -151,8 +151,9 @@
   }
 
   function openStatusPicker(row, tab, kodeArsip, onApplyStatus) {
+    const item = row || {};
     const currentStatus = String(
-      row.Status || row.status || row.Status_Surat || (tab === "SURAT_MASUK" ? "Belum Disposisi" : "Draft")
+      item.Status || item.status || item.Status_Surat || (tab === "SURAT_MASUK" ? "Belum Disposisi" : "Draft")
     );
     const isMasuk = tab === "SURAT_MASUK";
     const options = isMasuk
@@ -161,7 +162,7 @@
 
     const subEl = document.getElementById("statusPickerSub");
     if (subEl) {
-      subEl.textContent = (row.No_Surat_Resmi || row.Nomor_Surat || "-") + " • Saat ini: " + currentStatus;
+      subEl.textContent = (item.No_Surat_Resmi || item.Nomor_Surat || "-") + " • Saat ini: " + currentStatus;
     }
 
     const sel = document.getElementById("statusPickerSelect");
@@ -177,7 +178,7 @@
       if (isMasuk) {
         reopenBtn.classList.remove("hidden");
         reopenBtn.onclick = function () {
-          openDisposisiModal(row, kodeArsip);
+          openDisposisiModal(item, kodeArsip);
         };
       } else {
         reopenBtn.classList.add("hidden");
@@ -189,10 +190,38 @@
     if (applyBtn) {
       applyBtn.onclick = async function () {
         const nextStatus = sel ? sel.value : currentStatus;
-        if (typeof onApplyStatus === "function") {
-          await onApplyStatus(nextStatus);
+        const callApi = getApiCaller();
+        const token = getToken();
+
+        applyBtn.disabled = true;
+        try {
+          if (callApi && token) {
+            const payload = {
+              tab: tab,
+              ID_Entry: String(item.ID_Entry || item.idEntry || "").trim(),
+              Kode_Arsip: String(kodeArsip || item.Kode_Arsip || item.kodeArsip || "").trim(),
+              Nomor_Surat: String(item.Nomor_Surat || item.nomorSurat || item.No_Surat_Resmi || item.noSuratResmi || "").trim(),
+              ID_Surat: String(item.ID_Surat || item.idSurat || "").trim(),
+              No_Surat_Resmi: String(item.No_Surat_Resmi || item.noSuratResmi || item.Nomor_Surat || "").trim(),
+              Status: nextStatus
+            };
+            const res = await callApi("updateStatusSurat", token, payload);
+            if (res && res.ok === false) {
+              throw new Error(res.message || "Gagal memperbarui status surat di server.");
+            }
+          }
+
+          if (typeof onApplyStatus === "function") {
+            await onApplyStatus(nextStatus);
+          }
+          closeAll();
+        } catch (err) {
+          if (typeof onAfterMutation === "function") {
+            onAfterMutation(err?.message || "Gagal memperbarui status surat.", true);
+          }
+        } finally {
+          applyBtn.disabled = false;
         }
-        closeAll();
       };
     }
 
@@ -319,6 +348,7 @@
         const payload = {
           ID_Entry: String(document.getElementById("dispIdEntry")?.value || "").trim(),
           Kode_Arsip: String(document.getElementById("dispKodeArsip")?.value || "").trim(),
+          Nomor_Surat: String(document.getElementById("dispNoSurat")?.value || "").trim(),
           Diteruskan_Kepada: String(document.getElementById("dispDiteruskan")?.value || "").trim(),
           Sifat_Surat: String(document.getElementById("dispSifat")?.value || "Biasa").trim(),
           Catatan_Disposisi: String(document.getElementById("dispInstruksi")?.value || "").trim(),
