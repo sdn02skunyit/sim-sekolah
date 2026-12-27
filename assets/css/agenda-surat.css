@@ -145,6 +145,7 @@
 .agenda-table {
   border-collapse: separate !important;
   border-spacing: 0 !important;
+  table-layout: auto;
 }
 
 .agenda-table thead th {
@@ -165,15 +166,33 @@
   vertical-align: middle;
 }
 
-/* Pemisah antar blok utama dan Aksi: tipis tanpa garis border */
+.agenda-table tbody td {
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #f1f5f9;
+}
+
+.agenda-table tbody td:last-child {
+  border-right: none;
+}
+
+/* Pemisah antar blok utama dan Aksi: celah tipis + garis soft abu di kedua sisi */
 .agenda-col-gap {
   width: 6px !important;
   min-width: 6px !important;
   max-width: 6px !important;
   padding: 0 !important;
-  background: transparent !important;
-  border: none !important;
+  background: #f8fafc !important;
+  border-top: none !important;
   border-bottom: none !important;
+  border-left: 1px solid #cbd5e1 !important;
+  border-right: 1px solid #cbd5e1 !important;
+}
+
+.agenda-table thead th.agenda-col-gap {
+  background: #e2e8f0 !important;
+  border-bottom: 2px solid #cbd5e1 !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.45) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.45) !important;
 }
 
 .agenda-th-center,
@@ -185,7 +204,7 @@
 .agenda-sort-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 5px;
   width: 100%;
   padding: 0;
@@ -203,14 +222,16 @@
 }
 
 .agenda-sort-indicator {
-  font-size: 10px;
-  opacity: 0.7;
+  font-size: 11px;
+  opacity: 0.65;
   line-height: 1;
+  font-weight: 400;
 }
 
 .agenda-sort-btn.is-sorted .agenda-sort-indicator {
   color: #fde047;
   opacity: 1;
+  font-weight: 700;
 }
 
 .agenda-col-no {
@@ -221,6 +242,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+.agenda-col-nowrap {
+  white-space: nowrap;
+}
+
+.agenda-col-date {
+  width: 102px;
+  min-width: 96px;
+  text-align: center !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-col-flex {
+  min-width: 130px;
+}
+
+.agenda-col-perihal {
+  min-width: 190px;
+}
+
 .agenda-col-sub {
   min-width: 96px;
   text-align: center !important;
@@ -229,11 +270,30 @@
 }
 
 .agenda-col-audit {
-  width: 104px;
-  min-width: 92px;
-  max-width: 120px;
+  width: 124px;
+  min-width: 112px;
+  max-width: 145px;
   white-space: nowrap;
   cursor: help;
+}
+
+.agenda-audit-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.25;
+}
+
+.agenda-audit-primary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.agenda-audit-secondary {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #64748b;
 }
 
 /* Subkolom di bawah Aksi */
@@ -345,6 +405,7 @@
   th.agenda-no-print,
   td.agenda-no-print,
   .agenda-col-gap,
+  .agenda-print-hide-sort,
   .account-modal,
   .surat-audit-tooltip,
   .dash-session-bar,
