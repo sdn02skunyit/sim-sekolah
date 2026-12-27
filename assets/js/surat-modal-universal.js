@@ -159,39 +159,45 @@
     if (!form) return null;
 
     let group = document.getElementById("fieldSuratTugasGroup");
-    if (group) return group;
-
-    const tujuanEl = document.getElementById("pickerTujuan");
-    const anchor = tujuanEl
-      ? (tujuanEl.closest(".surat-field, .form-group, .mb-3, .row, div") || tujuanEl.parentElement)
-      : form.querySelector("button[type='submit']");
-
-    group = document.createElement("div");
-    group.id = "fieldSuratTugasGroup";
-    group.className = "surat-tugas-fields hidden";
-    group.innerHTML =
-      "<div class=\"surat-field\" id=\"fieldTanggalBerangkat\">" +
-        "<label for=\"pickerTanggalBerangkat\">Tanggal Berangkat</label>" +
-        "<input type=\"date\" id=\"pickerTanggalBerangkat\" name=\"tanggalBerangkat\" class=\"surat-input\">" +
-      "</div>" +
-      "<div class=\"surat-field\" id=\"fieldTanggalKembali\">" +
-        "<label for=\"pickerTanggalKembali\">Tanggal Kembali</label>" +
-        "<input type=\"date\" id=\"pickerTanggalKembali\" name=\"tanggalKembali\" class=\"surat-input\">" +
-      "</div>" +
-      "<div class=\"surat-field\" id=\"fieldYangDitugaskan\">" +
-        "<label for=\"pickerYangDitugaskan\">Yang Ditugaskan</label>" +
-        "<input type=\"text\" id=\"pickerYangDitugaskan\" name=\"yangDitugaskan\" class=\"surat-input\" placeholder=\"Nama pegawai / tim yang ditugaskan\">" +
-      "</div>" +
-      "<div class=\"surat-field\" id=\"fieldLokasiTugas\">" +
-        "<label for=\"pickerLokasiTugas\">Lokasi Tugas</label>" +
-        "<input type=\"text\" id=\"pickerLokasiTugas\" name=\"lokasiTugas\" class=\"surat-input\" placeholder=\"Hotel / gedung / instansi pelaksanaan\">" +
-      "</div>";
-
-    if (anchor && anchor.parentNode) {
-      anchor.insertAdjacentElement("afterend", group);
-    } else {
-      form.appendChild(group);
+    if (!group) {
+      group = document.createElement("div");
+      group.id = "fieldSuratTugasGroup";
+      group.className = "surat-tugas-fields hidden";
+      group.innerHTML =
+        "<div class=\"surat-field\" id=\"fieldTanggalBerangkat\">" +
+          "<label for=\"pickerTanggalBerangkat\" class=\"profile-bio-label\">Tanggal Berangkat</label>" +
+          "<input type=\"date\" id=\"pickerTanggalBerangkat\" name=\"tanggalBerangkat\" class=\"surat-control\">" +
+        "</div>" +
+        "<div class=\"surat-field\" id=\"fieldTanggalKembali\">" +
+          "<label for=\"pickerTanggalKembali\" class=\"profile-bio-label\">Tanggal Kembali</label>" +
+          "<input type=\"date\" id=\"pickerTanggalKembali\" name=\"tanggalKembali\" class=\"surat-control\">" +
+        "</div>" +
+        "<div class=\"surat-field\" id=\"fieldYangDitugaskan\">" +
+          "<label for=\"pickerYangDitugaskan\" class=\"profile-bio-label\">Yang Ditugaskan</label>" +
+          "<input type=\"text\" id=\"pickerYangDitugaskan\" name=\"yangDitugaskan\" class=\"surat-control\" placeholder=\"Nama pegawai / tim yang ditugaskan\">" +
+        "</div>" +
+        "<div class=\"surat-field\" id=\"fieldLokasiTugas\">" +
+          "<label for=\"pickerLokasiTugas\" class=\"profile-bio-label\">Lokasi Tugas</label>" +
+          "<input type=\"text\" id=\"pickerLokasiTugas\" name=\"lokasiTugas\" class=\"surat-control\" placeholder=\"Hotel / gedung / instansi pelaksanaan\">" +
+        "</div>";
     }
+
+    const previewBox = form.querySelector(".surat-preview-box--soft");
+    const perihalField = document.getElementById("fieldPerihalSurat");
+    const modalBody = form.querySelector(".account-modal-body") || form;
+
+    if (previewBox && previewBox.parentNode) {
+      if (previewBox.nextElementSibling !== group) {
+        previewBox.insertAdjacentElement("afterend", group);
+      }
+    } else if (perihalField && perihalField.parentNode) {
+      if (perihalField.previousElementSibling !== group) {
+        perihalField.insertAdjacentElement("beforebegin", group);
+      }
+    } else if (group.parentNode !== modalBody) {
+      modalBody.appendChild(group);
+    }
+
     return group;
   }
 
@@ -869,7 +875,6 @@
     ].forEach(function (group) {
       const modal = document.getElementById(group[0]);
       if (!modal) return;
-      // Backdrop click sengaja tidak menutup modal agar tidak membuang input/edit.
       [group[1], group[2]].forEach(function (btnId) {
         document.getElementById(btnId)?.addEventListener("click", function () {
           closeAll(false);
