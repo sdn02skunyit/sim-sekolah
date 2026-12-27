@@ -119,9 +119,55 @@
   margin-bottom: 14px;
 }
 
+/* Header tabel kontras Navy + aksen Emas */
+.agenda-table thead th {
+  background: linear-gradient(180deg, #172554 0%, #1e3a8a 100%);
+  color: #ffffff;
+  border-bottom: 2px solid #eab308;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  vertical-align: middle;
+  font-weight: 700;
+}
+
+.agenda-table thead th:last-child {
+  border-right: none;
+}
+
 .agenda-table th,
 .agenda-table td {
   vertical-align: middle;
+}
+
+/* Tombol sortir di header kolom */
+.agenda-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+.agenda-sort-btn:hover {
+  color: #fde047;
+}
+
+.agenda-sort-indicator {
+  font-size: 10px;
+  opacity: 0.7;
+  line-height: 1;
+}
+
+.agenda-sort-btn.is-sorted .agenda-sort-indicator {
+  color: #fde047;
+  opacity: 1;
 }
 
 .agenda-col-no {
@@ -140,11 +186,42 @@
 }
 
 .agenda-col-audit {
-  min-width: 150px;
+  width: 104px;
+  min-width: 92px;
+  max-width: 120px;
+  white-space: nowrap;
+}
+
+.agenda-col-status {
+  width: 106px;
+  min-width: 96px;
+  text-align: center !important;
+  white-space: nowrap;
 }
 
 .agenda-col-doc {
   white-space: nowrap;
+  text-align: center !important;
+}
+
+/* Pemisah tegas kolom Aksi */
+.agenda-col-aksi {
+  width: 116px;
+  min-width: 108px;
+  text-align: center !important;
+  white-space: nowrap;
+  border-left: 2px solid #cbd5e1 !important;
+}
+
+.agenda-table tbody td.agenda-col-aksi {
+  background: #f8fafc;
+}
+
+.agenda-aksi-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 
 .agenda-col-kode-arsip {
@@ -153,6 +230,7 @@
   font-weight: 700;
   color: var(--navy-dark);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .agenda-disposisi-trigger {
@@ -202,6 +280,8 @@
 
 @media print {
   .agenda-no-print,
+  th.agenda-no-print,
+  td.agenda-no-print,
   .dash-session-bar,
   #portalFooter {
     display: none !important;
