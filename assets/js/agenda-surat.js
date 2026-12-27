@@ -170,7 +170,6 @@
     return m ? m[1] : "";
   }
 
-  // [KODE_PENGIRIM]-[TAHUN]-[URUT3DIGITberdasarkanIDdataFile]
   function buildKodeArsip(row, fallbackIndex) {
     const existing = String(row.Kode_Arsip || row.kodeArsip || "").trim();
     if (existing) return existing;
@@ -212,7 +211,6 @@
     return Number.isNaN(parsed) ? 0 : parsed;
   }
 
-  // Opsi B: Tahun -> No_Urut (fallback regex segmen tengah) -> klasifikasi/teks
   function parseNomorSuratKey(row) {
     const noSurat = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "").trim();
     const yearStr = extractYear(noSurat) || extractYear(row.Tanggal_Surat || row.Tanggal_Terima || row.Tahun || "");
@@ -404,6 +402,7 @@
 
   function makeGapTh() {
     const th = document.createElement("th");
+    th.rowSpan = 2;
     th.className = "agenda-col-gap agenda-no-print";
     th.setAttribute("aria-hidden", "true");
     return th;
@@ -427,7 +426,7 @@
       tr1.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
-      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-no-print" }));
+      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     } else if (activeTab === "SURAT_TUGAS") {
@@ -435,15 +434,15 @@
       tr1.appendChild(makeSortableTh("Nomor Surat", "nomor_surat", { rowSpan: 2 }));
       tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2 }));
       tr1.appendChild(makeSortableTh("Uraian Tugas", "uraian_tugas", { rowSpan: 2 }));
-      tr1.appendChild(makeSortableTh("Tanggal", null, { colSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Tanggal", null, { colSpan: 2, className: "agenda-th-center" }));
       tr1.appendChild(makeSortableTh("Yang Ditugaskan", "yang_ditugaskan", { rowSpan: 2 }));
       tr1.appendChild(makeSortableTh("Lokasi Tugas", "lokasi_tugas", { rowSpan: 2 }));
       tr1.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
-      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-no-print" }));
-      tr2.appendChild(makeSortableTh("Berangkat", "tanggal_berangkat", { className: "agenda-col-sub" }));
-      tr2.appendChild(makeSortableTh("Kembali", "tanggal_kembali", { className: "agenda-col-sub" }));
+      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Berangkat", "tanggal_berangkat", { className: "agenda-col-sub agenda-th-center" }));
+      tr2.appendChild(makeSortableTh("Kembali", "tanggal_kembali", { className: "agenda-col-sub agenda-th-center" }));
       tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     } else if (activeTab === "SURAT_KEPUTUSAN") {
@@ -455,7 +454,7 @@
       tr1.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
-      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-no-print" }));
+      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     } else {
@@ -469,7 +468,7 @@
       tr1.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
-      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-no-print" }));
+      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     }
@@ -698,6 +697,19 @@
     renderPagination(totalRows);
   }
 
+  function formatTimestampForFilename(date) {
+    const d = date instanceof Date ? date : new Date();
+    const pad = function (n) { return String(n).padStart(2, "0"); };
+    return (
+      d.getFullYear() +
+      pad(d.getMonth() + 1) +
+      pad(d.getDate()) +
+      "-" +
+      pad(d.getHours()) +
+      pad(d.getMinutes())
+    );
+  }
+
   function exportExcelXml() {
     const rows = computeFilteredRows();
     if (!rows.length) {
@@ -713,6 +725,16 @@
         .replace(/"/g, "&quot;");
     };
 
+    const titles = {
+      SURAT_KELUAR: "BUKU AGENDA SURAT KELUAR",
+      SURAT_TUGAS: "BUKU AGENDA SURAT TUGAS",
+      SURAT_KEPUTUSAN: "BUKU AGENDA SURAT KEPUTUSAN",
+      SURAT_MASUK: "BUKU AGENDA SURAT MASUK"
+    };
+    const yr = String(document.getElementById("filterTahunAgenda")?.value || "").trim() || "Semua Tahun";
+    const now = new Date();
+    const stamp = formatTimestampForFilename(now);
+
     const headers = activeTab === "SURAT_KELUAR"
       ? ["No.", "Kode Klasifikasi", "Nomor Surat", "Tanggal Surat", "Tujuan", "Perihal", "Dibuat Oleh", "Diubah Oleh", "Status", "Link Dokumen"]
       : activeTab === "SURAT_TUGAS"
@@ -721,11 +743,41 @@
           ? ["No.", "Kode Klasifikasi", "Nomor Surat", "Tanggal Surat", "Perihal", "Dibuat Oleh", "Diubah Oleh", "Status"]
           : ["No.", "Tanggal Terima", "Tanggal Surat", "Nomor Surat", "Pengirim", "Perihal", "Kode Arsip", "Dibuat Oleh", "Diubah Oleh", "Status"];
 
+    const stylesXml =
+      "<Styles>" +
+      "<Style ss:ID=\"Default\" ss:Name=\"Normal\"><Alignment ss:Vertical=\"Center\" ss:WrapText=\"1\"/><Font ss:FontName=\"Calibri\" ss:Size=\"10\" ss:Color=\"#0F172A\"/></Style>" +
+      "<Style ss:ID=\"TitleStyle\"><Alignment ss:Horizontal=\"Left\" ss:Vertical=\"Center\"/><Font ss:FontName=\"Calibri\" ss:Size=\"14\" ss:Bold=\"1\" ss:Color=\"#172554\"/></Style>" +
+      "<Style ss:ID=\"MetaStyle\"><Alignment ss:Horizontal=\"Left\" ss:Vertical=\"Center\"/><Font ss:FontName=\"Calibri\" ss:Size=\"9.5\" ss:Italic=\"1\" ss:Color=\"#475569\"/></Style>" +
+      "<Style ss:ID=\"HeaderStyle\"><Alignment ss:Horizontal=\"Center\" ss:Vertical=\"Center\" ss:WrapText=\"1\"/><Font ss:FontName=\"Calibri\" ss:Size=\"10\" ss:Bold=\"1\" ss:Color=\"#FFFFFF\"/><Interior ss:Color=\"#172554\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"2\" ss:Color=\"#EAB308\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#334155\"/></Borders></Style>" +
+      "<Style ss:ID=\"CellEven\"><Alignment ss:Vertical=\"Center\" ss:WrapText=\"1\"/><Interior ss:Color=\"#FFFFFF\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/></Borders></Style>" +
+      "<Style ss:ID=\"CellOdd\"><Alignment ss:Vertical=\"Center\" ss:WrapText=\"1\"/><Interior ss:Color=\"#F8FAFC\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/></Borders></Style>" +
+      "<Style ss:ID=\"CenterEven\"><Alignment ss:Horizontal=\"Center\" ss:Vertical=\"Center\"/><Interior ss:Color=\"#FFFFFF\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/></Borders></Style>" +
+      "<Style ss:ID=\"CenterOdd\"><Alignment ss:Horizontal=\"Center\" ss:Vertical=\"Center\"/><Interior ss:Color=\"#F8FAFC\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/></Borders></Style>" +
+      "<Style ss:ID=\"StatusPending\"><Alignment ss:Horizontal=\"Center\" ss:Vertical=\"Center\"/><Font ss:FontName=\"Calibri\" ss:Size=\"9.5\" ss:Bold=\"1\" ss:Color=\"#92400E\"/><Interior ss:Color=\"#FEF3C7\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/></Borders></Style>" +
+      "<Style ss:ID=\"StatusDone\"><Alignment ss:Horizontal=\"Center\" ss:Vertical=\"Center\"/><Font ss:FontName=\"Calibri\" ss:Size=\"9.5\" ss:Bold=\"1\" ss:Color=\"#166534\"/><Interior ss:Color=\"#DCFCE7\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/></Borders></Style>" +
+      "</Styles>";
+
+    const colsXml = headers.map(function (h) {
+      const lower = h.toLowerCase();
+      const width = lower.includes("no.") ? 42
+        : lower.includes("perihal") || lower.includes("uraian") ? 240
+        : lower.includes("nomor") || lower.includes("kode") ? 145
+        : lower.includes("tanggal") ? 95
+        : lower.includes("status") ? 115
+        : 135;
+      return "<Column ss:AutoFitWidth=\"0\" ss:Width=\"" + width + "\"/>";
+    }).join("");
+
     const xmlRows = [
-      "<Row>" + headers.map(function (h) { return "<Cell><Data ss:Type=\"String\">" + esc(h) + "</Data></Cell>"; }).join("") + "</Row>"
+      "<Row ss:Height=\"26\"><Cell ss:MergeAcross=\"" + (headers.length - 1) + "\" ss:StyleID=\"TitleStyle\"><Data ss:Type=\"String\">SD NEGERI 02 SUNGAI KUNYIT — " + esc(titles[activeTab] || "AGENDA SURAT") + "</Data></Cell></Row>",
+      "<Row ss:Height=\"18\"><Cell ss:MergeAcross=\"" + (headers.length - 1) + "\" ss:StyleID=\"MetaStyle\"><Data ss:Type=\"String\">Tahun: " + esc(yr) + " | Diunduh: " + esc(now.toLocaleString("id-ID")) + " | Jumlah: " + rows.length + " data</Data></Cell></Row>",
+      "<Row ss:Height=\"28\">" + headers.map(function (h) {
+        return "<Cell ss:StyleID=\"HeaderStyle\"><Data ss:Type=\"String\">" + esc(h) + "</Data></Cell>";
+      }).join("") + "</Row>"
     ];
 
     rows.forEach(function (row, i) {
+      const isOdd = i % 2 === 1;
       const noUrut = String(i + 1);
       const kodeKlas = String(row.Kode_Klasifikasi || row.kodeKlasifikasi || "-");
       const noSurat = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "-");
@@ -734,6 +786,9 @@
       const dibuat = formatShortName(getCreatedByRaw(row));
       const diubah = formatShortName(getUpdatedByRaw(row));
       const statusVal = getStatusValue(row, activeTab);
+      const lowerSt = statusVal.toLowerCase();
+      const isDone = lowerSt.includes("selesai") || lowerSt === "final" || lowerSt === "arsip" || lowerSt === "terkirim";
+      const statusStyle = isDone ? "StatusDone" : "StatusPending";
 
       const vals = activeTab === "SURAT_KELUAR"
         ? [noUrut, kodeKlas, noSurat, tglSurat, String(row.Tujuan_Atau_Asal || row.tujuan || "-"), perihal, dibuat, diubah, statusVal, String(row.File_URL || "")]
@@ -743,21 +798,32 @@
             ? [noUrut, kodeKlas, noSurat, tglSurat, perihal, dibuat, diubah, statusVal]
             : [noUrut, String(row.Tanggal_Terima || "-"), tglSurat, noSurat, String(row.Pengirim || row.Asal_Surat || "-"), perihal, buildKodeArsip(row, i + 1), dibuat, diubah, statusVal];
 
-      xmlRows.push(
-        "<Row>" + vals.map(function (v) { return "<Cell><Data ss:Type=\"String\">" + esc(v) + "</Data></Cell>"; }).join("") + "</Row>"
-      );
+      const cellsXml = vals.map(function (v, idxCol) {
+        let styleId = isOdd ? "CellOdd" : "CellEven";
+        if (idxCol === vals.length - 1 && activeTab !== "SURAT_KELUAR") {
+          styleId = statusStyle;
+        } else if (idxCol === vals.length - 2 && activeTab === "SURAT_KELUAR") {
+          styleId = statusStyle;
+        } else if (idxCol === 0 || headers[idxCol].toLowerCase().includes("tanggal")) {
+          styleId = isOdd ? "CenterOdd" : "CenterEven";
+        }
+        return "<Cell ss:StyleID=\"" + styleId + "\"><Data ss:Type=\"String\">" + esc(v) + "</Data></Cell>";
+      }).join("");
+
+      xmlRows.push("<Row ss:Height=\"22\">" + cellsXml + "</Row>");
     });
 
     const xml =
       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
       "<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\" xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">" +
-      "<Worksheet ss:Name=\"" + esc(activeTab.slice(0, 31)) + "\"><Table>" + xmlRows.join("") + "</Table></Worksheet></Workbook>";
+      stylesXml +
+      "<Worksheet ss:Name=\"" + esc(activeTab.slice(0, 31)) + "\"><Table>" + colsXml + xmlRows.join("") + "</Table></Worksheet></Workbook>";
 
     const blob = new Blob(["\ufeff" + xml], { type: "application/vnd.ms-excel;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "Agenda_" + activeTab + ".xls";
+    a.download = "Agenda_" + activeTab + "_" + stamp + ".xls";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
