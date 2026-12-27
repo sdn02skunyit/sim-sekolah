@@ -8,6 +8,7 @@
   let sortState = { key: "tanggal", dir: "desc" };
   let feedbackTimer = null;
   let isArsipLoading = false;
+  let isActionGapInjected = false;
 
   function getToken() {
     return window.PortalAuth && typeof window.PortalAuth.getToken === "function"
@@ -34,10 +35,54 @@
     return "Surat Keluar";
   }
 
+  function ensureActionGapHeader() {
+    if (isActionGapInjected) return;
+    const theadRow = document.querySelector(".surat-table thead tr");
+    if (!theadRow) return;
+    const lastTh = theadRow.lastElementChild;
+    if (!lastTh) return;
+
+    const gapTh = document.createElement("th");
+    gapTh.className = "surat-col-gap";
+    gapTh.setAttribute("aria-hidden", "true");
+    theadRow.insertBefore(gapTh, lastTh);
+    isActionGapInjected = true;
+  }
+
+  function getStatusBadgeClass(status) {
+    const lower = String(status || "").trim().toLowerCase();
+    if (
+      lower.includes("selesai") ||
+      lower === "final" ||
+      lower === "arsip" ||
+      lower === "terkirim" ||
+      lower.includes("disetujui")
+    ) {
+      return "is-done";
+    }
+    if (
+      lower.includes("batal") ||
+      lower.includes("tolak") ||
+      lower.includes("ditolak") ||
+      lower.includes("gagal")
+    ) {
+      return "is-danger";
+    }
+    if (
+      lower.includes("proses") ||
+      lower.includes("review") ||
+      lower.includes("verifikasi") ||
+      lower.includes("paraf")
+    ) {
+      return "is-progress";
+    }
+    return "is-pending";
+  }
+
   function buildSortSvg(state) {
-    const stroke = state === "none" ? "currentColor" : "#ca8a04";
-    const opUp = state === "desc" ? "0.35" : "1";
-    const opDn = state === "asc" ? "0.35" : "1";
+    const stroke = state === "none" ? "currentColor" : "#fde047";
+    const opUp = state === "desc" ? "0.38" : "1";
+    const opDn = state === "asc" ? "0.38" : "1";
     return (
       '<svg class="surat-sort-svg" width="11" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">' +
       '<path d="M3.5 4.5L6 2L8.5 4.5" stroke="' + stroke + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="' + opUp + '"/>' +
@@ -63,6 +108,7 @@
   }
 
   function renderTableLoading(title, sub) {
+    ensureActionGapHeader();
     const tbody = document.getElementById("arsipSuratBody");
     if (!tbody) return;
     hideAuditTooltip();
@@ -70,7 +116,7 @@
 
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 7;
+    td.colSpan = 8;
 
     const box = document.createElement("div");
     box.className = "rw-table-loading-box";
@@ -387,6 +433,7 @@
   }
 
   function renderArsipTable(resetPage) {
+    ensureActionGapHeader();
     const tbody = document.getElementById("arsipSuratBody");
     if (!tbody) return;
 
@@ -407,7 +454,7 @@
     if (totalRows === 0) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 7;
+      td.colSpan = 8;
       td.className = "surat-combo-empty";
       td.textContent = getOutgoingRows(arsipCache).length === 0
         ? "Belum ada data arsip surat keluaran dimuat."
@@ -439,20 +486,36 @@
       const status = String(row.Status_Surat || row.statusSurat || "Draft");
       const fileUrl = String(row.File_URL || row.fileUrl || "").trim();
 
-      [noResmi, jenis, tanggal, perihal, tujuan].forEach(function (val) {
+      const cols = [
+        { val: noResmi, cls: "" },
+        { val: jenis, cls: "" },
+        { val: tanggal, cls: "surat-col-date" },
+        { val: perihal, cls: "" },
+        { val: tujuan, cls: "" }
+      ];
+
+      cols.forEach(function (col) {
         const td = document.createElement("td");
-        td.textContent = val;
+        if (col.cls) td.className = col.cls;
+        td.textContent = col.val;
         tr.appendChild(td);
       });
 
       const tdStatus = document.createElement("td");
+      tdStatus.className = "surat-col-status";
       const badge = document.createElement("span");
-      badge.className = "surat-badge";
+      badge.className = "surat-badge " + getStatusBadgeClass(status);
       badge.textContent = status;
       tdStatus.appendChild(badge);
       tr.appendChild(tdStatus);
 
+      const tdGap = document.createElement("td");
+      tdGap.className = "surat-col-gap";
+      tdGap.setAttribute("aria-hidden", "true");
+      tr.appendChild(tdGap);
+
       const tdAksi = document.createElement("td");
+      tdAksi.className = "surat-col-aksi";
       tdAksi.addEventListener("pointerenter", function (ev) {
         ev.stopPropagation();
         hideAuditTooltip();
@@ -544,6 +607,7 @@
       return;
     }
     renderUserHeader(cached);
+    ensureActionGapHeader();
 
     const tahunInput = document.getElementById("filterTahunSurat");
     if (tahunInput && tahunInput.value === "") {
