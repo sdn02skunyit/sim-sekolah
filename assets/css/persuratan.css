@@ -217,89 +217,180 @@
   line-height: 1.45;
 }
 
+/* Tabel Persuratan diselaraskan dengan tema Agenda Surat */
 .surat-table-wrap {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
   border-radius: 14px;
   background: #ffffff;
 }
 
 .surat-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 12.5px;
+  table-layout: auto;
 }
 
-.surat-table th {
-  background: #f8fafc;
-  color: #172554;
+.surat-table thead th {
+  background: linear-gradient(180deg, #172554 0%, #1e3a8a 100%);
+  color: #ffffff;
   font-weight: 700;
-  text-align: left;
+  text-align: center;
+  vertical-align: middle;
   padding: 0;
-  border-bottom: 1px solid #cbd5e1;
+  border-bottom: 2px solid #eab308;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
   white-space: nowrap;
+  line-height: 1.25;
 }
 
-.surat-table th:last-child {
+.surat-table thead th:last-child {
+  border-right: none;
   padding: 10px 12px;
+}
+
+.surat-table thead th.surat-col-gap {
+  width: 6px;
+  min-width: 6px;
+  max-width: 6px;
+  padding: 0;
+  background: #e2e8f0;
+  border-bottom: 2px solid #cbd5e1;
+  border-left: 1px solid rgba(255, 255, 255, 0.45);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
 }
 
 .surat-sort-btn {
   width: 100%;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 10px 12px;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
+  font-weight: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: center;
 }
 
 .surat-sort-btn:hover {
-  background: #eff6ff;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fde047;
 }
 
 .surat-sort-ind {
   display: inline-flex;
   align-items: center;
-  color: #94a3b8;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.surat-sort-btn.is-sorted .surat-sort-ind {
+  color: #fde047;
 }
 
 .surat-sort-svg {
+  width: 11px;
+  height: 12px;
   display: block;
 }
 
-.surat-table td {
+.surat-table tbody td {
   padding: 10px 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #f1f5f9;
   color: #1e293b;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
-.surat-table tbody tr:hover {
+.surat-table tbody td:last-child {
+  border-right: none;
+}
+
+.surat-table tbody td.surat-col-gap {
+  width: 6px;
+  min-width: 6px;
+  max-width: 6px;
+  padding: 0;
+  background: #f8fafc;
+  border-top: none;
+  border-bottom: none;
+  border-left: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+}
+
+.surat-table tbody tr:hover td:not(.surat-col-gap) {
   background: #f8fafc;
 }
 
+.surat-col-date {
+  width: 104px;
+  min-width: 96px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.surat-col-status {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.surat-col-aksi {
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Pewarnaan Status selaras dengan Agenda Surat */
 .surat-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
-  background: #eff6ff;
-  color: #1e3a8a;
-  border: 1px solid #bfdbfe;
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
   white-space: nowrap;
+}
+
+.surat-badge.is-pending {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.surat-badge.is-done {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
+}
+
+.surat-badge.is-progress {
+  background: #dbeafe;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+}
+
+.surat-badge.is-danger {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #991b1b;
 }
 
 .surat-row-actions {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   flex-wrap: nowrap;
 }
