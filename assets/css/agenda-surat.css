@@ -4,10 +4,15 @@
 }
 
 .agenda-breadcrumb {
-  padding: 4px 12px 4px 4px;
-  border-radius: 999px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  color: #475569;
 }
 
 .agenda-bc-current {
@@ -160,14 +165,21 @@
   vertical-align: middle;
 }
 
-/* Line jarak super sempit (tetap terlihat sebagai pemisah halus) */
+/* Pemisah antar blok utama dan Aksi: tipis tanpa garis border */
 .agenda-col-gap {
   width: 6px !important;
   min-width: 6px !important;
   max-width: 6px !important;
   padding: 0 !important;
-  background: #cbd5e1 !important;
+  background: transparent !important;
   border: none !important;
+  border-bottom: none !important;
+}
+
+.agenda-th-center,
+.agenda-th-center .agenda-sort-btn {
+  text-align: center !important;
+  justify-content: center !important;
 }
 
 .agenda-sort-btn {
