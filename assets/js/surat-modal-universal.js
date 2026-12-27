@@ -1,7 +1,5 @@
 (function () {
   let activeContext = "AGENDA";
-  let currentMasukRow = null;
-  let currentMasukKodeArsip = "";
   let currentMasukFileBase64 = "";
   let currentMasukFileName = "";
   let currentMasukMimeType = "";
@@ -16,19 +14,17 @@
       .replace(/^-|-$/g, "");
   }
 
-  function buildSenderCode(sender) {
-    const stop = [
-      "dan", "di", "ke", "dari", "kab", "kabupaten", "kota",
-      "prov", "provinsi", "sd", "sdn", "smp", "sma"
-    ];
-    const words = String(sender || "")
+  function buildSenderInitials(sender) {
+    const cleaned = String(sender || "")
       .replace(/[^A-Za-z0-9\s]/g, " ")
       .split(/\s+/)
       .filter(Boolean)
-      .filter(function (w) { return stop.indexOf(w.toLowerCase()) === -1; });
-    if (!words.length) return "INST";
-    if (words.length === 1) return words[0].slice(0, 4).toUpperCase();
-    return words.slice(0, 4).map(function (w) { return w[0].toUpperCase(); }).join("");
+      .filter(function (w) {
+        return !["dan", "di", "ke", "dari", "kab", "kabupaten", "kota", "prov", "provinsi", "sd", "sdn", "smp", "sma"].includes(w.toLowerCase());
+      });
+    if (!cleaned.length) return "INST";
+    if (cleaned.length === 1) return cleaned[0].slice(0, 4).toUpperCase();
+    return cleaned.slice(0, 4).map(function (w) { return w[0].toUpperCase(); }).join("");
   }
 
   function getApiCaller() {
@@ -44,11 +40,15 @@
   }
 
   function getToken() {
-    return window.PortalAuth?.getToken?.() || localStorage.getItem("portal_token") || "";
+    return window.PortalAuth && typeof window.PortalAuth.getToken === "function"
+      ? window.PortalAuth.getToken() || ""
+      : "";
   }
 
   function getUser() {
-    return window.PortalAuth?.getUser?.() || {};
+    return window.PortalAuth && typeof window.PortalAuth.getUser === "function"
+      ? window.PortalAuth.getUser() || {}
+      : {};
   }
 
   function closeAll() {
@@ -67,7 +67,7 @@
     const tgl = String(document.getElementById("masukTanggalTerima")?.value || new Date().toISOString().slice(0, 10)).trim();
     const pengirim = document.getElementById("masukPengirim")?.value || "";
     const perihal = sanitizeSegment(document.getElementById("masukPerihal")?.value || "Surat-Masuk");
-    const kode = buildSenderCode(pengirim);
+    const kode = buildSenderInitials(pengirim);
 
     const extMatch = currentMasukFileName.match(/(\.[A-Za-z0-9]+)$/);
     const ext = extMatch ? extMatch[1].toLowerCase() : ".pdf";
@@ -88,7 +88,6 @@
     activeContext = cfg.context || "AGENDA";
     const jenis = cfg.jenisSurat || "Surat Keluar";
 
-    // Jika halaman Persuratan punya modal native-nya sendiri, delegasikan ke sana
     if (activeContext === "PERSURATAN") {
       const btnPersuratan = document.getElementById("btnBukaModalSurat");
       if (btnPersuratan) {
@@ -97,13 +96,16 @@
       }
     }
 
-    // Fallback aman ke halaman Persuratan dengan query konteks jika modal universal belum dipasang
-    const targetUrl = "persuratan.html?jenis=" + encodeURIComponent(jenis) + "&src=" + encodeURIComponent(activeContext);
-    window.location.href = targetUrl;
+    const template = jenis === "Surat Keputusan" || jenis === "Surat Tugas" ? "TENGAH" : "STANDAR";
+    window.location.href =
+      "persuratan.html?create=" + encodeURIComponent(jenis.toUpperCase().replace(/\s+/g, "_")) +
+      "&template=" + encodeURIComponent(template) +
+      "&src=" + encodeURIComponent(activeContext);
   }
 
   function openSuratMasukModal() {
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const todayIso = now.toISOString().slice(0, 10);
     const form = document.getElementById("formSuratMasuk");
     if (form) form.reset();
 
@@ -111,15 +113,17 @@
     currentMasukFileName = "";
     currentMasukMimeType = "";
 
-    const thnEl = document.getElementById("masukTahun");
+    const yrEl = document.getElementById("masukTahun");
     const tglTerimaEl = document.getElementById("masukTanggalTerima");
     const tglSuratEl = document.getElementById("masukTanggalSurat");
     const statusEl = document.getElementById("masukStatus");
+    const sifatEl = document.getElementById("masukSifat");
 
-    if (thnEl) thnEl.value = String(new Date().getFullYear());
-    if (tglTerimaEl) tglTerimaEl.value = today;
-    if (tglSuratEl) tglSuratEl.value = today;
+    if (yrEl) yrEl.value = String(now.getFullYear());
+    if (tglTerimaEl) tglTerimaEl.value = todayIso;
+    if (tglSuratEl) tglSuratEl.value = todayIso;
     if (statusEl) statusEl.value = "Belum Disposisi";
+    if (sifatEl) sifatEl.value = "Biasa";
 
     computeMasukRenamePreview();
     openModalById("suratMasukModal");
@@ -127,30 +131,29 @@
 
   function openDisposisiModal(row, kodeArsip) {
     const data = row || {};
-    currentMasukRow = data;
-    currentMasukKodeArsip = kodeArsip || String(data.Kode_Arsip || "");
-
     const setVal = function (id, val) {
       const el = document.getElementById(id);
       if (el) el.value = val;
     };
 
     setVal("dispIdEntry", String(data.ID_Entry || data.idEntry || ""));
-    setVal("dispKodeArsip", currentMasukKodeArsip);
-    setVal("dispTanggalTerima", String(data.Tanggal_Terima || "-"));
-    setVal("dispNoSurat", String(data.Nomor_Surat || data.No_Surat_Resmi || "-"));
-    setVal("dispTanggalSurat", String(data.Tanggal_Surat || "-"));
-    setVal("dispPengirim", String(data.Pengirim || data.Tujuan_Atau_Asal || "-"));
-    setVal("dispPerihal", String(data.Perihal || "-"));
-    setVal("dispDiteruskan", String(data.Diteruskan_Kepada || ""));
-    setVal("dispSifat", String(data.Sifat_Surat || "Biasa"));
-    setVal("dispInstruksi", String(data.Catatan_Disposisi || ""));
+    setVal("dispKodeArsip", kodeArsip || String(data.Kode_Arsip || ""));
+    setVal("dispTanggalTerima", String(data.Tanggal_Terima || data.tanggalTerima || "-"));
+    setVal("dispNoSurat", String(data.No_Surat_Resmi || data.noSuratResmi || data.Nomor_Surat || "-"));
+    setVal("dispTanggalSurat", String(data.Tanggal_Surat || data.tanggalSurat || "-"));
+    setVal("dispPengirim", String(data.Pengirim || data.pengirim || data.Asal_Surat || data.Tujuan_Atau_Asal || "-"));
+    setVal("dispPerihal", String(data.Perihal || data.perihal || "-"));
+    setVal("dispDiteruskan", String(data.Diteruskan_Kepada || data.diteruskanKepada || ""));
+    setVal("dispSifat", String(data.Sifat_Surat || data.sifatSurat || "Biasa"));
+    setVal("dispInstruksi", String(data.Catatan_Disposisi || data.catatanDisposisi || ""));
 
     openModalById("disposisiModal");
   }
 
   function openStatusPicker(row, tab, kodeArsip, onApplyStatus) {
-    const currentStatus = String(row.Status || row.Status_Surat || (tab === "SURAT_MASUK" ? "Belum Disposisi" : "Draft"));
+    const currentStatus = String(
+      row.Status || row.status || row.Status_Surat || (tab === "SURAT_MASUK" ? "Belum Disposisi" : "Draft")
+    );
     const isMasuk = tab === "SURAT_MASUK";
     const options = isMasuk
       ? ["Belum Disposisi", "Selesai Disposisi", "Arsip"]
@@ -197,7 +200,7 @@
   }
 
   function handleStatusOrActionClick(row, tab, kodeArsip, onApplyStatus) {
-    const st = String(row.Status || row.Status_Surat || "").trim().toLowerCase();
+    const st = String(row.Status || row.status || row.Status_Surat || "").trim().toLowerCase();
     if (tab === "SURAT_MASUK") {
       const sudahDisposisi = st.includes("selesai") || (st.includes("disposisi") && !st.includes("belum"));
       if (!sudahDisposisi) {
@@ -211,7 +214,6 @@
   }
 
   function bindEvents() {
-    // Tutup modal via tombol X, Batal, atau klik backdrop
     [
       ["suratMasukModal", "btnCloseSuratMasukModal", "btnBatalSuratMasuk"],
       ["disposisiModal", "btnCloseDisposisiModal", "btnBatalDisposisi"],
@@ -267,15 +269,15 @@
       if (submitBtn) submitBtn.disabled = true;
 
       try {
-        const data = {
+        const payload = {
           Tahun: Number(document.getElementById("masukTahun")?.value || new Date().getFullYear()),
-          Tanggal_Terima: document.getElementById("masukTanggalTerima")?.value || "",
-          Tanggal_Surat: document.getElementById("masukTanggalSurat")?.value || "",
-          Nomor_Surat: (document.getElementById("masukNomorSurat")?.value || "").trim(),
-          Pengirim: (document.getElementById("masukPengirim")?.value || "").trim(),
-          Perihal: (document.getElementById("masukPerihal")?.value || "").trim(),
-          Sifat_Surat: document.getElementById("masukSifat")?.value || "Biasa",
-          Status: document.getElementById("masukStatus")?.value || "Belum Disposisi",
+          Tanggal_Terima: String(document.getElementById("masukTanggalTerima")?.value || "").trim(),
+          Tanggal_Surat: String(document.getElementById("masukTanggalSurat")?.value || "").trim(),
+          Nomor_Surat: String(document.getElementById("masukNomorSurat")?.value || "").trim(),
+          Pengirim: String(document.getElementById("masukPengirim")?.value || "").trim(),
+          Perihal: String(document.getElementById("masukPerihal")?.value || "").trim(),
+          Sifat_Surat: String(document.getElementById("masukSifat")?.value || "Biasa").trim(),
+          Status: String(document.getElementById("masukStatus")?.value || "Belum Disposisi").trim(),
           File_Base64: currentMasukFileBase64,
           File_Name: currentMasukFileName,
           File_Mime_Type: currentMasukMimeType,
@@ -283,7 +285,11 @@
           Diubah_Oleh: actor
         };
 
-        const res = await callApi("saveSuratMasuk", token, { data: data });
+        if (!payload.Nomor_Surat || !payload.Pengirim || !payload.Perihal) {
+          throw new Error("Nomor surat, pengirim, dan perihal wajib diisi.");
+        }
+
+        const res = await callApi("saveSuratMasuk", token, { data: payload });
         if (res && res.ok === false) {
           throw new Error(res.message || "Gagal menyimpan surat masuk.");
         }
@@ -292,7 +298,9 @@
           onAfterMutation(res?.message || "Surat masuk berhasil disimpan.");
         }
       } catch (err) {
-        alert(err.message || "Terjadi kesalahan saat menyimpan surat masuk.");
+        if (typeof onAfterMutation === "function") {
+          onAfterMutation(err?.message || "Gagal menyimpan surat masuk.", true);
+        }
       } finally {
         if (submitBtn) submitBtn.disabled = false;
       }
@@ -309,11 +317,11 @@
 
       try {
         const payload = {
-          ID_Entry: document.getElementById("dispIdEntry")?.value || "",
-          Kode_Arsip: document.getElementById("dispKodeArsip")?.value || "",
-          Diteruskan_Kepada: (document.getElementById("dispDiteruskan")?.value || "").trim(),
-          Sifat_Surat: document.getElementById("dispSifat")?.value || "Biasa",
-          Catatan_Disposisi: (document.getElementById("dispInstruksi")?.value || "").trim(),
+          ID_Entry: String(document.getElementById("dispIdEntry")?.value || "").trim(),
+          Kode_Arsip: String(document.getElementById("dispKodeArsip")?.value || "").trim(),
+          Diteruskan_Kepada: String(document.getElementById("dispDiteruskan")?.value || "").trim(),
+          Sifat_Surat: String(document.getElementById("dispSifat")?.value || "Biasa").trim(),
+          Catatan_Disposisi: String(document.getElementById("dispInstruksi")?.value || "").trim(),
           Status: "Selesai Disposisi"
         };
 
@@ -326,41 +334,51 @@
           onAfterMutation(res?.message || "Disposisi berhasil disimpan.");
         }
       } catch (err) {
-        alert(err.message || "Terjadi kesalahan saat menyimpan disposisi.");
+        if (typeof onAfterMutation === "function") {
+          onAfterMutation(err?.message || "Gagal menyimpan disposisi.", true);
+        }
       } finally {
         if (submitBtn) submitBtn.disabled = false;
       }
     });
 
     document.getElementById("btnCetakDisposisi")?.addEventListener("click", function () {
-      const win = window.open("", "_blank", "width=820,height=900");
-      if (!win) return;
+      const win = window.open("", "_blank", "width=820,height=920");
+      if (!win) {
+        if (typeof onAfterMutation === "function") {
+          onAfterMutation("Pop-up diblokir browser. Izinkan pop-up untuk mencetak lembar disposisi.", true);
+        }
+        return;
+      }
+
       const esc = function (s) {
-        return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
       };
       const val = function (id) { return esc(document.getElementById(id)?.value || "-"); };
 
       win.document.write(
-        "<!DOCTYPE html><html><head><title>Lembar Disposisi</title><style>" +
-        "body{font-family:Arial,sans-serif;margin:24px;color:#0f172a}" +
-        "h3{margin:0 0 12px;border-bottom:2px solid #172554;padding-bottom:6px}" +
-        "table{width:100%;border-collapse:collapse}th,td{border:1px solid #334155;padding:8px;text-align:left;vertical-align:top}" +
-        "th{width:28%;background:#f1f5f9}</style></head><body>" +
-        "<h3>LEMBAR DISPOSISI SURAT MASUK</h3><table>" +
-        "<tr><th>Kode Arsip</th><td>" + val("dispKodeArsip") + "</td></tr>" +
-        "<tr><th>Tanggal Terima</th><td>" + val("dispTanggalTerima") + "</td></tr>" +
-        "<tr><th>Nomor Surat</th><td>" + val("dispNoSurat") + "</td></tr>" +
-        "<tr><th>Tanggal Surat</th><td>" + val("dispTanggalSurat") + "</td></tr>" +
+        "<!DOCTYPE html><html lang='id'><head><meta charset='UTF-8'><title>Lembar Disposisi</title>" +
+        "<style>body{font-family:Arial,sans-serif;margin:28px;color:#0f172a}.hdr{border-bottom:3px solid #172554;padding-bottom:10px;margin-bottom:16px}" +
+        ".inst{font-weight:800;font-size:15px;color:#172554}.title{font-size:18px;font-weight:800;margin-top:4px}" +
+        "table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #334155;padding:9px 11px;vertical-align:top;text-align:left}" +
+        "th{width:28%;background:#f1f5f9}.box{min-height:110px;white-space:pre-wrap}@media print{button{display:none}}</style></head><body>" +
+        "<div class='hdr'><div class='inst'>SD NEGERI 02 SUNGAI KUNYIT</div><div class='title'>LEMBAR DISPOSISI SURAT MASUK</div></div>" +
+        "<table><tr><th>Kode Arsip</th><td>" + val("dispKodeArsip") + "</td></tr>" +
+        "<tr><th>Tanggal Terima / Sifat</th><td>" + val("dispTanggalTerima") + " &mdash; <strong>" + val("dispSifat") + "</strong></td></tr>" +
+        "<tr><th>Nomor &amp; Tanggal Surat</th><td>" + val("dispNoSurat") + " (" + val("dispTanggalSurat") + ")</td></tr>" +
         "<tr><th>Pengirim</th><td>" + val("dispPengirim") + "</td></tr>" +
         "<tr><th>Perihal</th><td>" + val("dispPerihal") + "</td></tr>" +
         "<tr><th>Diteruskan Kepada</th><td>" + val("dispDiteruskan") + "</td></tr>" +
-        "<tr><th>Sifat Surat</th><td>" + val("dispSifat") + "</td></tr>" +
-        "<tr><th>Catatan Disposisi</th><td>" + val("dispInstruksi") + "</td></tr>" +
-        "</table></body></html>"
+        "<tr><th>Isi Disposisi / Catatan</th><td><div class='box'>" + val("dispInstruksi") + "</div></td></tr></table>" +
+        "<p style='margin-top:18px'><button onclick='window.print()'>Cetak Sekarang</button></p></body></html>"
       );
       win.document.close();
       win.focus();
-      setTimeout(function () { win.print(); }, 200);
+      setTimeout(function () { win.print(); }, 250);
     });
   }
 
