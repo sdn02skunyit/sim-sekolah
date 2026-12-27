@@ -286,8 +286,6 @@
         const pair = getAuditPair(row);
         return pair.createdShort + "|" + (pair.isDifferent ? pair.updatedShort : pair.createdShort);
       }
-      case "status":
-        return getStatusValue(row, activeTab);
       default:
         return idx;
     }
@@ -377,14 +375,62 @@
       });
   }
 
-  function makeSortableTh(label, sortKey, opts) {
+  function buildSortIconSvg(isSorted, dir) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 12 14");
+    svg.setAttribute("aria-hidden", "true");
+
+    const addLine = function (x1, y1, x2, y2) {
+      const line = document.createElementNS(svgNS, "line");
+      line.setAttribute("x1", String(x1));
+      line.setAttribute("y1", String(y1));
+      line.setAttribute("x2", String(x2));
+      line.setAttribute("y2", String(y2));
+      svg.appendChild(line);
+    };
+
+    if (!isSorted) {
+      // Panah atas-bawah tipis murni (stroke saja, tanpa fill/outline ganda)
+      addLine(3.2, 2.5, 3.2, 11.5);
+      addLine(3.2, 2.5, 1.5, 4.4);
+      addLine(3.2, 2.5, 4.9, 4.4);
+
+      addLine(8.8, 11.5, 8.8, 2.5);
+      addLine(8.8, 11.5, 7.1, 9.6);
+      addLine(8.8, 11.5, 10.5, 9.6);
+      return svg;
+    }
+
+    if (dir === "asc") {
+      addLine(6, 2.2, 6, 11.8);
+      addLine(6, 2.2, 3.2, 5.2);
+      addLine(6, 2.2, 8.8, 5.2);
+    } else {
+      addLine(6, 11.8, 6, 2.2);
+      addLine(6, 11.8, 3.2, 8.8);
+      addLine(6, 11.8, 8.8, 8.8);
+    }
+    return svg;
+  }
+
+  function renderLabelLines(container, lines) {
+    lines.forEach(function (line, i) {
+      if (i > 0) container.appendChild(document.createElement("br"));
+      container.appendChild(document.createTextNode(line));
+    });
+  }
+
+  function makeSortableTh(labelOrLines, sortKey, opts) {
     const th = document.createElement("th");
     if (opts && opts.rowSpan) th.rowSpan = opts.rowSpan;
     if (opts && opts.colSpan) th.colSpan = opts.colSpan;
     if (opts && opts.className) th.className = opts.className;
 
+    const lines = Array.isArray(labelOrLines) ? labelOrLines : [String(labelOrLines || "")];
+
     if (!sortKey) {
-      th.textContent = label;
+      renderLabelLines(th, lines);
       return th;
     }
 
@@ -395,12 +441,13 @@
     if (isSorted) btn.classList.add("is-sorted");
 
     const txt = document.createElement("span");
-    txt.textContent = label;
+    txt.className = "agenda-sort-label";
+    renderLabelLines(txt, lines);
 
     const ind = document.createElement("span");
-    ind.className = "agenda-sort-indicator agenda-print-hide-sort";
+    ind.className = "agenda-sort-icon";
     ind.setAttribute("aria-hidden", "true");
-    ind.textContent = isSorted ? (sortState.dir === "asc" ? "↑" : "↓") : "⇅";
+    ind.appendChild(buildSortIconSvg(isSorted, sortState.dir));
 
     btn.appendChild(txt);
     btn.appendChild(ind);
@@ -433,6 +480,7 @@
 
     const tr1 = document.createElement("tr");
     const tr2 = document.createElement("tr");
+    const auditLabel = ["Dibuat Oleh", "Diubah Oleh"];
 
     if (activeTab === "SURAT_KELUAR") {
       tr1.appendChild(makeSortableTh("No.", "id_entry", { rowSpan: 2, className: "agenda-col-no" }));
@@ -440,10 +488,10 @@
       tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2, className: "agenda-col-date agenda-th-center" }));
       tr1.appendChild(makeSortableTh("Tujuan", "tujuan", { rowSpan: 2, className: "agenda-col-flex" }));
       tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2, className: "agenda-col-flex agenda-col-perihal" }));
-      tr1.appendChild(makeSortableTh("Dibuat Oleh/Diubah Oleh", "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh(auditLabel, "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
       tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
-      tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Status", null, { className: "agenda-col-status-sub agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     } else if (activeTab === "SURAT_TUGAS") {
       tr1.appendChild(makeSortableTh("No.", "id_entry", { rowSpan: 2, className: "agenda-col-no" }));
@@ -453,22 +501,22 @@
       tr1.appendChild(makeSortableTh("Tanggal", null, { colSpan: 2, className: "agenda-th-center" }));
       tr1.appendChild(makeSortableTh("Yang Ditugaskan", "yang_ditugaskan", { rowSpan: 2, className: "agenda-col-flex" }));
       tr1.appendChild(makeSortableTh("Lokasi Tugas", "lokasi_tugas", { rowSpan: 2, className: "agenda-col-flex" }));
-      tr1.appendChild(makeSortableTh("Dibuat Oleh/Diubah Oleh", "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh(auditLabel, "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
       tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Berangkat", "tanggal_berangkat", { className: "agenda-col-sub agenda-col-date agenda-th-center" }));
       tr2.appendChild(makeSortableTh("Kembali", "tanggal_kembali", { className: "agenda-col-sub agenda-col-date agenda-th-center" }));
-      tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Status", null, { className: "agenda-col-status-sub agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     } else if (activeTab === "SURAT_KEPUTUSAN") {
       tr1.appendChild(makeSortableTh("No.", "id_entry", { rowSpan: 2, className: "agenda-col-no" }));
       tr1.appendChild(makeSortableTh("Nomor Surat", "nomor_surat", { rowSpan: 2, className: "agenda-col-nowrap" }));
       tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2, className: "agenda-col-date agenda-th-center" }));
       tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2, className: "agenda-col-flex agenda-col-perihal" }));
-      tr1.appendChild(makeSortableTh("Dibuat Oleh/Diubah Oleh", "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh(auditLabel, "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
       tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
-      tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Status", null, { className: "agenda-col-status-sub agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     } else {
       tr1.appendChild(makeSortableTh("No.", "id_entry", { rowSpan: 2, className: "agenda-col-no" }));
@@ -478,10 +526,10 @@
       tr1.appendChild(makeSortableTh("Pengirim", "pengirim", { rowSpan: 2, className: "agenda-col-flex" }));
       tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2, className: "agenda-col-flex agenda-col-perihal" }));
       tr1.appendChild(makeSortableTh("Kode Arsip", "kode_arsip", { rowSpan: 2, className: "agenda-col-nowrap" }));
-      tr1.appendChild(makeSortableTh("Dibuat Oleh/Diubah Oleh", "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh(auditLabel, "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
       tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
-      tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Status", null, { className: "agenda-col-status-sub agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     }
 
@@ -497,17 +545,13 @@
     return tooltipEl;
   }
 
-  function showAuditTooltip(el, pair, createdDate, updatedDate, kodeKlas) {
+  function showAuditTooltip(el, pair, createdDate, updatedDate) {
     const tip = ensureTooltipEl();
     const safeCreatedDate = String(createdDate || "").trim() || "-";
     const safeUpdatedDate = String(updatedDate || "").trim() || "-";
-    const kodeRow = kodeKlas && kodeKlas !== "-"
-      ? "<div class=\"surat-audit-row\"><span class=\"surat-audit-label\">Kode Klas.:</span><span class=\"surat-audit-val\">" + kodeKlas + "</span></div>"
-      : "";
     tip.innerHTML =
       "<div class=\"surat-audit-row\"><span class=\"surat-audit-label\">Dibuat:</span><span class=\"surat-audit-val\">" + pair.createdRaw + " (" + safeCreatedDate + ")</span></div>" +
-      "<div class=\"surat-audit-row\"><span class=\"surat-audit-label\">Diubah:</span><span class=\"surat-audit-val\">" + pair.updatedRaw + " (" + safeUpdatedDate + ")</span></div>" +
-      kodeRow;
+      "<div class=\"surat-audit-row\"><span class=\"surat-audit-label\">Diubah:</span><span class=\"surat-audit-val\">" + pair.updatedRaw + " (" + safeUpdatedDate + ")</span></div>";
     tip.classList.remove("hidden");
 
     const rect = el.getBoundingClientRect();
@@ -521,7 +565,7 @@
     if (tooltipEl) tooltipEl.classList.add("hidden");
   }
 
-  function addMergedAuditCell(tr, row, kodeKlas) {
+  function addMergedAuditCell(tr, row) {
     const td = document.createElement("td");
     td.className = "agenda-col-audit";
     const pair = getAuditPair(row);
@@ -547,8 +591,7 @@
         td,
         pair,
         row.Tanggal_Dibuat || row.Waktu_Dibuat,
-        row.Terakhir_Diubah || row.Waktu_Diubah,
-        kodeKlas
+        row.Terakhir_Diubah || row.Waktu_Diubah
       );
     });
     td.addEventListener("mouseleave", hideAuditTooltip);
@@ -686,7 +729,6 @@
     pageRows.forEach(function (row, idx) {
       const tr = document.createElement("tr");
       const noUrut = String(startIdx + idx + 1);
-      const kodeKlas = String(row.Kode_Klasifikasi || row.kodeKlasifikasi || "-");
       const noSurat = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "-");
       const tglSurat = String(row.Tanggal_Surat || row.tanggalSurat || "-");
       const perihal = String(row.Perihal || row.perihal || "-");
@@ -723,7 +765,7 @@
         addCell(tr, kodeArsip, "agenda-col-kode-arsip");
       }
 
-      addMergedAuditCell(tr, row, kodeKlas);
+      addMergedAuditCell(tr, row);
       addGapTd(tr);
       addStatusAndDocCells(tr, row, kodeArsip);
       tbody.appendChild(tr);
