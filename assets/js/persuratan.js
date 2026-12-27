@@ -430,21 +430,14 @@
       const tr = document.createElement("tr");
       const auditItems = buildAuditItems(row);
 
-      tr.addEventListener("mouseenter", function (ev) {
+      tr.addEventListener("pointerenter", function (ev) {
         if (ev.target && ev.target.closest("td:last-child, .surat-row-actions")) {
           hideAuditTooltip();
           return;
         }
         showAuditTooltip(tr, auditItems, ev.clientX, ev.clientY);
       });
-      tr.addEventListener("mousemove", function (ev) {
-        if (ev.target && ev.target.closest("td:last-child, .surat-row-actions")) {
-          hideAuditTooltip();
-          return;
-        }
-        positionAuditTooltip(tr, ev.clientX, ev.clientY);
-      });
-      tr.addEventListener("mouseleave", hideAuditTooltip);
+      tr.addEventListener("pointerleave", hideAuditTooltip);
 
       const noResmi = String(row.No_Surat_Resmi || row.noSuratResmi || "-");
       const jenis = normalizeJenisSurat(row.Jenis_Surat || row.jenisSurat);
@@ -468,11 +461,7 @@
       tr.appendChild(tdStatus);
 
       const tdAksi = document.createElement("td");
-      tdAksi.addEventListener("mouseenter", function (ev) {
-        ev.stopPropagation();
-        hideAuditTooltip();
-      });
-      tdAksi.addEventListener("mousemove", function (ev) {
+      tdAksi.addEventListener("pointerenter", function (ev) {
         ev.stopPropagation();
         hideAuditTooltip();
       });
