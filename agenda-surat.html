@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="assets/css/persuratan.css">
   <link rel="stylesheet" href="assets/css/agenda-surat.css">
 </head>
-<body>
+<body class="agenda-page">
   <main class="portal-main">
     <div class="dash-shell">
       <div class="card-box">
@@ -42,12 +42,12 @@
 
         <div class="dash-content">
           <div class="surat-toolbar agenda-no-print">
-            <nav class="surat-breadcrumb" aria-label="Breadcrumb">
+            <nav class="surat-breadcrumb agenda-breadcrumb" aria-label="Breadcrumb">
               <a href="dashboard.html" class="surat-back-pill">&larr; Dashboard</a>
               <span>/</span>
               <a href="persuratan.html">Administrasi &amp; Surat</a>
               <span>/</span>
-              <span>Agenda Surat</span>
+              <span class="agenda-bc-current" aria-current="page">Agenda Surat</span>
             </nav>
             <div class="surat-sync-group">
               <div class="sync-status">
@@ -90,8 +90,6 @@
 
           <div class="surat-actions-bar agenda-actions-bar agenda-no-print">
             <div class="agenda-actions-left">
-              <a href="persuratan.html" class="account-btn surat-action-link">Kembali ke Persuratan</a>
-              <a href="kode-surat.html" class="account-btn surat-action-link">Kode Surat</a>
               <button type="button" id="btnTabCreateAgenda" class="btn-gold-sm">+ Buat Surat Keluar</button>
               <span id="agendaFeedback" class="surat-feedback-inline" role="status" aria-live="polite"></span>
             </div>
@@ -117,11 +115,11 @@
               <thead id="agendaSuratHead"></thead>
               <tbody id="agendaSuratBody">
                 <tr>
-                  <td colspan="12">
+                  <td colspan="13">
                     <div class="rw-table-loading-box">
                       <div class="rw-dual-spinner"></div>
                       <div class="rw-table-loading-title">Memuat buku agenda surat...</div>
-                      <div class="rw-table-loading-sub">Menyiapkan data, kolom status, dan kolom aksi sesuai kategori aktif</div>
+                      <div class="rw-table-loading-sub">Menyiapkan data, subkolom status &amp; doc sesuai kategori aktif</div>
                     </div>
                   </td>
                 </tr>
@@ -153,13 +151,13 @@
     </div>
   </main>
 
-  <!-- Modal Tambah Surat Masuk (sinkron dengan sheet Agenda_Surat_Masuk tanpa No_Urut) -->
+  <!-- Modal Tambah Surat Masuk (upload file + auto rename, tanpa field disposisi) -->
   <div id="suratMasukModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="suratMasukModalTitle">
     <div class="account-modal-card agenda-disposisi-card">
       <div class="account-modal-header">
         <div>
           <h2 id="suratMasukModalTitle">Tambah Surat Masuk</h2>
-          <p class="account-modal-sub">Catat surat masuk ke sheet <code>Agenda_Surat_Masuk</code> menggunakan <code>ID_Entry</code> unik dan <code>Kode_Arsip</code> otomatis.</p>
+          <p class="account-modal-sub">Upload file ke subfolder tahunan Drive dengan penamaan otomatis &amp; <code>Kode_Arsip</code>.</p>
         </div>
         <button type="button" id="btnCloseSuratMasukModal" class="account-modal-close" aria-label="Tutup modal surat masuk">&times;</button>
       </div>
@@ -172,7 +170,7 @@
           </div>
           <div class="surat-field">
             <label for="masukKodeArsipPreview">Preview Kode Arsip</label>
-            <input id="masukKodeArsipPreview" type="text" class="surat-control" readonly placeholder="Otomatis dari Pengirim + ID_Entry">
+            <input id="masukKodeArsipPreview" type="text" class="surat-control" readonly placeholder="[KODE]-[TAHUN]-[URUT3DIGIT]">
           </div>
           <div class="surat-field">
             <label for="masukTanggalTerima">Tanggal Terima</label>
@@ -205,31 +203,26 @@
             </select>
           </div>
           <div class="surat-field">
-            <label for="masukStatus">Status</label>
+            <label for="masukStatus">Status Awal</label>
             <select id="masukStatus" name="Status" class="surat-control">
+              <option value="Belum Disposisi">Belum Disposisi</option>
               <option value="Diterima">Diterima</option>
-              <option value="Disposisi">Disposisi</option>
-              <option value="Ditindaklanjuti">Ditindaklanjuti</option>
               <option value="Arsip">Arsip</option>
             </select>
           </div>
           <div class="surat-field surat-field--full">
-            <label for="masukDiteruskan">Diteruskan Kepada</label>
-            <input id="masukDiteruskan" name="Diteruskan_Kepada" type="text" class="surat-control" placeholder="Contoh: Kepala Sekolah / Operator / Guru Kelas">
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="masukCatatanDisposisi">Catatan Disposisi (Opsional)</label>
-            <textarea id="masukCatatanDisposisi" name="Catatan_Disposisi" class="surat-control surat-textarea" placeholder="Arahan awal atau catatan disposisi (tidak tampil sebagai kolom terpisah di tabel)"></textarea>
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="masukFileUrl">Link Dokumen / Scan Drive (Opsional)</label>
-            <input id="masukFileUrl" name="File_URL" type="url" class="surat-control" placeholder="https://drive.google.com/...">
+            <label for="masukFileInput">Upload Dokumen / Scan (PDF, JPG, PNG)</label>
+            <input id="masukFileInput" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*" class="surat-control">
+            <div class="agenda-rename-preview">
+              <span>Nama file otomatis:</span>
+              <code id="masukRenamedPreview">-</code>
+            </div>
           </div>
         </div>
 
         <div class="account-modal-actions surat-actions-sticky">
           <button type="button" id="btnBatalSuratMasuk" class="account-btn">Batal</button>
-          <button type="submit" id="btnSimpanSuratMasuk" class="btn-gold-sm">Simpan Surat Masuk</button>
+          <button type="submit" id="btnSimpanSuratMasuk" class="btn-gold-sm">Upload &amp; Simpan</button>
         </div>
       </form>
     </div>
@@ -241,12 +234,13 @@
       <div class="account-modal-header">
         <div>
           <h2 id="disposisiModalTitle">Lembar Disposisi Surat Masuk</h2>
-          <p class="account-modal-sub">Data diambil otomatis dari baris agenda. Tombol cetak membuka tampilan siap print tanpa menyimpan file.</p>
+          <p class="account-modal-sub">Data diambil otomatis dari baris agenda. Simpan untuk menandai selesai disposisi atau cetak lembar.</p>
         </div>
         <button type="button" id="btnCloseDisposisiModal" class="account-modal-close" aria-label="Tutup modal disposisi">&times;</button>
       </div>
 
       <form id="formDisposisi" class="account-modal-body">
+        <input id="dispIdEntry" type="hidden">
         <div class="surat-form-grid">
           <div class="surat-field">
             <label for="dispKodeArsip">Kode Arsip</label>
@@ -274,7 +268,7 @@
           </div>
           <div class="surat-field">
             <label for="dispDiteruskan">Diteruskan Kepada</label>
-            <input id="dispDiteruskan" type="text" class="surat-control">
+            <input id="dispDiteruskan" type="text" class="surat-control" placeholder="Contoh: Kepala Sekolah / Wakasek" required>
           </div>
           <div class="surat-field">
             <label for="dispSifat">Sifat Surat</label>
@@ -294,9 +288,34 @@
 
         <div class="account-modal-actions surat-actions-sticky">
           <button type="button" id="btnBatalDisposisi" class="account-btn">Batal</button>
-          <button type="submit" id="btnCetakDisposisi" class="btn-agenda-print">Siap Cetak Disposisi</button>
+          <button type="button" id="btnCetakDisposisi" class="btn-agenda-print">Cetak Lembar</button>
+          <button type="submit" id="btnSimpanDisposisi" class="btn-gold-sm">Simpan Disposisi</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal Ubah Status Cepat (saat status sudah selesai disposisi atau surat keluar/ST/SK) -->
+  <div id="statusPickerModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="statusPickerTitle">
+    <div class="account-modal-card agenda-status-card">
+      <div class="account-modal-header">
+        <div>
+          <h2 id="statusPickerTitle">Ubah Status Surat</h2>
+          <p id="statusPickerSub" class="account-modal-sub">-</p>
+        </div>
+        <button type="button" id="btnCloseStatusPicker" class="account-modal-close" aria-label="Tutup modal status">&times;</button>
+      </div>
+      <div class="account-modal-body">
+        <div class="surat-field">
+          <label for="statusPickerSelect">Pilih Status Baru</label>
+          <select id="statusPickerSelect" class="surat-control"></select>
+        </div>
+        <div class="account-modal-actions surat-actions-sticky">
+          <button type="button" id="btnReopenDisposisi" class="account-btn hidden">Buka Form Disposisi</button>
+          <button type="button" id="btnBatalStatusPicker" class="account-btn">Batal</button>
+          <button type="button" id="btnApplyStatusPicker" class="btn-gold-sm">Terapkan</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -306,6 +325,7 @@
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/footer.js"></script>
+  <script src="assets/js/surat-modal-universal.js"></script>
   <script src="assets/js/agenda-surat.js"></script>
 </body>
 </html>
