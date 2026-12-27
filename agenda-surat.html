@@ -151,9 +151,135 @@
     </div>
   </main>
 
-  <!-- Modal Tambah Surat Masuk (upload file + auto rename, tanpa field disposisi) -->
+  <!-- Modal Pengaturan Awal Surat (dipakai langsung di Agenda Surat tanpa redirect) -->
+  <div id="suratPickerModal" class="account-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="suratPickerModalTitle">
+    <div class="account-modal-card">
+      <div class="account-modal-header">
+        <div>
+          <h2 id="suratPickerModalTitle" class="account-modal-title">Pengaturan Awal Surat</h2>
+          <p class="account-modal-subtitle">Pilih jenis surat, format template, dan kode klasifikasi sebelum membuka editor</p>
+        </div>
+        <button type="button" id="btnCloseSuratPickerModal" class="account-close-btn" aria-label="Tutup jendela pilihan surat">&times;</button>
+      </div>
+
+      <form id="formPilihSurat" class="surat-modal-shell">
+        <div class="account-modal-body surat-form-grid">
+          <div class="surat-field surat-field--full surat-jenis-hero">
+            <div class="surat-field-label-row">
+              <label for="pickerJenisSuratTrigger" class="profile-bio-label">Jenis Surat</label>
+              <span id="pickerPrefixReadonly" class="surat-prefix-readonly">Prefix: SKL</span>
+            </div>
+            <div class="surat-select-wrap">
+              <select id="pickerJenisSurat" class="surat-native-select-hidden" tabindex="-1" aria-hidden="true">
+                <option value="Surat Keluar">Surat Keluar</option>
+                <option value="Surat Tugas">Surat Tugas</option>
+                <option value="Surat Keputusan">Surat Keputusan</option>
+              </select>
+              <button type="button" id="pickerJenisSuratTrigger" class="surat-select-trigger" role="combobox" aria-expanded="false" aria-controls="pickerJenisSuratList">
+                <span id="pickerJenisSuratLabel">Surat Keluar</span>
+                <span class="surat-select-caret" aria-hidden="true">&#9662;</span>
+              </button>
+              <ul id="pickerJenisSuratList" class="surat-combo-list hidden" role="listbox"></ul>
+            </div>
+            <input type="hidden" id="pickerPrefixFile" value="SKL">
+          </div>
+
+          <div class="surat-field">
+            <label for="pickerFormatTemplateTrigger" class="profile-bio-label">Format Template Surat</label>
+            <div class="surat-select-wrap">
+              <select id="pickerFormatTemplate" class="surat-native-select-hidden" tabindex="-1" aria-hidden="true">
+                <option value="STANDAR">Surat Standar</option>
+                <option value="JUDUL_TENGAH">Surat Judul Tengah</option>
+              </select>
+              <button type="button" id="pickerFormatTemplateTrigger" class="surat-select-trigger" role="combobox" aria-expanded="false" aria-controls="pickerFormatTemplateList">
+                <span id="pickerFormatTemplateLabel">Surat Standar</span>
+                <span class="surat-select-caret" aria-hidden="true">&#9662;</span>
+              </button>
+              <ul id="pickerFormatTemplateList" class="surat-combo-list hidden" role="listbox"></ul>
+            </div>
+          </div>
+
+          <div class="surat-field">
+            <label for="pickerTanggalSurat" class="profile-bio-label">Tanggal Surat</label>
+            <input type="date" id="pickerTanggalSurat" class="surat-control" required>
+          </div>
+
+          <div class="surat-field surat-field--full">
+            <div class="surat-field-label-row">
+              <label for="pickerKodeInput" class="profile-bio-label">Kode Klasifikasi</label>
+              <div class="surat-field-label-actions">
+                <button type="button" id="btnPresetKodeSd" class="surat-mini-btn">Kode SD</button>
+              </div>
+            </div>
+            <div class="surat-combo-wrap">
+              <input type="text" id="pickerKodeInput" class="surat-control surat-combo-input" placeholder="Memuat kode klasifikasi..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pickerKodeList" required>
+              <button type="button" id="btnToggleKodeList" class="surat-combo-toggle" aria-label="Buka atau tutup daftar kode klasifikasi" tabindex="-1">&#9662;</button>
+              <ul id="pickerKodeList" class="surat-combo-list hidden" role="listbox"></ul>
+            </div>
+            <input type="hidden" id="pickerKodeKlasifikasi" value="">
+          </div>
+
+          <div class="account-placeholder-box surat-field--full surat-preview-box--soft">
+            <div class="surat-preview-header">
+              <strong>Preview Nomor Surat</strong>
+              <button
+                type="button"
+                id="btnLihatAgendaSurat"
+                class="surat-mini-btn"
+                disabled
+                aria-disabled="true"
+                title="Anda sudah berada di halaman Buku Agenda"
+              >Lihat Agenda</button>
+            </div>
+            <div class="surat-preview-grid">
+              <div class="surat-preview-col">
+                <span class="surat-preview-label">Nomor surat terakhir</span>
+                <span id="pickerNomorTerakhir" class="surat-preview-value">-</span>
+              </div>
+              <div class="surat-preview-col">
+                <span class="surat-preview-label">Prediksi nomor berikutnya</span>
+                <strong id="pickerNomorBerikutnya" class="surat-preview-value">[Kode]/00X/[Instansi]/[Tahun]</strong>
+              </div>
+            </div>
+            <span id="pickerNomorPreview" class="hidden">[Kode]/00X/[Instansi]/[Tahun]</span>
+          </div>
+
+          <div id="fieldPerihalSurat" class="surat-field">
+            <label for="pickerPerihal" class="profile-bio-label">Perihal (Otomatis Jadi Nama File)</label>
+            <textarea id="pickerPerihal" class="surat-control surat-textarea" rows="2" placeholder="Isikan perihal surat..." required></textarea>
+          </div>
+
+          <div id="fieldJudulSurat" class="surat-field">
+            <label for="pickerJudulSurat" class="profile-bio-label">Judul Surat</label>
+            <textarea id="pickerJudulSurat" class="surat-control surat-textarea" rows="2" placeholder="Contoh: SURAT TUGAS, SURAT KETERANGAN..."></textarea>
+          </div>
+
+          <div class="surat-field">
+            <label for="pickerTujuan" class="profile-bio-label">Tujuan Surat</label>
+            <textarea id="pickerTujuan" class="surat-control surat-textarea" rows="2" placeholder="Contoh: Orang Tua / Wali Murid atau Instansi Tujuan" required></textarea>
+          </div>
+
+          <div class="surat-field">
+            <label for="pickerTempatSurat" class="profile-bio-label">Tempat Surat (Opsional)</label>
+            <textarea id="pickerTempatSurat" class="surat-control surat-textarea" rows="2" placeholder="Kosongkan jika tempat surat bukan di luar Kecamatanmu"></textarea>
+          </div>
+
+          <div id="suratPickerStatus" class="avatar-status-box surat-field--full">
+            Periksa pilihan surat lalu klik BUAT SURAT untuk membuka laman editor.
+          </div>
+        </div>
+
+        <div class="account-actions-row surat-modal-footer-fixed">
+          <button type="submit" id="btnBuatSuratKeEditor" class="account-btn is-primary">BUAT SURAT</button>
+          <button type="button" id="btnBatalPilihSurat" class="account-btn">Batal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Surat Masuk (Split-View: Form Kiri + Preview Kanan) -->
   <div id="suratMasukModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="suratMasukModalTitle">
-    <div class="account-modal-card agenda-disposisi-card">
+    <div class="account-modal-card agenda-masuk-card">
       <div class="account-modal-header">
         <div>
           <h2 id="suratMasukModalTitle">Tambah Surat Masuk</h2>
@@ -162,67 +288,93 @@
         <button type="button" id="btnCloseSuratMasukModal" class="account-modal-close" aria-label="Tutup modal surat masuk">&times;</button>
       </div>
 
-      <form id="formSuratMasuk" class="account-modal-body">
-        <div class="surat-form-grid">
-          <div class="surat-field">
-            <label for="masukTahun">Tahun Agenda</label>
-            <input id="masukTahun" name="Tahun" type="number" min="2000" max="2099" class="surat-control" required>
-          </div>
-          <div class="surat-field">
-            <label for="masukKodeArsipPreview">Preview Kode Arsip</label>
-            <input id="masukKodeArsipPreview" type="text" class="surat-control" readonly placeholder="[KODE]-[TAHUN]-[URUT3DIGIT]">
-          </div>
-          <div class="surat-field">
-            <label for="masukTanggalTerima">Tanggal Terima</label>
-            <input id="masukTanggalTerima" name="Tanggal_Terima" type="date" class="surat-control" required>
-          </div>
-          <div class="surat-field">
-            <label for="masukTanggalSurat">Tanggal Surat</label>
-            <input id="masukTanggalSurat" name="Tanggal_Surat" type="date" class="surat-control" required>
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="masukNomorSurat">Nomor Surat</label>
-            <input id="masukNomorSurat" name="Nomor_Surat" type="text" class="surat-control" placeholder="Nomor surat resmi dari pengirim" required>
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="masukPengirim">Pengirim / Instansi Asal</label>
-            <input id="masukPengirim" name="Pengirim" type="text" class="surat-control" placeholder="Contoh: Dinas Pendidikan Kabupaten Mempawah" required>
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="masukPerihal">Perihal</label>
-            <textarea id="masukPerihal" name="Perihal" class="surat-control surat-textarea" placeholder="Ringkasan isi atau perihal surat masuk" required></textarea>
-          </div>
-          <div class="surat-field">
-            <label for="masukSifat">Sifat Surat</label>
-            <select id="masukSifat" name="Sifat_Surat" class="surat-control">
-              <option value="Biasa">Biasa</option>
-              <option value="Penting">Penting</option>
-              <option value="Segera">Segera</option>
-              <option value="Sangat Segera">Sangat Segera</option>
-              <option value="Rahasia">Rahasia</option>
-            </select>
-          </div>
-          <div class="surat-field">
-            <label for="masukStatus">Status Awal</label>
-            <select id="masukStatus" name="Status" class="surat-control">
-              <option value="Belum Disposisi">Belum Disposisi</option>
-              <option value="Diterima">Diterima</option>
-              <option value="Arsip">Arsip</option>
-            </select>
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="masukFileInput">Upload Dokumen / Scan (PDF, JPG, PNG)</label>
-            <input id="masukFileInput" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*" class="surat-control">
-            <div class="agenda-rename-preview">
-              <span>Nama file otomatis:</span>
-              <code id="masukRenamedPreview">-</code>
+      <form id="formSuratMasuk" class="surat-modal-shell">
+        <div class="account-modal-body">
+          <div class="surat-masuk-split">
+            <div class="surat-masuk-form-col">
+              <div class="surat-field surat-field--full">
+                <label for="masukFileInput">1. Upload Dokumen / Scan (PDF, JPG, PNG)</label>
+                <input id="masukFileInput" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*" class="surat-control">
+                <div class="surat-rename-note">
+                  <span>Nama file otomatis:</span>
+                  <code id="masukRenamedPreview">-</code>
+                </div>
+              </div>
+
+              <div class="surat-field">
+                <label for="masukTahun">Tahun Agenda</label>
+                <input id="masukTahun" name="Tahun" type="number" min="2000" max="2099" class="surat-control" required>
+              </div>
+              <div class="surat-field">
+                <label for="masukKodeArsipPreview">Preview Kode Arsip</label>
+                <input id="masukKodeArsipPreview" type="text" class="surat-control" readonly placeholder="[KODE]-[TAHUN]-[URUT3DIGIT]">
+              </div>
+              <div class="surat-field">
+                <label for="masukTanggalTerima">Tanggal Terima</label>
+                <input id="masukTanggalTerima" name="Tanggal_Terima" type="date" class="surat-control" required>
+              </div>
+              <div class="surat-field">
+                <label for="masukTanggalSurat">Tanggal Surat</label>
+                <input id="masukTanggalSurat" name="Tanggal_Surat" type="date" class="surat-control" required>
+              </div>
+              <div class="surat-field surat-field--full">
+                <label for="masukNomorSurat">Nomor Surat</label>
+                <input id="masukNomorSurat" name="Nomor_Surat" type="text" class="surat-control" placeholder="Nomor surat resmi dari pengirim" required>
+              </div>
+              <div class="surat-field surat-field--full">
+                <label for="masukPengirim">Pengirim / Instansi Asal</label>
+                <input id="masukPengirim" name="Pengirim" type="text" class="surat-control" placeholder="Contoh: Dinas Pendidikan Kabupaten Mempawah" required>
+              </div>
+              <div class="surat-field surat-field--full">
+                <label for="masukPerihal">Perihal</label>
+                <textarea id="masukPerihal" name="Perihal" class="surat-control surat-textarea" placeholder="Ringkasan isi atau perihal surat masuk" required></textarea>
+              </div>
+              <div class="surat-field">
+                <label for="masukSifat">Sifat Surat</label>
+                <select id="masukSifat" name="Sifat_Surat" class="surat-control">
+                  <option value="Biasa">Biasa</option>
+                  <option value="Penting">Penting</option>
+                  <option value="Segera">Segera</option>
+                  <option value="Sangat Segera">Sangat Segera</option>
+                  <option value="Rahasia">Rahasia</option>
+                </select>
+              </div>
+              <div class="surat-field">
+                <label for="masukStatus">Status Awal</label>
+                <select id="masukStatus" name="Status" class="surat-control">
+                  <option value="Belum Disposisi">Belum Disposisi</option>
+                  <option value="Diterima">Diterima</option>
+                  <option value="Arsip">Arsip</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="surat-masuk-preview-col">
+              <div class="surat-masuk-preview-head">
+                <span>Preview Dokumen</span>
+                <div id="masukPreviewZoomBar" class="surat-zoom-controls hidden">
+                  <button type="button" id="masukZoomOut" class="surat-mini-btn" aria-label="Perkecil">-</button>
+                  <span id="masukZoomLabel" class="surat-zoom-label">100%</span>
+                  <button type="button" id="masukZoomReset" class="surat-mini-btn" aria-label="Reset zoom">Reset</button>
+                  <button type="button" id="masukZoomIn" class="surat-mini-btn" aria-label="Perbesar">+</button>
+                </div>
+              </div>
+              <div id="masukPreviewEmpty" class="surat-preview-empty">
+                Pilih file PDF, JPG, atau PNG di sebelah kiri untuk menampilkan preview langsung di sini.
+              </div>
+              <div id="masukPreviewFrameWrap" class="surat-preview-frame-wrap hidden">
+                <iframe id="masukPreviewPdf" class="surat-preview-pdf" title="Preview PDF Surat Masuk"></iframe>
+              </div>
+              <div id="masukPreviewImgWrap" class="surat-preview-img-wrap hidden">
+                <img id="masukPreviewImg" class="surat-preview-img" alt="Preview Gambar Surat Masuk">
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="account-modal-actions surat-actions-sticky">
+        <div class="account-modal-actions surat-modal-footer-fixed">
           <button type="button" id="btnBatalSuratMasuk" class="account-btn">Batal</button>
-          <button type="submit" id="btnSimpanSuratMasuk" class="btn-gold-sm">Upload &amp; Simpan</button>
+          <button type="submit" id="btnSimpanSuratMasuk" class="account-btn is-primary">Upload &amp; Simpan</button>
         </div>
       </form>
     </div>
@@ -239,63 +391,65 @@
         <button type="button" id="btnCloseDisposisiModal" class="account-modal-close" aria-label="Tutup modal disposisi">&times;</button>
       </div>
 
-      <form id="formDisposisi" class="account-modal-body">
-        <input id="dispIdEntry" type="hidden">
-        <div class="surat-form-grid">
-          <div class="surat-field">
-            <label for="dispKodeArsip">Kode Arsip</label>
-            <input id="dispKodeArsip" type="text" class="surat-control" readonly>
-          </div>
-          <div class="surat-field">
-            <label for="dispTanggalTerima">Tanggal Terima</label>
-            <input id="dispTanggalTerima" type="text" class="surat-control" readonly>
-          </div>
-          <div class="surat-field">
-            <label for="dispNoSurat">Nomor Surat</label>
-            <input id="dispNoSurat" type="text" class="surat-control" readonly>
-          </div>
-          <div class="surat-field">
-            <label for="dispTanggalSurat">Tanggal Surat</label>
-            <input id="dispTanggalSurat" type="text" class="surat-control" readonly>
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="dispPengirim">Surat Dari / Pengirim</label>
-            <input id="dispPengirim" type="text" class="surat-control" readonly>
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="dispPerihal">Perihal</label>
-            <textarea id="dispPerihal" class="surat-control surat-textarea" readonly></textarea>
-          </div>
-          <div class="surat-field">
-            <label for="dispDiteruskan">Diteruskan Kepada</label>
-            <input id="dispDiteruskan" type="text" class="surat-control" placeholder="Contoh: Kepala Sekolah / Wakasek" required>
-          </div>
-          <div class="surat-field">
-            <label for="dispSifat">Sifat Surat</label>
-            <select id="dispSifat" class="surat-control">
-              <option value="Biasa">Biasa</option>
-              <option value="Penting">Penting</option>
-              <option value="Segera">Segera</option>
-              <option value="Sangat Segera">Sangat Segera</option>
-              <option value="Rahasia">Rahasia</option>
-            </select>
-          </div>
-          <div class="surat-field surat-field--full">
-            <label for="dispInstruksi">Isi Disposisi / Catatan Tindak Lanjut</label>
-            <textarea id="dispInstruksi" class="surat-control surat-textarea" placeholder="Tulis arahan atau catatan disposisi kepala sekolah..."></textarea>
+      <form id="formDisposisi" class="surat-modal-shell">
+        <div class="account-modal-body">
+          <input id="dispIdEntry" type="hidden">
+          <div class="surat-form-grid">
+            <div class="surat-field">
+              <label for="dispKodeArsip">Kode Arsip</label>
+              <input id="dispKodeArsip" type="text" class="surat-control" readonly>
+            </div>
+            <div class="surat-field">
+              <label for="dispTanggalTerima">Tanggal Terima</label>
+              <input id="dispTanggalTerima" type="text" class="surat-control" readonly>
+            </div>
+            <div class="surat-field">
+              <label for="dispNoSurat">Nomor Surat</label>
+              <input id="dispNoSurat" type="text" class="surat-control" readonly>
+            </div>
+            <div class="surat-field">
+              <label for="dispTanggalSurat">Tanggal Surat</label>
+              <input id="dispTanggalSurat" type="text" class="surat-control" readonly>
+            </div>
+            <div class="surat-field surat-field--full">
+              <label for="dispPengirim">Surat Dari / Pengirim</label>
+              <input id="dispPengirim" type="text" class="surat-control" readonly>
+            </div>
+            <div class="surat-field surat-field--full">
+              <label for="dispPerihal">Perihal</label>
+              <textarea id="dispPerihal" class="surat-control surat-textarea" readonly></textarea>
+            </div>
+            <div class="surat-field">
+              <label for="dispDiteruskan">Diteruskan Kepada</label>
+              <input id="dispDiteruskan" type="text" class="surat-control" placeholder="Contoh: Kepala Sekolah / Wakasek" required>
+            </div>
+            <div class="surat-field">
+              <label for="dispSifat">Sifat Surat</label>
+              <select id="dispSifat" class="surat-control">
+                <option value="Biasa">Biasa</option>
+                <option value="Penting">Penting</option>
+                <option value="Segera">Segera</option>
+                <option value="Sangat Segera">Sangat Segera</option>
+                <option value="Rahasia">Rahasia</option>
+              </select>
+            </div>
+            <div class="surat-field surat-field--full">
+              <label for="dispInstruksi">Isi Disposisi / Catatan Tindak Lanjut</label>
+              <textarea id="dispInstruksi" class="surat-control surat-textarea" placeholder="Tulis arahan atau catatan disposisi kepala sekolah..."></textarea>
+            </div>
           </div>
         </div>
 
-        <div class="account-modal-actions surat-actions-sticky">
+        <div class="account-modal-actions surat-modal-footer-fixed">
           <button type="button" id="btnBatalDisposisi" class="account-btn">Batal</button>
-          <button type="button" id="btnCetakDisposisi" class="btn-agenda-print">Cetak Lembar</button>
-          <button type="submit" id="btnSimpanDisposisi" class="btn-gold-sm">Simpan Disposisi</button>
+          <button type="button" id="btnCetakDisposisi" class="account-btn">Cetak Lembar</button>
+          <button type="submit" id="btnSimpanDisposisi" class="account-btn is-primary">Simpan Disposisi</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Modal Ubah Status Cepat (saat status sudah selesai disposisi atau surat keluar/ST/SK) -->
+  <!-- Modal Ubah Status Cepat -->
   <div id="statusPickerModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="statusPickerTitle">
     <div class="account-modal-card agenda-status-card">
       <div class="account-modal-header">
@@ -305,15 +459,17 @@
         </div>
         <button type="button" id="btnCloseStatusPicker" class="account-modal-close" aria-label="Tutup modal status">&times;</button>
       </div>
-      <div class="account-modal-body">
-        <div class="surat-field">
-          <label for="statusPickerSelect">Pilih Status Baru</label>
-          <select id="statusPickerSelect" class="surat-control"></select>
+      <div class="surat-modal-shell">
+        <div class="account-modal-body">
+          <div class="surat-field">
+            <label for="statusPickerSelect">Pilih Status Baru</label>
+            <select id="statusPickerSelect" class="surat-control"></select>
+          </div>
         </div>
-        <div class="account-modal-actions surat-actions-sticky">
+        <div class="account-modal-actions surat-modal-footer-fixed">
           <button type="button" id="btnReopenDisposisi" class="account-btn hidden">Buka Form Disposisi</button>
           <button type="button" id="btnBatalStatusPicker" class="account-btn">Batal</button>
-          <button type="button" id="btnApplyStatusPicker" class="btn-gold-sm">Terapkan</button>
+          <button type="button" id="btnApplyStatusPicker" class="account-btn is-primary">Terapkan</button>
         </div>
       </div>
     </div>
