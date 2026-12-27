@@ -265,11 +265,6 @@
   position: relative;
 }
 
-.surat-table td:last-child:hover ~ .surat-audit-tooltip,
-.surat-row-actions:hover {
-  pointer-events: none;
-}
-
 .surat-badge {
   display: inline-block;
   padding: 2px 8px;
