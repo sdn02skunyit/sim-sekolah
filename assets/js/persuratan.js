@@ -264,6 +264,51 @@
     return items;
   }
 
+  function parseNomorSuratKey(row) {
+    const raw = String((row && (row.No_Surat_Resmi || row.noSuratResmi)) || "").trim();
+    const explicitSeq = parseInt(String((row && (row.No_Urut || row.noUrut)) || "").replace(/\D+/g, ""), 10);
+
+    const yearMatch = raw.match(/\b(20\d{2})\b/);
+    const yearNum = yearMatch ? parseInt(yearMatch[1], 10) : 0;
+
+    const firstSlash = raw.indexOf("/");
+    const afterFirstSlash = firstSlash !== -1 ? raw.slice(firstSlash + 1) : raw;
+
+    // Prioritas: nomor urut 3 digit (1-4 digit) tepat setelah "/" pertama, lalu fallback No_Urut / angka pertama
+    let seqMatch = afterFirstSlash.match(/(?:^|\/)0?(\d{1,4})(?=\/|$)/);
+    if (!seqMatch) {
+      seqMatch = afterFirstSlash.match(/\b0?(\d{1,4})\b/);
+    }
+
+    let seqNum = 0;
+    if (seqMatch && seqMatch[1]) {
+      seqNum = parseInt(seqMatch[1], 10);
+    } else if (!Number.isNaN(explicitSeq) && explicitSeq > 0) {
+      seqNum = explicitSeq;
+    } else {
+      const anyNum = raw.match(/(\d+)/);
+      seqNum = anyNum ? parseInt(anyNum[1], 10) : 0;
+    }
+
+    const klas = firstSlash !== -1 ? raw.slice(0, firstSlash).trim().toLowerCase() : raw.toLowerCase();
+
+    return {
+      yearNum: yearNum,
+      seqNum: Number.isNaN(seqNum) ? 0 : seqNum,
+      klas: klas,
+      rawLower: raw.toLowerCase()
+    };
+  }
+
+  function compareNomorSuratKey(a, b) {
+    const ka = parseNomorSuratKey(a);
+    const kb = parseNomorSuratKey(b);
+    if (ka.yearNum !== kb.yearNum) return ka.yearNum - kb.yearNum;
+    if (ka.seqNum !== kb.seqNum) return ka.seqNum - kb.seqNum;
+    if (ka.klas !== kb.klas) return ka.klas.localeCompare(kb.klas, "id", { sensitivity: "base" });
+    return ka.rawLower.localeCompare(kb.rawLower, "id", { sensitivity: "base" });
+  }
+
   function getRowSortValue(row, key) {
     switch (key) {
       case "noResmi":
@@ -287,6 +332,9 @@
     const key = sortState.key;
     const dir = sortState.dir === "asc" ? 1 : -1;
     return rows.slice().sort(function (a, b) {
+      if (key === "noResmi") {
+        return compareNomorSuratKey(a, b) * dir;
+      }
       const av = getRowSortValue(a, key);
       const bv = getRowSortValue(b, key);
       if (av === bv) return 0;
@@ -457,7 +505,7 @@
       td.colSpan = 8;
       td.className = "surat-combo-empty";
       td.textContent = getOutgoingRows(arsipCache).length === 0
-        ? "Belum ada data arsip surat keluaran dimuat."
+        ? "Belum ada data arsip surat terbit dimuat."
         : "Tidak ada arsip yang cocok dengan filter.";
       tr.appendChild(td);
       tbody.appendChild(tr);
@@ -583,7 +631,7 @@
       const rows = Array.isArray(res && res.data) ? res.data : (Array.isArray(res && res.rows) ? res.rows : []);
       arsipCache = getOutgoingRows(rows);
       renderArsipTable(true);
-      setSync("Arsip siap (" + arsipCache.length + " surat keluaran)", false);
+      setSync("Arsip siap (" + arsipCache.length + " surat terbit)", false);
       if (isManualRefresh) {
         setFeedback("Arsip diperbarui (" + arsipCache.length + " data).", 2500);
       }
