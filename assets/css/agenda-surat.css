@@ -154,6 +154,9 @@
   border-bottom: 2px solid #eab308;
   border-right: 1px solid rgba(255, 255, 255, 0.14);
   vertical-align: middle;
+  text-align: center !important;
+  white-space: normal;
+  line-height: 1.25;
   font-weight: 700;
 }
 
@@ -204,7 +207,7 @@
 .agenda-sort-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 5px;
   width: 100%;
   padding: 0;
@@ -213,25 +216,45 @@
   color: inherit;
   font: inherit;
   font-weight: inherit;
+  line-height: 1.25;
+  white-space: normal;
   cursor: pointer;
-  text-align: inherit;
+  text-align: center;
 }
 
 .agenda-sort-btn:hover {
   color: #fde047;
 }
 
-.agenda-sort-indicator {
-  font-size: 11px;
-  opacity: 0.65;
-  line-height: 1;
-  font-weight: 400;
+.agenda-sort-label {
+  display: inline-block;
+  text-align: center;
 }
 
-.agenda-sort-btn.is-sorted .agenda-sort-indicator {
+/* SVG garis tipis murni tanpa fill/outline ganda */
+.agenda-sort-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 11px;
+  height: 13px;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.agenda-sort-icon svg {
+  width: 11px;
+  height: 13px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.agenda-sort-btn.is-sorted .agenda-sort-icon {
   color: #fde047;
-  opacity: 1;
-  font-weight: 700;
 }
 
 .agenda-col-no {
@@ -246,12 +269,20 @@
   white-space: nowrap;
 }
 
+.agenda-table thead th.agenda-col-nowrap {
+  white-space: normal;
+}
+
 .agenda-col-date {
   width: 102px;
   min-width: 96px;
   text-align: center !important;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.agenda-table thead th.agenda-col-date {
+  white-space: normal;
 }
 
 .agenda-col-flex {
@@ -270,11 +301,14 @@
 }
 
 .agenda-col-audit {
-  width: 124px;
-  min-width: 112px;
-  max-width: 145px;
-  white-space: nowrap;
+  width: 132px;
+  min-width: 122px;
+  max-width: 156px;
   cursor: help;
+}
+
+.agenda-table tbody td.agenda-col-audit {
+  white-space: nowrap;
 }
 
 .agenda-audit-stack {
@@ -304,11 +338,19 @@
   white-space: nowrap;
 }
 
+.agenda-table thead th.agenda-col-status-sub {
+  white-space: normal;
+}
+
 .agenda-col-doc-sub {
   width: 72px;
   min-width: 64px;
   text-align: center !important;
   white-space: nowrap;
+}
+
+.agenda-table thead th.agenda-col-doc-sub {
+  white-space: normal;
 }
 
 .agenda-status-btn {
@@ -405,7 +447,7 @@
   th.agenda-no-print,
   td.agenda-no-print,
   .agenda-col-gap,
-  .agenda-print-hide-sort,
+  .agenda-sort-icon,
   .account-modal,
   .surat-audit-tooltip,
   .dash-session-bar,
