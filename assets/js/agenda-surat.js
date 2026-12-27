@@ -2,9 +2,9 @@
   const PAGE_SIZE_OPTIONS = [20, 30, 50, 70, 100, 150, 500, "ALL"];
   const TABS = ["SURAT_KELUAR", "SURAT_TUGAS", "SURAT_KEPUTUSAN", "SURAT_MASUK"];
   const TAB_CREATE_META = {
-    SURAT_KELUAR: { label: "+ Buat Surat Keluar", href: "persuratan.html?create=SURAT_KELUAR&template=STANDAR" },
-    SURAT_TUGAS: { label: "+ Buat Surat Tugas", href: "persuratan.html?create=SURAT_TUGAS&template=TENGAH" },
-    SURAT_KEPUTUSAN: { label: "+ Buat SK", href: "persuratan.html?create=SURAT_KEPUTUSAN&template=TENGAH" },
+    SURAT_KELUAR: { label: "+ Buat Surat Keluar", jenisSurat: "Surat Keluar" },
+    SURAT_TUGAS: { label: "+ Buat Surat Tugas", jenisSurat: "Surat Tugas" },
+    SURAT_KEPUTUSAN: { label: "+ Buat SK", jenisSurat: "Surat Keputusan" },
     SURAT_MASUK: { label: "+ Tambah Surat Masuk", modal: true }
   };
 
@@ -14,9 +14,8 @@
   let currentPage = 1;
   let pageSize = 20;
   let isLoading = false;
-  let isSavingMasuk = false;
-  let isPrintMode = false;
   let feedbackTimer = null;
+  let tooltipEl = null;
 
   let sortState = {
     key: "default",
@@ -152,7 +151,7 @@
       .split(/\s+/)
       .filter(Boolean)
       .filter(function (w) {
-        return !["dan", "di", "ke", "dari", "kab", "kabupaten", "kota", "prov", "provinsi"].includes(w.toLowerCase());
+        return !["dan", "di", "ke", "dari", "kab", "kabupaten", "kota", "prov", "provinsi", "sd", "sdn", "smp", "sma"].includes(w.toLowerCase());
       });
     if (!cleaned.length) return "INST";
     if (cleaned.length === 1) return cleaned[0].slice(0, 4).toUpperCase();
@@ -166,19 +165,24 @@
     return raw || String(fallbackIndex);
   }
 
+  function extractYear(text) {
+    const m = String(text || "").match(/\b(20\d{2})\b/);
+    return m ? m[1] : "";
+  }
+
+  // [KODE_PENGIRIM]-[TAHUN]-[URUT3DIGITberdasarkanIDdataFile]
   function buildKodeArsip(row, fallbackIndex) {
     const existing = String(row.Kode_Arsip || row.kodeArsip || "").trim();
     if (existing) return existing;
     const sender = String(
       row.Pengirim || row.pengirim || row.Asal_Surat || row.Tujuan_Atau_Asal || row.tujuan || ""
     ).trim();
-    const idEntry = getRowIdEntry(row, fallbackIndex);
-    return buildSenderInitials(sender) + "-" + idEntry;
-  }
-
-  function extractYear(text) {
-    const m = String(text || "").match(/\b(20\d{2})\b/);
-    return m ? m[1] : "";
+    const yr = extractYear(row.Tahun || row.Tanggal_Terima || row.Tanggal_Surat) || String(new Date().getFullYear());
+    const idRaw = String(row.ID_Entry || row.idEntry || row.File_ID || row.ID_Surat || "");
+    const numMatch = idRaw.match(/(\d+)(?!.*\d)/);
+    const seq = numMatch ? parseInt(numMatch[1], 10) : fallbackIndex;
+    const urut3 = ("000" + String(seq || 1)).slice(-3);
+    return buildSenderInitials(sender) + "-" + yr + "-" + urut3;
   }
 
   function rTanggalTerima(row) {
@@ -195,7 +199,7 @@
 
   function getStatusValue(row, tab) {
     if (tab === "SURAT_MASUK") {
-      return String(row.Status || row.status || row.Status_Surat || "Diterima");
+      return String(row.Status || row.status || row.Status_Surat || "Belum Disposisi");
     }
     return String(row.Status_Surat || row.statusSurat || row.Status || "Draft");
   }
@@ -208,6 +212,29 @@
     return Number.isNaN(parsed) ? 0 : parsed;
   }
 
+  // Opsi B: Tahun -> No_Urut (fallback regex segmen tengah) -> klasifikasi/teks
+  function parseNomorSuratKey(row) {
+    const noSurat = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "").trim();
+    const yearStr = extractYear(noSurat) || extractYear(row.Tanggal_Surat || row.Tanggal_Terima || row.Tahun || "");
+    const yearNum = yearStr ? Number(yearStr) : 0;
+
+    const directNoUrut = parseInt(row.No_Urut, 10);
+    let seqNum = !Number.isNaN(directNoUrut) && directNoUrut > 0 ? directNoUrut : 0;
+
+    if (!seqNum && noSurat) {
+      const slashMatch = noSurat.match(/\/0?(\d{1,4})\//);
+      if (slashMatch) {
+        seqNum = Number(slashMatch[1]);
+      } else {
+        const anyNum = noSurat.match(/\b0?(\d{1,4})\b/);
+        if (anyNum) seqNum = Number(anyNum[1]);
+      }
+    }
+
+    const klas = noSurat.split("/")[0] || noSurat;
+    return { yearNum: yearNum, seqNum: seqNum, klas: klas };
+  }
+
   function getSortValue(row, key, idx) {
     switch (key) {
       case "id_entry":
@@ -215,7 +242,7 @@
       case "kode_klasifikasi":
         return String(row.Kode_Klasifikasi || row.kodeKlasifikasi || "");
       case "nomor_surat":
-        return String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "");
+        return parseNomorSuratKey(row);
       case "tanggal_surat":
         return getRowDateValue(row);
       case "tanggal_terima": {
@@ -238,8 +265,6 @@
         return String(row.Yang_Ditugaskan || row.yangDitugaskan || "");
       case "lokasi_tugas":
         return String(row.Lokasi_Tugas || row.lokasiTugas || "");
-      case "diteruskan":
-        return String(row.Diteruskan_Kepada || row.diteruskanKepada || "");
       case "kode_arsip":
         return buildKodeArsip(row, idx + 1);
       case "dibuat_oleh":
@@ -255,18 +280,15 @@
 
   function compareValues(a, b, dir) {
     const mult = dir === "asc" ? 1 : -1;
+    if (a && b && typeof a === "object" && typeof b === "object" && "yearNum" in a && "seqNum" in a) {
+      if (a.yearNum !== b.yearNum) return (a.yearNum - b.yearNum) * mult;
+      if (a.seqNum !== b.seqNum) return (a.seqNum - b.seqNum) * mult;
+      return String(a.klas).localeCompare(String(b.klas), "id", { numeric: true, sensitivity: "base" }) * mult;
+    }
     if (typeof a === "number" && typeof b === "number") {
       return (a - b) * mult;
     }
     return String(a).localeCompare(String(b), "id", { numeric: true, sensitivity: "base" }) * mult;
-  }
-
-  function getEffectiveSortDir() {
-    if (isPrintMode) {
-      if (sortState.key === "default") return "asc";
-      return sortState.dir === "desc" ? "asc" : "desc";
-    }
-    return sortState.dir;
   }
 
   function updateTabCounts() {
@@ -314,7 +336,7 @@
       return true;
     });
 
-    const dir = getEffectiveSortDir();
+    const dir = sortState.dir;
     const key = sortState.key;
 
     return filtered
@@ -323,6 +345,10 @@
       })
       .sort(function (a, b) {
         if (key === "default") {
+          const ka = parseNomorSuratKey(a.row);
+          const kb = parseNomorSuratKey(b.row);
+          const numDiff = compareValues(ka, kb, dir);
+          if (numDiff !== 0) return numDiff;
           const dateDiff = compareValues(getRowDateValue(a.row), getRowDateValue(b.row), dir);
           if (dateDiff !== 0) return dateDiff;
           return (a.idx - b.idx) * (dir === "asc" ? 1 : -1);
@@ -376,30 +402,35 @@
     return th;
   }
 
+  function makeGapTh() {
+    const th = document.createElement("th");
+    th.className = "agenda-col-gap agenda-no-print";
+    th.setAttribute("aria-hidden", "true");
+    return th;
+  }
+
   function renderHead() {
     const thead = document.getElementById("agendaSuratHead");
     if (!thead) return;
     thead.textContent = "";
 
-    if (activeTab === "SURAT_KELUAR") {
-      const tr = document.createElement("tr");
-      tr.appendChild(makeSortableTh("No.", "id_entry", { className: "agenda-col-no" }));
-      tr.appendChild(makeSortableTh("Kode Klasifikasi", "kode_klasifikasi"));
-      tr.appendChild(makeSortableTh("Nomor Surat", "nomor_surat"));
-      tr.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat"));
-      tr.appendChild(makeSortableTh("Tujuan", "tujuan"));
-      tr.appendChild(makeSortableTh("Perihal", "perihal"));
-      tr.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { className: "agenda-col-audit" }));
-      tr.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { className: "agenda-col-audit" }));
-      tr.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status" }));
-      tr.appendChild(makeSortableTh("Dokumen", null, { className: "agenda-col-doc" }));
-      tr.appendChild(makeSortableTh("Aksi", null, { className: "agenda-col-aksi agenda-no-print" }));
-      thead.appendChild(tr);
-      return;
-    }
+    const tr1 = document.createElement("tr");
+    const tr2 = document.createElement("tr");
 
-    if (activeTab === "SURAT_TUGAS") {
-      const tr1 = document.createElement("tr");
+    if (activeTab === "SURAT_KELUAR") {
+      tr1.appendChild(makeSortableTh("No.", "id_entry", { rowSpan: 2, className: "agenda-col-no" }));
+      tr1.appendChild(makeSortableTh("Kode Klasifikasi", "kode_klasifikasi", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Nomor Surat", "nomor_surat", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Tujuan", "tujuan", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeGapTh());
+      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
+    } else if (activeTab === "SURAT_TUGAS") {
       tr1.appendChild(makeSortableTh("No.", "id_entry", { rowSpan: 2, className: "agenda-col-no" }));
       tr1.appendChild(makeSortableTh("Nomor Surat", "nomor_surat", { rowSpan: 2 }));
       tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2 }));
@@ -409,195 +440,130 @@
       tr1.appendChild(makeSortableTh("Lokasi Tugas", "lokasi_tugas", { rowSpan: 2 }));
       tr1.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
-      tr1.appendChild(makeSortableTh("Status", "status", { rowSpan: 2, className: "agenda-col-status" }));
-      tr1.appendChild(makeSortableTh("Aksi", null, { rowSpan: 2, className: "agenda-col-aksi agenda-no-print" }));
-
-      const tr2 = document.createElement("tr");
+      tr1.appendChild(makeGapTh());
+      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Berangkat", "tanggal_berangkat", { className: "agenda-col-sub" }));
       tr2.appendChild(makeSortableTh("Kembali", "tanggal_kembali", { className: "agenda-col-sub" }));
-
-      thead.appendChild(tr1);
-      thead.appendChild(tr2);
-      return;
+      tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
+    } else if (activeTab === "SURAT_KEPUTUSAN") {
+      tr1.appendChild(makeSortableTh("No.", "id_entry", { rowSpan: 2, className: "agenda-col-no" }));
+      tr1.appendChild(makeSortableTh("Kode Klasifikasi", "kode_klasifikasi", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Nomor Surat", "nomor_surat", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeGapTh());
+      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
+    } else {
+      tr1.appendChild(makeSortableTh("No.", "id_entry", { rowSpan: 2, className: "agenda-col-no" }));
+      tr1.appendChild(makeSortableTh("Tanggal Terima", "tanggal_terima", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Nomor Surat", "nomor_surat", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Pengirim", "pengirim", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Kode Arsip", "kode_arsip", { rowSpan: 2 }));
+      tr1.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeGapTh());
+      tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status-sub agenda-no-print" }));
+      tr2.appendChild(makeSortableTh("Doc", null, { className: "agenda-col-doc-sub agenda-no-print" }));
     }
 
-    if (activeTab === "SURAT_KEPUTUSAN") {
-      const tr = document.createElement("tr");
-      tr.appendChild(makeSortableTh("No.", "id_entry", { className: "agenda-col-no" }));
-      tr.appendChild(makeSortableTh("Kode Klasifikasi", "kode_klasifikasi"));
-      tr.appendChild(makeSortableTh("Nomor Surat", "nomor_surat"));
-      tr.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat"));
-      tr.appendChild(makeSortableTh("Perihal", "perihal"));
-      tr.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { className: "agenda-col-audit" }));
-      tr.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { className: "agenda-col-audit" }));
-      tr.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status" }));
-      tr.appendChild(makeSortableTh("Aksi", null, { className: "agenda-col-aksi agenda-no-print" }));
-      thead.appendChild(tr);
-      return;
+    thead.appendChild(tr1);
+    thead.appendChild(tr2);
+  }
+
+  function ensureTooltipEl() {
+    if (tooltipEl) return tooltipEl;
+    tooltipEl = document.createElement("div");
+    tooltipEl.className = "surat-audit-tooltip hidden";
+    document.body.appendChild(tooltipEl);
+    return tooltipEl;
+  }
+
+  function showAuditTooltip(el, label, rawName, rawDate) {
+    const tip = ensureTooltipEl();
+    const safeName = String(rawName || "-").trim() || "-";
+    const safeDate = String(rawDate || "").trim() || "-";
+    tip.innerHTML =
+      "<div class=\"surat-audit-row\"><span class=\"surat-audit-label\">" + label + ":</span><span class=\"surat-audit-val\">" + safeName + "</span></div>" +
+      "<div class=\"surat-audit-row\"><span class=\"surat-audit-label\">Tanggal:</span><span class=\"surat-audit-val\">" + safeDate + "</span></div>";
+    tip.classList.remove("hidden");
+
+    const rect = el.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - 360, Math.max(12, rect.left));
+    const top = rect.bottom + 6;
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
+
+  function hideAuditTooltip() {
+    if (tooltipEl) tooltipEl.classList.add("hidden");
+  }
+
+  function addAuditCell(tr, label, rawName, rawDate) {
+    const td = document.createElement("td");
+    td.className = "agenda-col-audit";
+    const clean = String(rawName || "-").trim() || "-";
+    td.textContent = formatShortName(clean);
+    td.addEventListener("mouseenter", function () { showAuditTooltip(td, label, clean, rawDate); });
+    td.addEventListener("mouseleave", hideAuditTooltip);
+    tr.appendChild(td);
+  }
+
+  function addGapTd(tr) {
+    const td = document.createElement("td");
+    td.className = "agenda-col-gap agenda-no-print";
+    tr.appendChild(td);
+  }
+
+  function addStatusAndDocCells(tr, row, kodeArsip) {
+    const tdStatus = document.createElement("td");
+    tdStatus.className = "agenda-col-status-sub agenda-no-print";
+    const statusVal = getStatusValue(row, activeTab);
+    const lower = statusVal.toLowerCase();
+    const isDone = lower.includes("selesai") || lower === "final" || lower === "arsip" || lower === "terkirim";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "agenda-status-btn " + (isDone ? "is-done" : "is-pending");
+    btn.textContent = statusVal;
+    btn.addEventListener("click", function () {
+      window.SuratModalUniversal?.handleStatusOrActionClick?.(row, activeTab, kodeArsip, async function (newStatus) {
+        row.Status = newStatus;
+        row.Status_Surat = newStatus;
+        const user = getUser();
+        if (user && (user.namaLengkap || user.username)) {
+          row.Diubah_Oleh = user.namaLengkap || user.username;
+          row.Terakhir_Diubah = new Date().toISOString().slice(0, 10);
+        }
+        renderTable(false);
+        setFeedback("Status diperbarui ke: " + newStatus, 2400);
+      });
+    });
+    tdStatus.appendChild(btn);
+    tr.appendChild(tdStatus);
+
+    const tdDoc = document.createElement("td");
+    tdDoc.className = "agenda-col-doc-sub agenda-no-print";
+    const fileUrl = String(row.File_URL || row.fileUrl || "").trim();
+    if (fileUrl) {
+      const a = document.createElement("a");
+      a.className = "surat-link-btn";
+      a.href = fileUrl;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "Buka";
+      tdDoc.appendChild(a);
+    } else {
+      tdDoc.textContent = "-";
     }
-
-    const tr = document.createElement("tr");
-    tr.appendChild(makeSortableTh("No.", "id_entry", { className: "agenda-col-no" }));
-    tr.appendChild(makeSortableTh("Tanggal Terima", "tanggal_terima"));
-    tr.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat"));
-    tr.appendChild(makeSortableTh("Nomor Surat", "nomor_surat"));
-    tr.appendChild(makeSortableTh("Pengirim", "pengirim"));
-    tr.appendChild(makeSortableTh("Perihal", "perihal"));
-    tr.appendChild(makeSortableTh("Diteruskan Kepada", "diteruskan"));
-    tr.appendChild(makeSortableTh("Kode Arsip", "kode_arsip"));
-    tr.appendChild(makeSortableTh("Dibuat Oleh", "dibuat_oleh", { className: "agenda-col-audit" }));
-    tr.appendChild(makeSortableTh("Diubah Oleh", "diubah_oleh", { className: "agenda-col-audit" }));
-    tr.appendChild(makeSortableTh("Status", "status", { className: "agenda-col-status" }));
-    tr.appendChild(makeSortableTh("Aksi", null, { className: "agenda-col-aksi agenda-no-print" }));
-    thead.appendChild(tr);
-  }
-
-  function updateMasukKodePreview() {
-    const input = document.getElementById("masukKodeArsipPreview");
-    if (!input) return;
-    const pengirim = document.getElementById("masukPengirim")?.value || "";
-    const tahun = document.getElementById("masukTahun")?.value || new Date().getFullYear();
-    const prefix = buildSenderInitials(pengirim);
-    input.value = prefix + "-" + tahun + "-AUTO";
-  }
-
-  function openSuratMasukModal() {
-    const modal = document.getElementById("suratMasukModal");
-    if (!modal) return;
-    const now = new Date();
-    const todayIso = now.toISOString().slice(0, 10);
-    const yrEl = document.getElementById("masukTahun");
-    const tglTerimaEl = document.getElementById("masukTanggalTerima");
-    const tglSuratEl = document.getElementById("masukTanggalSurat");
-    const statusEl = document.getElementById("masukStatus");
-    const sifatEl = document.getElementById("masukSifat");
-
-    if (yrEl) yrEl.value = String(now.getFullYear());
-    if (tglTerimaEl) tglTerimaEl.value = todayIso;
-    if (tglSuratEl) tglSuratEl.value = todayIso;
-    if (statusEl) statusEl.value = "Diterima";
-    if (sifatEl) sifatEl.value = "Biasa";
-    updateMasukKodePreview();
-    modal.classList.remove("hidden");
-  }
-
-  function closeSuratMasukModal() {
-    document.getElementById("suratMasukModal")?.classList.add("hidden");
-  }
-
-  async function submitSuratMasuk(e) {
-    e.preventDefault();
-    if (isSavingMasuk) return;
-
-    const token = getToken();
-    const user = getUser();
-    const actor = user.namaLengkap || user.nama || user.username || "PTK";
-
-    const payload = {
-      Tahun: Number(document.getElementById("masukTahun")?.value || new Date().getFullYear()),
-      Tanggal_Terima: String(document.getElementById("masukTanggalTerima")?.value || "").trim(),
-      Tanggal_Surat: String(document.getElementById("masukTanggalSurat")?.value || "").trim(),
-      Nomor_Surat: String(document.getElementById("masukNomorSurat")?.value || "").trim(),
-      Pengirim: String(document.getElementById("masukPengirim")?.value || "").trim(),
-      Perihal: String(document.getElementById("masukPerihal")?.value || "").trim(),
-      Sifat_Surat: String(document.getElementById("masukSifat")?.value || "Biasa").trim(),
-      Diteruskan_Kepada: String(document.getElementById("masukDiteruskan")?.value || "").trim(),
-      Catatan_Disposisi: String(document.getElementById("masukCatatanDisposisi")?.value || "").trim(),
-      Status: String(document.getElementById("masukStatus")?.value || "Diterima").trim(),
-      File_URL: String(document.getElementById("masukFileUrl")?.value || "").trim(),
-      Dibuat_Oleh: actor,
-      Diubah_Oleh: actor
-    };
-
-    if (!payload.Nomor_Surat || !payload.Pengirim || !payload.Perihal) {
-      setFeedback("Nomor surat, pengirim, dan perihal wajib diisi.", 3000);
-      return;
-    }
-
-    const btnSave = document.getElementById("btnSimpanSuratMasuk");
-    isSavingMasuk = true;
-    if (btnSave) btnSave.disabled = true;
-    setSync("Menyimpan surat masuk...", true);
-
-    try {
-      await window.PortalApi.callModule("saveSuratMasuk", token, { data: payload });
-      closeSuratMasukModal();
-      document.getElementById("formSuratMasuk")?.reset();
-      setFeedback("Surat masuk berhasil disimpan.", 3000);
-      await loadAgenda({ manual: false });
-    } catch (err) {
-      setFeedback((err && err.message) || "Gagal menyimpan surat masuk.", 4000);
-      setSync("Gagal menyimpan surat masuk", false);
-    } finally {
-      isSavingMasuk = false;
-      if (btnSave) btnSave.disabled = false;
-    }
-  }
-
-  function openDisposisiModal(row, kodeArsip) {
-    document.getElementById("dispKodeArsip").value = kodeArsip;
-    document.getElementById("dispTanggalTerima").value = String(row.Tanggal_Terima || row.tanggalTerima || "-");
-    document.getElementById("dispNoSurat").value = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "-");
-    document.getElementById("dispTanggalSurat").value = String(row.Tanggal_Surat || row.tanggalSurat || "-");
-    document.getElementById("dispPengirim").value = String(row.Pengirim || row.pengirim || row.Asal_Surat || row.Tujuan_Atau_Asal || "-");
-    document.getElementById("dispPerihal").value = String(row.Perihal || row.perihal || "-");
-    document.getElementById("dispDiteruskan").value = String(row.Diteruskan_Kepada || row.diteruskanKepada || "");
-    document.getElementById("dispSifat").value = String(row.Sifat_Surat || row.sifatSurat || "Biasa");
-    document.getElementById("dispInstruksi").value = String(row.Catatan_Disposisi || row.catatanDisposisi || "");
-    document.getElementById("disposisiModal").classList.remove("hidden");
-  }
-
-  function closeDisposisiModal() {
-    document.getElementById("disposisiModal").classList.add("hidden");
-  }
-
-  function printDisposisiWindow(e) {
-    e.preventDefault();
-    const data = {
-      kodeArsip: document.getElementById("dispKodeArsip").value,
-      tglTerima: document.getElementById("dispTanggalTerima").value,
-      noSurat: document.getElementById("dispNoSurat").value,
-      tglSurat: document.getElementById("dispTanggalSurat").value,
-      pengirim: document.getElementById("dispPengirim").value,
-      perihal: document.getElementById("dispPerihal").value,
-      diteruskan: document.getElementById("dispDiteruskan").value,
-      sifat: document.getElementById("dispSifat").value,
-      instruksi: document.getElementById("dispInstruksi").value
-    };
-
-    const win = window.open("", "_blank", "width=820,height=920");
-    if (!win) {
-      setFeedback("Pop-up diblokir browser. Izinkan pop-up untuk mencetak lembar disposisi.", 3500);
-      return;
-    }
-
-    const esc = function (s) {
-      return String(s || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    };
-
-    win.document.write(
-      "<!DOCTYPE html><html lang='id'><head><meta charset='UTF-8'><title>Lembar Disposisi</title>" +
-      "<style>body{font-family:Arial,sans-serif;margin:28px;color:#0f172a}.hdr{border-bottom:3px solid #172554;padding-bottom:10px;margin-bottom:16px}" +
-      ".inst{font-weight:800;font-size:15px;color:#172554}.title{font-size:18px;font-weight:800;margin-top:4px}" +
-      "table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #334155;padding:9px 11px;vertical-align:top;text-align:left}" +
-      "th{width:28%;background:#f1f5f9}.box{min-height:110px;white-space:pre-wrap}@media print{button{display:none}}</style></head><body>" +
-      "<div class='hdr'><div class='inst'>SD NEGERI 02 SUNGAI KUNYIT</div><div class='title'>LEMBAR DISPOSISI SURAT MASUK</div></div>" +
-      "<table><tr><th>Kode Arsip</th><td>" + esc(data.kodeArsip) + "</td></tr>" +
-      "<tr><th>Tanggal Terima / Sifat</th><td>" + esc(data.tglTerima) + " &mdash; <strong>" + esc(data.sifat) + "</strong></td></tr>" +
-      "<tr><th>Nomor &amp; Tanggal Surat</th><td>" + esc(data.noSurat) + " (" + esc(data.tglSurat) + ")</td></tr>" +
-      "<tr><th>Pengirim</th><td>" + esc(data.pengirim) + "</td></tr>" +
-      "<tr><th>Perihal</th><td>" + esc(data.perihal) + "</td></tr>" +
-      "<tr><th>Diteruskan Kepada</th><td>" + esc(data.diteruskan || "-") + "</td></tr>" +
-      "<tr><th>Isi Disposisi / Catatan</th><td><div class='box'>" + esc(data.instruksi || "-") + "</div></td></tr></table>" +
-      "<p style='margin-top:18px'><button onclick='window.print()'>Cetak Sekarang</button></p></body></html>"
-    );
-    win.document.close();
-    win.focus();
-    setTimeout(function () { win.print(); }, 250);
+    tr.appendChild(tdDoc);
   }
 
   function renderPagination(totalRows) {
@@ -635,62 +601,7 @@
     const tEl = document.getElementById("agendaPrintTitle");
     const mEl = document.getElementById("agendaPrintMeta");
     if (tEl) tEl.textContent = titles[activeTab] || "BUKU AGENDA SURAT";
-    if (mEl) mEl.textContent = "Tahun: " + yr + " • Urutan: " + getEffectiveSortDir().toUpperCase() + " • Jumlah baris: " + count;
-  }
-
-  function addAuditCell(tr, rawName) {
-    const td = document.createElement("td");
-    td.className = "agenda-col-audit";
-    const clean = String(rawName || "-").trim() || "-";
-    td.textContent = formatShortName(clean);
-    if (clean !== "-") td.title = clean;
-    tr.appendChild(td);
-  }
-
-  function addStatusCell(tr, statusText) {
-    const td = document.createElement("td");
-    td.className = "agenda-col-status";
-    const badge = document.createElement("span");
-    badge.className = "surat-badge";
-    badge.textContent = statusText || "-";
-    td.appendChild(badge);
-    tr.appendChild(td);
-  }
-
-  function addActionCell(tr, row, kodeArsip) {
-    const td = document.createElement("td");
-    td.className = "agenda-col-aksi agenda-no-print";
-    const group = document.createElement("div");
-    group.className = "agenda-aksi-group";
-
-    if (activeTab === "SURAT_MASUK") {
-      const btnDisp = document.createElement("button");
-      btnDisp.type = "button";
-      btnDisp.className = "surat-link-btn";
-      btnDisp.textContent = "Disposisi";
-      btnDisp.addEventListener("click", function () {
-        openDisposisiModal(row, kodeArsip);
-      });
-      group.appendChild(btnDisp);
-    } else {
-      const fileUrl = String(row.File_URL || row.fileUrl || "").trim();
-      if (fileUrl) {
-        const a = document.createElement("a");
-        a.className = "surat-link-btn";
-        a.href = fileUrl;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = "Buka";
-        group.appendChild(a);
-      } else {
-        const span = document.createElement("span");
-        span.textContent = "-";
-        group.appendChild(span);
-      }
-    }
-
-    td.appendChild(group);
-    tr.appendChild(td);
+    if (mEl) mEl.textContent = "Tahun: " + yr + " • Urutan: " + sortState.dir.toUpperCase() + " • Jumlah baris: " + count;
   }
 
   function renderTable(resetPage) {
@@ -702,16 +613,16 @@
     const totalRows = currentFilteredRows.length;
     if (resetPage) currentPage = 1;
 
-    const effectiveSize = isPrintMode || pageSize === "ALL" ? Math.max(1, totalRows) : pageSize;
+    const effectiveSize = pageSize === "ALL" ? Math.max(1, totalRows) : pageSize;
     const totalPages = Math.max(1, Math.ceil(totalRows / effectiveSize));
     if (currentPage > totalPages) currentPage = totalPages;
 
-    const startIdx = isPrintMode ? 0 : (currentPage - 1) * effectiveSize;
-    const pageRows = isPrintMode ? currentFilteredRows : currentFilteredRows.slice(startIdx, startIdx + effectiveSize);
+    const startIdx = (currentPage - 1) * effectiveSize;
+    const pageRows = currentFilteredRows.slice(startIdx, startIdx + effectiveSize);
     updatePrintMeta(totalRows);
 
     tbody.textContent = "";
-    const colCount = activeTab === "SURAT_KEPUTUSAN" ? 9 : activeTab === "SURAT_KELUAR" ? 11 : 12;
+    const colCount = activeTab === "SURAT_TUGAS" ? 13 : 12;
 
     if (!pageRows.length) {
       const tr = document.createElement("tr");
@@ -742,7 +653,6 @@
       const perihal = String(row.Perihal || row.perihal || "-");
       const dibuatRaw = getCreatedByRaw(row);
       const diubahRaw = getUpdatedByRaw(row);
-      const statusVal = getStatusValue(row, activeTab);
       const kodeArsip = buildKodeArsip(row, startIdx + idx + 1);
 
       if (activeTab === "SURAT_KELUAR") {
@@ -752,26 +662,6 @@
         addCell(tr, tglSurat);
         addCell(tr, String(row.Tujuan_Atau_Asal || row.Tujuan || row.tujuan || "-"));
         addCell(tr, perihal);
-        addAuditCell(tr, dibuatRaw);
-        addAuditCell(tr, diubahRaw);
-        addStatusCell(tr, statusVal);
-
-        const tdDoc = document.createElement("td");
-        tdDoc.className = "agenda-col-doc";
-        const fileUrl = String(row.File_URL || row.fileUrl || "").trim();
-        if (fileUrl) {
-          const a = document.createElement("a");
-          a.className = "surat-link-btn";
-          a.href = fileUrl;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          a.textContent = "Dokumen";
-          tdDoc.appendChild(a);
-        } else {
-          tdDoc.textContent = "-";
-        }
-        tr.appendChild(tdDoc);
-        addActionCell(tr, row, kodeArsip);
       } else if (activeTab === "SURAT_TUGAS") {
         addCell(tr, noUrut, "agenda-col-no");
         addCell(tr, noSurat);
@@ -781,54 +671,27 @@
         addCell(tr, String(row.Tanggal_Kembali || row.tanggalKembali || "-"), "agenda-col-sub");
         addCell(tr, String(row.Yang_Ditugaskan || row.yangDitugaskan || "-"));
         addCell(tr, String(row.Lokasi_Tugas || row.lokasiTugas || "-"));
-        addAuditCell(tr, dibuatRaw);
-        addAuditCell(tr, diubahRaw);
-        addStatusCell(tr, statusVal);
-        addActionCell(tr, row, kodeArsip);
       } else if (activeTab === "SURAT_KEPUTUSAN") {
         addCell(tr, noUrut, "agenda-col-no");
         addCell(tr, kodeKlas);
         addCell(tr, noSurat);
         addCell(tr, tglSurat);
         addCell(tr, perihal);
-        addAuditCell(tr, dibuatRaw);
-        addAuditCell(tr, diubahRaw);
-        addStatusCell(tr, statusVal);
-        addActionCell(tr, row, kodeArsip);
       } else {
         const pengirim = String(row.Pengirim || row.pengirim || row.Asal_Surat || row.Tujuan_Atau_Asal || "-");
-        const diteruskan = String(row.Diteruskan_Kepada || row.diteruskanKepada || "").trim();
-
         addCell(tr, noUrut, "agenda-col-no");
         addCell(tr, String(row.Tanggal_Terima || row.tanggalTerima || "-"));
         addCell(tr, tglSurat);
         addCell(tr, noSurat);
         addCell(tr, pengirim);
         addCell(tr, perihal);
-
-        const tdDisp = document.createElement("td");
-        if (diteruskan) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "agenda-disposisi-trigger";
-          btn.textContent = diteruskan;
-          btn.title = "Buka Lembar Disposisi";
-          btn.addEventListener("click", function () {
-            openDisposisiModal(row, kodeArsip);
-          });
-          tdDisp.appendChild(btn);
-        } else {
-          tdDisp.textContent = "-";
-        }
-        tr.appendChild(tdDisp);
-
         addCell(tr, kodeArsip, "agenda-col-kode-arsip");
-        addAuditCell(tr, dibuatRaw);
-        addAuditCell(tr, diubahRaw);
-        addStatusCell(tr, statusVal);
-        addActionCell(tr, row, kodeArsip);
       }
 
+      addAuditCell(tr, "Dibuat Oleh", dibuatRaw, row.Tanggal_Dibuat || row.Waktu_Dibuat);
+      addAuditCell(tr, "Diubah Oleh", diubahRaw, row.Terakhir_Diubah || row.Waktu_Diubah);
+      addGapTd(tr);
+      addStatusAndDocCells(tr, row, kodeArsip);
       tbody.appendChild(tr);
     });
 
@@ -856,7 +719,7 @@
         ? ["No.", "Nomor Surat", "Tanggal Surat", "Uraian Tugas", "Tanggal Berangkat", "Tanggal Kembali", "Yang Ditugaskan", "Lokasi Tugas", "Dibuat Oleh", "Diubah Oleh", "Status"]
         : activeTab === "SURAT_KEPUTUSAN"
           ? ["No.", "Kode Klasifikasi", "Nomor Surat", "Tanggal Surat", "Perihal", "Dibuat Oleh", "Diubah Oleh", "Status"]
-          : ["No.", "Tanggal Terima", "Tanggal Surat", "Nomor Surat", "Pengirim", "Perihal", "Diteruskan Kepada", "Kode Arsip", "Dibuat Oleh", "Diubah Oleh", "Status"];
+          : ["No.", "Tanggal Terima", "Tanggal Surat", "Nomor Surat", "Pengirim", "Perihal", "Kode Arsip", "Dibuat Oleh", "Diubah Oleh", "Status"];
 
     const xmlRows = [
       "<Row>" + headers.map(function (h) { return "<Cell><Data ss:Type=\"String\">" + esc(h) + "</Data></Cell>"; }).join("") + "</Row>"
@@ -878,7 +741,7 @@
           ? [noUrut, noSurat, tglSurat, String(row.Uraian_Tugas || perihal), String(row.Tanggal_Berangkat || "-"), String(row.Tanggal_Kembali || "-"), String(row.Yang_Ditugaskan || "-"), String(row.Lokasi_Tugas || "-"), dibuat, diubah, statusVal]
           : activeTab === "SURAT_KEPUTUSAN"
             ? [noUrut, kodeKlas, noSurat, tglSurat, perihal, dibuat, diubah, statusVal]
-            : [noUrut, String(row.Tanggal_Terima || "-"), tglSurat, noSurat, String(row.Pengirim || row.Asal_Surat || "-"), perihal, String(row.Diteruskan_Kepada || "-"), buildKodeArsip(row, i + 1), dibuat, diubah, statusVal];
+            : [noUrut, String(row.Tanggal_Terima || "-"), tglSurat, noSurat, String(row.Pengirim || row.Asal_Surat || "-"), perihal, buildKodeArsip(row, i + 1), dibuat, diubah, statusVal];
 
       xmlRows.push(
         "<Row>" + vals.map(function (v) { return "<Cell><Data ss:Type=\"String\">" + esc(v) + "</Data></Cell>"; }).join("") + "</Row>"
@@ -936,6 +799,11 @@
     renderUserHeader(cached);
     syncTabCreateButton();
 
+    window.SuratModalUniversal?.setAfterMutationCallback?.(function (msg, isError) {
+      setFeedback(msg || (isError ? "Terjadi kesalahan." : "Perubahan tersimpan."), isError ? 4000 : 2800);
+      if (!isError) loadAgenda({ manual: false });
+    });
+
     const yrEl = document.getElementById("filterTahunAgenda");
     if (yrEl && !yrEl.value) yrEl.value = String(new Date().getFullYear());
 
@@ -958,9 +826,12 @@
     document.getElementById("btnTabCreateAgenda")?.addEventListener("click", function () {
       const meta = TAB_CREATE_META[activeTab] || TAB_CREATE_META.SURAT_KELUAR;
       if (meta.modal) {
-        openSuratMasukModal();
-      } else if (meta.href) {
-        window.location.href = meta.href;
+        window.SuratModalUniversal?.openSuratMasukModal?.();
+      } else {
+        window.SuratModalUniversal?.openSuratKeluarModal?.({
+          context: "AGENDA",
+          jenisSurat: meta.jenisSurat
+        });
       }
     });
 
@@ -996,26 +867,7 @@
     document.getElementById("filterCariAgenda")?.addEventListener("input", function () { renderTable(true); });
     document.getElementById("btnPrintAgenda")?.addEventListener("click", function () { window.print(); });
     document.getElementById("btnExcelAgenda")?.addEventListener("click", exportExcelXml);
-
-    document.getElementById("btnCloseSuratMasukModal")?.addEventListener("click", closeSuratMasukModal);
-    document.getElementById("btnBatalSuratMasuk")?.addEventListener("click", closeSuratMasukModal);
-    document.getElementById("formSuratMasuk")?.addEventListener("submit", submitSuratMasuk);
-    document.getElementById("masukPengirim")?.addEventListener("input", updateMasukKodePreview);
-    document.getElementById("masukTahun")?.addEventListener("input", updateMasukKodePreview);
-
-    document.getElementById("btnCloseDisposisiModal")?.addEventListener("click", closeDisposisiModal);
-    document.getElementById("btnBatalDisposisi")?.addEventListener("click", closeDisposisiModal);
-    document.getElementById("formDisposisi")?.addEventListener("submit", printDisposisiWindow);
     document.getElementById("btnLogout")?.addEventListener("click", function () { window.PortalAuth.logout(); });
-
-    window.addEventListener("beforeprint", function () {
-      isPrintMode = true;
-      renderTable(false);
-    });
-    window.addEventListener("afterprint", function () {
-      isPrintMode = false;
-      renderTable(false);
-    });
 
     try {
       const verified = await window.PortalAuth.requireAuth(true);
