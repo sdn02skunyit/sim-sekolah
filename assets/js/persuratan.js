@@ -453,7 +453,6 @@
 
         tdAksi.appendChild(aksiWrap);
 
-        // Blokir total hover audit di kolom Aksi agar tidak mengganggu tombol Salin No. / Buka
         tdAksi.addEventListener("mouseenter", function () {
           hideAuditTooltip();
         });
@@ -1004,15 +1003,33 @@
     }
   }
 
-  function init() {
-    const sess = window.PortalAuth && typeof window.PortalAuth.requireSession === "function"
-      ? window.PortalAuth.requireSession()
-      : null;
+  function readSessionSafe() {
+    if (window.PortalAuth) {
+      if (typeof window.PortalAuth.requireSession === "function") {
+        return window.PortalAuth.requireSession();
+      }
+      if (typeof window.PortalAuth.getSession === "function") {
+        return window.PortalAuth.getSession();
+      }
+    }
+    if (typeof window.readPortalSession === "function") {
+      return window.readPortalSession();
+    }
+    return null;
+  }
 
-    if (!sess) return;
+  function init() {
+    const sess = readSessionSafe();
+    if (!sess) {
+      setSync("Sesi tidak ditemukan", false);
+      if (el.tbody) {
+        el.tbody.innerHTML = `<tr><td colspan="7" class="surat-empty-cell surat-error-cell">Sesi login tidak ditemukan. Silakan login ulang.</td></tr>`;
+      }
+      return;
+    }
     state.session = sess;
 
-    const user = sess.user || {};
+    const user = sess.user || sess;
     if (el.userName) el.userName.textContent = user.nama || user.username || "Pengguna";
     if (el.userMeta) {
       const role = user.jabatan || user.role || "PTK";
