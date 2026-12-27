@@ -160,7 +160,7 @@
 
   <div id="suratAuditTooltip" class="surat-audit-tooltip hidden" role="tooltip"></div>
 
-  <!-- Modal Pengaturan Awal Surat -->
+  <!-- Modal Pengaturan Awal Surat (dipakai bersama oleh Persuratan & Agenda Surat) -->
   <div id="suratPickerModal" class="account-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="suratPickerModalTitle">
     <div class="account-modal-card">
       <div class="account-modal-header">
@@ -171,8 +171,8 @@
         <button type="button" id="btnCloseSuratPickerModal" class="account-close-btn" aria-label="Tutup jendela pilihan surat">&times;</button>
       </div>
 
-      <div class="account-modal-body">
-        <form id="formPilihSurat" class="surat-form-grid">
+      <form id="formPilihSurat" class="surat-modal-shell">
+        <div class="account-modal-body surat-form-grid">
           <div class="surat-field surat-field--full surat-jenis-hero">
             <div class="surat-field-label-row">
               <label for="pickerJenisSuratTrigger" class="profile-bio-label">Jenis Surat</label>
@@ -276,13 +276,13 @@
           <div id="suratPickerStatus" class="avatar-status-box surat-field--full">
             Periksa pilihan surat lalu klik BUAT SURAT untuk membuka laman editor.
           </div>
+        </div>
 
-          <div class="account-actions-row surat-field--full surat-actions-sticky">
-            <button type="submit" id="btnBuatSuratKeEditor" class="account-btn is-primary">BUAT SURAT</button>
-            <button type="button" id="btnBatalPilihSurat" class="account-btn">Batal</button>
-          </div>
-        </form>
-      </div>
+        <div class="account-actions-row surat-modal-footer-fixed">
+          <button type="submit" id="btnBuatSuratKeEditor" class="account-btn is-primary">BUAT SURAT</button>
+          <button type="button" id="btnBatalPilihSurat" class="account-btn">Batal</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -292,6 +292,7 @@
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/footer.js"></script>
+  <script src="assets/js/surat-modal-universal.js"></script>
   <script src="assets/js/persuratan.js"></script>
 </body>
 </html>
