@@ -7,6 +7,27 @@
     { value: "JUDUL_TENGAH", label: "Surat Judul Tengah" }
   ];
 
+  const JENIS_SCHEMA = {
+    "Surat Keluar": {
+      showTugasFields: false,
+      tujuanOptional: false,
+      tujuanLabel: "Tujuan Surat",
+      tujuanPlaceholder: "Instansi / penerima / keperluan"
+    },
+    "Surat Tugas": {
+      showTugasFields: true,
+      tujuanOptional: true,
+      tujuanLabel: "Tujuan Surat (Opsional)",
+      tujuanPlaceholder: "Instansi / penerima (jika ada)"
+    },
+    "Surat Keputusan": {
+      showTugasFields: false,
+      tujuanOptional: true,
+      tujuanLabel: "Tujuan / Unit Terkait (Opsional)",
+      tujuanPlaceholder: "Instansi / unit terkait (jika ada)"
+    }
+  };
+
   let activeContext = "PERSURATAN";
   let currentMasukFileBase64 = "";
   let currentMasukFileName = "";
@@ -23,6 +44,13 @@
   let isSuratCreating = false;
   let isBusyModal = false;
   let pickerInitialized = false;
+
+  let activeSchemaJenis = "Surat Keluar";
+  const draftByJenis = {
+    "Surat Keluar": {},
+    "Surat Tugas": {},
+    "Surat Keputusan": {}
+  };
 
   function sanitizeSegment(text) {
     return String(text || "")
@@ -124,6 +152,123 @@
   function openModalById(id) {
     closeAll(true);
     document.getElementById(id)?.classList.remove("hidden");
+  }
+
+  function ensureSuratTugasFieldsInDom() {
+    const form = document.getElementById("formPilihSurat");
+    if (!form) return null;
+
+    let group = document.getElementById("fieldSuratTugasGroup");
+    if (group) return group;
+
+    const tujuanEl = document.getElementById("pickerTujuan");
+    const anchor = tujuanEl
+      ? (tujuanEl.closest(".surat-field, .form-group, .mb-3, .row, div") || tujuanEl.parentElement)
+      : form.querySelector("button[type='submit']");
+
+    group = document.createElement("div");
+    group.id = "fieldSuratTugasGroup";
+    group.className = "surat-tugas-fields hidden";
+    group.innerHTML =
+      "<div class=\"surat-field\" id=\"fieldTanggalBerangkat\">" +
+        "<label for=\"pickerTanggalBerangkat\">Tanggal Berangkat</label>" +
+        "<input type=\"date\" id=\"pickerTanggalBerangkat\" name=\"tanggalBerangkat\" class=\"surat-input\">" +
+      "</div>" +
+      "<div class=\"surat-field\" id=\"fieldTanggalKembali\">" +
+        "<label for=\"pickerTanggalKembali\">Tanggal Kembali</label>" +
+        "<input type=\"date\" id=\"pickerTanggalKembali\" name=\"tanggalKembali\" class=\"surat-input\">" +
+      "</div>" +
+      "<div class=\"surat-field\" id=\"fieldYangDitugaskan\">" +
+        "<label for=\"pickerYangDitugaskan\">Yang Ditugaskan</label>" +
+        "<input type=\"text\" id=\"pickerYangDitugaskan\" name=\"yangDitugaskan\" class=\"surat-input\" placeholder=\"Nama pegawai / tim yang ditugaskan\">" +
+      "</div>" +
+      "<div class=\"surat-field\" id=\"fieldLokasiTugas\">" +
+        "<label for=\"pickerLokasiTugas\">Lokasi Tugas</label>" +
+        "<input type=\"text\" id=\"pickerLokasiTugas\" name=\"lokasiTugas\" class=\"surat-input\" placeholder=\"Hotel / gedung / instansi pelaksanaan\">" +
+      "</div>";
+
+    if (anchor && anchor.parentNode) {
+      anchor.insertAdjacentElement("afterend", group);
+    } else {
+      form.appendChild(group);
+    }
+    return group;
+  }
+
+  function findTujuanLabelEl() {
+    const input = document.getElementById("pickerTujuan");
+    if (!input) return null;
+    if (input.id) {
+      const explicit = document.querySelector("label[for='" + input.id + "']");
+      if (explicit) return explicit;
+    }
+    const wrap = input.closest(".surat-field, .form-group, .mb-3, div");
+    return wrap ? wrap.querySelector("label") : null;
+  }
+
+  function snapshotDraftForJenis(jenis) {
+    const norm = normalizeJenisSurat(jenis);
+    draftByJenis[norm] = {
+      judulSurat: String(document.getElementById("pickerJudulSurat")?.value || ""),
+      perihal: String(document.getElementById("pickerPerihal")?.value || ""),
+      tujuan: String(document.getElementById("pickerTujuan")?.value || ""),
+      tempatSurat: String(document.getElementById("pickerTempatSurat")?.value || ""),
+      tanggalBerangkat: String(document.getElementById("pickerTanggalBerangkat")?.value || ""),
+      tanggalKembali: String(document.getElementById("pickerTanggalKembali")?.value || ""),
+      yangDitugaskan: String(document.getElementById("pickerYangDitugaskan")?.value || ""),
+      lokasiTugas: String(document.getElementById("pickerLokasiTugas")?.value || "")
+    };
+  }
+
+  function restoreDraftForJenis(jenis) {
+    const norm = normalizeJenisSurat(jenis);
+    const snap = draftByJenis[norm] || {};
+    const setIfPresent = function (id, val) {
+      const el = document.getElementById(id);
+      if (el && typeof val === "string" && val !== "") {
+        el.value = val;
+      }
+    };
+    setIfPresent("pickerJudulSurat", snap.judulSurat);
+    setIfPresent("pickerPerihal", snap.perihal);
+    setIfPresent("pickerTujuan", snap.tujuan);
+    setIfPresent("pickerTempatSurat", snap.tempatSurat);
+    setIfPresent("pickerTanggalBerangkat", snap.tanggalBerangkat);
+    setIfPresent("pickerTanggalKembali", snap.tanggalKembali);
+    setIfPresent("pickerYangDitugaskan", snap.yangDitugaskan);
+    setIfPresent("pickerLokasiTugas", snap.lokasiTugas);
+  }
+
+  function applyJenisSuratSchema(jenis) {
+    const norm = normalizeJenisSurat(jenis);
+    const schema = JENIS_SCHEMA[norm] || JENIS_SCHEMA["Surat Keluar"];
+    activeSchemaJenis = norm;
+
+    const tugasGroup = ensureSuratTugasFieldsInDom();
+    if (tugasGroup) {
+      tugasGroup.classList.toggle("hidden", !schema.showTugasFields);
+    }
+
+    const tglBerangkat = document.getElementById("pickerTanggalBerangkat");
+    const tglKembali = document.getElementById("pickerTanggalKembali");
+    const yangDitugaskan = document.getElementById("pickerYangDitugaskan");
+    const lokasiTugas = document.getElementById("pickerLokasiTugas");
+
+    [tglBerangkat, tglKembali, yangDitugaskan, lokasiTugas].forEach(function (el) {
+      if (!el) return;
+      el.required = false;
+      el.disabled = !schema.showTugasFields;
+    });
+
+    const tujuanEl = document.getElementById("pickerTujuan");
+    const tujuanLabel = findTujuanLabelEl();
+    if (tujuanEl) {
+      tujuanEl.required = !schema.tujuanOptional;
+      tujuanEl.placeholder = schema.tujuanPlaceholder;
+    }
+    if (tujuanLabel) {
+      tujuanLabel.textContent = schema.tujuanLabel;
+    }
   }
 
   function applyMasukPreviewZoom() {
@@ -366,6 +511,8 @@
     if (!modal) return;
     pickerInitialized = true;
 
+    ensureSuratTugasFieldsInDom();
+
     const jenisCfg = {
       selectId: "pickerJenisSurat",
       listId: "pickerJenisSuratList",
@@ -398,7 +545,11 @@
     });
 
     document.getElementById("pickerJenisSurat")?.addEventListener("change", function () {
+      snapshotDraftForJenis(activeSchemaJenis);
+      const nextJenis = normalizeJenisSurat(document.getElementById("pickerJenisSurat")?.value);
       renderSelectList(jenisCfg);
+      applyJenisSuratSchema(nextJenis);
+      restoreDraftForJenis(nextJenis);
       syncPickerPrefix();
       syncPickerJudulVisibility();
       schedulePreviewNomorSurat();
@@ -443,11 +594,25 @@
       if (!callApi || !token) return;
 
       const jenisSurat = normalizeJenisSurat(document.getElementById("pickerJenisSurat")?.value);
+      const schema = JENIS_SCHEMA[jenisSurat] || JENIS_SCHEMA["Surat Keluar"];
       const formatTemplate = normalizeFormatTemplate(document.getElementById("pickerFormatTemplate")?.value);
       const tanggalSurat = String(document.getElementById("pickerTanggalSurat")?.value || "").trim();
       const typedKode = String(document.getElementById("pickerKodeInput")?.value || "").trim();
       const kodeKlasifikasi = String(document.getElementById("pickerKodeKlasifikasi")?.value || "").trim() || (typedKode.split("—")[0] || typedKode).trim();
       const judulVisible = formatTemplate === "JUDUL_TENGAH" || jenisSurat === "Surat Keputusan";
+
+      const tanggalBerangkat = schema.showTugasFields
+        ? String(document.getElementById("pickerTanggalBerangkat")?.value || "").trim()
+        : "";
+      const tanggalKembali = schema.showTugasFields
+        ? String(document.getElementById("pickerTanggalKembali")?.value || "").trim()
+        : "";
+      const yangDitugaskan = schema.showTugasFields
+        ? String(document.getElementById("pickerYangDitugaskan")?.value || "").trim()
+        : "";
+      const lokasiTugas = schema.showTugasFields
+        ? String(document.getElementById("pickerLokasiTugas")?.value || "").trim()
+        : "";
 
       const payload = {
         jenisSurat: jenisSurat,
@@ -458,11 +623,20 @@
         judulSurat: judulVisible ? String(document.getElementById("pickerJudulSurat")?.value || "").trim() : "",
         perihal: String(document.getElementById("pickerPerihal")?.value || "").trim(),
         tujuan: String(document.getElementById("pickerTujuan")?.value || "").trim(),
-        tempatSurat: String(document.getElementById("pickerTempatSurat")?.value || "").trim()
+        tempatSurat: String(document.getElementById("pickerTempatSurat")?.value || "").trim(),
+        tanggalBerangkat: tanggalBerangkat,
+        tanggalKembali: tanggalKembali,
+        yangDitugaskan: yangDitugaskan,
+        lokasiTugas: lokasiTugas
       };
 
       if (!payload.kodeKlasifikasi || !payload.tanggalSurat || !payload.perihal) {
         setPickerStatus("Tanggal surat, kode klasifikasi, dan perihal wajib diisi.", "error");
+        return;
+      }
+
+      if (schema.showTugasFields && tanggalBerangkat && tanggalKembali && tanggalKembali < tanggalBerangkat) {
+        setPickerStatus("Tanggal kembali tidak boleh lebih awal dari tanggal berangkat.", "error");
         return;
       }
 
@@ -534,6 +708,8 @@
       options: FORMAT_TEMPLATE_OPTIONS
     });
 
+    applyJenisSuratSchema(jenis);
+    restoreDraftForJenis(jenis);
     syncPickerPrefix();
     syncPickerJudulVisibility();
     openModalById("suratPickerModal");
