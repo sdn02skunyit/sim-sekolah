@@ -158,6 +158,11 @@
   white-space: normal;
   line-height: 1.25;
   font-weight: 700;
+  padding: 9px 10px;
+}
+
+.agenda-table thead th:has(.agenda-sort-btn) {
+  padding: 0;
 }
 
 .agenda-table thead th:last-child {
@@ -196,6 +201,7 @@
   border-bottom: 2px solid #cbd5e1 !important;
   border-left: 1px solid rgba(255, 255, 255, 0.45) !important;
   border-right: 1px solid rgba(255, 255, 255, 0.45) !important;
+  padding: 0 !important;
 }
 
 .agenda-th-center,
@@ -204,13 +210,18 @@
   justify-content: center !important;
 }
 
+.agenda-th-static {
+  cursor: default;
+  user-select: none;
+}
+
 .agenda-sort-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
   width: 100%;
-  padding: 0;
+  padding: 9px 10px;
   border: none;
   background: transparent;
   color: inherit;
@@ -223,6 +234,7 @@
 }
 
 .agenda-sort-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
   color: #fde047;
 }
 
@@ -231,26 +243,19 @@
   text-align: center;
 }
 
-/* SVG garis tipis murni tanpa fill/outline ganda */
+/* Chevron atas-bawah tipis ala Persuratan, diadaptasi ke kontras header Navy/Emas */
 .agenda-sort-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 11px;
-  height: 13px;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgba(255, 255, 255, 0.72);
 }
 
-.agenda-sort-icon svg {
+.agenda-sort-svg {
   width: 11px;
-  height: 13px;
+  height: 12px;
   display: block;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.35;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .agenda-sort-btn.is-sorted .agenda-sort-icon {
