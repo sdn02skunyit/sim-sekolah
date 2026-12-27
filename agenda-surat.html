@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda Surat - SIM Administrasi Sekolah</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/persuratan.css">
+  <link rel="stylesheet" href="assets/css/agenda-surat.css">
+</head>
+<body>
+  <main class="portal-main">
+    <div class="dash-shell">
+      <div class="card-box">
+        <header class="sdn-header">
+          <div class="sdn-brand">
+            <img src="assets/img/logo-sdn02.png" alt="Logo SD Negeri 02 Sungai Kunyit" class="sdn-logo">
+            <div>
+              <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+              <h1 class="sdn-title">Buku Agenda Surat</h1>
+              <p class="sdn-subtitle">Rekapitulasi Surat Keluar, Surat Tugas, Surat Keputusan, dan Surat Masuk</p>
+            </div>
+          </div>
+
+          <div class="dash-session-bar">
+            <div class="surat-header-account">
+              <div id="agendaUserAvatar" class="surat-header-avatar" aria-hidden="true">
+                <span id="agendaUserInitials" class="surat-header-avatar-fallback">PT</span>
+              </div>
+              <div class="dash-profile-meta">
+                <span id="agendaUserName" class="dash-profile-name">Memuat...</span>
+                <span id="agendaUserMeta" class="dash-profile-sub">PTK</span>
+              </div>
+            </div>
+            <button type="button" id="btnLogout" class="btn-gold-sm">Keluar</button>
+          </div>
+        </header>
+
+        <div class="dash-content">
+          <div class="surat-toolbar agenda-no-print">
+            <nav class="surat-breadcrumb" aria-label="Breadcrumb">
+              <a href="dashboard.html" class="surat-back-pill">&larr; Dashboard</a>
+              <span>/</span>
+              <a href="persuratan.html">Administrasi &amp; Surat</a>
+              <span>/</span>
+              <span>Agenda Surat</span>
+            </nav>
+            <div class="surat-sync-group">
+              <div class="sync-status">
+                <span class="rw-spinner" id="agendaSpinner"></span>
+                <span id="agendaSyncText">Menyiapkan agenda...</span>
+              </div>
+              <button
+                type="button"
+                id="btnRefreshAgenda"
+                class="surat-refresh-icon-btn"
+                title="Muat Ulang Agenda"
+                aria-label="Muat Ulang Agenda"
+              >
+                <svg class="portal-spin-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.32M4 12a8 8 0 0 1 13.66-5.66L20 8.68" stroke="#172554" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M4 20v-4.68h4.68M20 4v4.68h-4.68" stroke="#ca8a04" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="agenda-tabs agenda-no-print" role="tablist" aria-label="Kategori Agenda Surat">
+            <button type="button" class="agenda-tab-btn is-active" role="tab" aria-selected="true" data-tab="SURAT_KELUAR">
+              <span>Surat Keluar</span>
+              <span class="agenda-tab-count" id="countTabKeluar">0</span>
+            </button>
+            <button type="button" class="agenda-tab-btn" role="tab" aria-selected="false" data-tab="SURAT_TUGAS">
+              <span>Surat Tugas</span>
+              <span class="agenda-tab-count" id="countTabTugas">0</span>
+            </button>
+            <button type="button" class="agenda-tab-btn" role="tab" aria-selected="false" data-tab="SURAT_KEPUTUSAN">
+              <span>Surat Keputusan</span>
+              <span class="agenda-tab-count" id="countTabSk">0</span>
+            </button>
+            <button type="button" class="agenda-tab-btn" role="tab" aria-selected="false" data-tab="SURAT_MASUK">
+              <span>Surat Masuk</span>
+              <span class="agenda-tab-count" id="countTabMasuk">0</span>
+            </button>
+          </div>
+
+          <div class="surat-actions-bar agenda-actions-bar agenda-no-print">
+            <div class="agenda-actions-left">
+              <a href="persuratan.html" class="account-btn surat-action-link">Kembali ke Arsip Surat</a>
+              <a href="kode-surat.html" class="account-btn surat-action-link">Kode Surat</a>
+              <span id="agendaFeedback" class="surat-feedback-inline" role="status" aria-live="polite"></span>
+            </div>
+            <div class="agenda-export-group">
+              <button type="button" id="btnPrintAgenda" class="btn-agenda-print">Cetak Agenda</button>
+              <button type="button" id="btnExcelAgenda" class="btn-agenda-excel">Unduh Excel</button>
+            </div>
+          </div>
+
+          <div class="agenda-filter-bar agenda-no-print">
+            <input id="filterTahunAgenda" type="number" min="2000" max="2099" class="surat-control" placeholder="Tahun (mis. 2026)" aria-label="Filter tahun agenda">
+            <input id="filterCariAgenda" type="search" class="surat-control" placeholder="Cari nomor surat, perihal, pengirim/tujuan, atau kode arsip..." aria-label="Cari agenda surat">
+          </div>
+
+          <div class="agenda-print-header">
+            <div class="agenda-print-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+            <div class="agenda-print-title" id="agendaPrintTitle">BUKU AGENDA SURAT KELUAR</div>
+            <div class="agenda-print-meta" id="agendaPrintMeta">Tahun: -</div>
+          </div>
+
+          <div class="surat-table-wrap">
+            <table class="surat-table agenda-table" id="agendaSuratTable">
+              <thead id="agendaSuratHead"></thead>
+              <tbody id="agendaSuratBody">
+                <tr>
+                  <td colspan="10">
+                    <div class="rw-table-loading-box">
+                      <div class="rw-dual-spinner"></div>
+                      <div class="rw-table-loading-title">Memuat buku agenda surat...</div>
+                      <div class="rw-table-loading-sub">Menyiapkan data dan kolom sesuai kategori aktif</div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="surat-pagination-bar agenda-no-print">
+            <div class="surat-pagination-info" id="agendaPaginationInfo">0 data</div>
+            <div class="surat-pagination-controls">
+              <label for="agendaPageSizeSelect" class="surat-page-size-label">Baris:</label>
+              <select id="agendaPageSizeSelect" class="surat-page-size-select" aria-label="Jumlah baris per halaman">
+                <option value="20" selected>20</option>
+                <option value="30">30</option>
+                <option value="50">50</option>
+                <option value="70">70</option>
+                <option value="100">100</option>
+                <option value="150">150</option>
+                <option value="500">500</option>
+                <option value="ALL">Semua</option>
+              </select>
+              <button type="button" id="btnAgendaPrevPage" class="surat-link-btn" disabled>&larr; Prev</button>
+              <span id="agendaPageIndicator" class="surat-page-indicator">Hal. 1 / 1</span>
+              <button type="button" id="btnAgendaNextPage" class="surat-link-btn" disabled>Next &rarr;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal Lembar Disposisi (khusus Surat Masuk) -->
+  <div id="disposisiModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="disposisiModalTitle">
+    <div class="account-modal-card agenda-disposisi-card">
+      <div class="account-modal-header">
+        <div>
+          <h2 id="disposisiModalTitle">Lembar Disposisi Surat Masuk</h2>
+          <p class="account-modal-sub">Data diambil otomatis dari baris agenda. Tombol cetak membuka tampilan siap print tanpa menyimpan file.</p>
+        </div>
+        <button type="button" id="btnCloseDisposisiModal" class="account-modal-close" aria-label="Tutup modal disposisi">&times;</button>
+      </div>
+
+      <form id="formDisposisi" class="account-modal-body">
+        <div class="surat-form-grid">
+          <div class="surat-field">
+            <label for="dispKodeArsip">Kode Arsip</label>
+            <input id="dispKodeArsip" type="text" class="surat-control" readonly>
+          </div>
+          <div class="surat-field">
+            <label for="dispTanggalTerima">Tanggal Terima</label>
+            <input id="dispTanggalTerima" type="text" class="surat-control" readonly>
+          </div>
+          <div class="surat-field">
+            <label for="dispNoSurat">Nomor Surat</label>
+            <input id="dispNoSurat" type="text" class="surat-control" readonly>
+          </div>
+          <div class="surat-field">
+            <label for="dispTanggalSurat">Tanggal Surat</label>
+            <input id="dispTanggalSurat" type="text" class="surat-control" readonly>
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="dispPengirim">Surat Dari / Pengirim</label>
+            <input id="dispPengirim" type="text" class="surat-control" readonly>
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="dispPerihal">Perihal</label>
+            <textarea id="dispPerihal" class="surat-control surat-textarea" readonly></textarea>
+          </div>
+          <div class="surat-field">
+            <label for="dispDiteruskan">Diteruskan Kepada</label>
+            <input id="dispDiteruskan" type="text" class="surat-control">
+          </div>
+          <div class="surat-field">
+            <label for="dispSifat">Sifat Surat</label>
+            <select id="dispSifat" class="surat-control">
+              <option value="Biasa">Biasa</option>
+              <option value="Penting">Penting</option>
+              <option value="Segera">Segera</option>
+              <option value="Sangat Segera">Sangat Segera</option>
+              <option value="Rahasia">Rahasia</option>
+            </select>
+          </div>
+          <div class="surat-field surat-field--full">
+            <label for="dispInstruksi">Isi Disposisi / Catatan Tindak Lanjut</label>
+            <textarea id="dispInstruksi" class="surat-control surat-textarea" placeholder="Tulis arahan atau catatan disposisi kepala sekolah..."></textarea>
+          </div>
+        </div>
+
+        <div class="account-modal-actions surat-actions-sticky">
+          <button type="button" id="btnBatalDisposisi" class="account-btn">Batal</button>
+          <button type="submit" id="btnCetakDisposisi" class="btn-agenda-print">Siap Cetak Disposisi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="portalFooter"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/footer.js"></script>
+  <script src="assets/js/agenda-surat.js"></script>
+</body>
+</html>
