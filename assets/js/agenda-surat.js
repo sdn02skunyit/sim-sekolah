@@ -282,10 +282,6 @@
         return String(row.Lokasi_Tugas || row.lokasiTugas || "");
       case "kode_arsip":
         return buildKodeArsip(row, idx + 1);
-      case "audit_oleh": {
-        const pair = getAuditPair(row);
-        return pair.createdShort + "|" + (pair.isDifferent ? pair.updatedShort : pair.createdShort);
-      }
       default:
         return idx;
     }
@@ -378,39 +374,30 @@
   function buildSortIconSvg(isSorted, dir) {
     const svgNS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("viewBox", "0 0 12 14");
+    svg.setAttribute("class", "agenda-sort-svg");
+    svg.setAttribute("width", "11");
+    svg.setAttribute("height", "12");
+    svg.setAttribute("viewBox", "0 0 12 12");
+    svg.setAttribute("fill", "none");
     svg.setAttribute("aria-hidden", "true");
 
-    const addLine = function (x1, y1, x2, y2) {
-      const line = document.createElementNS(svgNS, "line");
-      line.setAttribute("x1", String(x1));
-      line.setAttribute("y1", String(y1));
-      line.setAttribute("x2", String(x2));
-      line.setAttribute("y2", String(y2));
-      svg.appendChild(line);
+    const stroke = isSorted ? "#fde047" : "currentColor";
+    const opUp = isSorted && dir === "desc" ? "0.38" : "1";
+    const opDn = isSorted && dir === "asc" ? "0.38" : "1";
+
+    const addChevron = function (d, opacity) {
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("stroke", stroke);
+      path.setAttribute("stroke-width", "1.5");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
+      path.setAttribute("opacity", opacity);
+      svg.appendChild(path);
     };
 
-    if (!isSorted) {
-      // Panah atas-bawah tipis murni (stroke saja, tanpa fill/outline ganda)
-      addLine(3.2, 2.5, 3.2, 11.5);
-      addLine(3.2, 2.5, 1.5, 4.4);
-      addLine(3.2, 2.5, 4.9, 4.4);
-
-      addLine(8.8, 11.5, 8.8, 2.5);
-      addLine(8.8, 11.5, 7.1, 9.6);
-      addLine(8.8, 11.5, 10.5, 9.6);
-      return svg;
-    }
-
-    if (dir === "asc") {
-      addLine(6, 2.2, 6, 11.8);
-      addLine(6, 2.2, 3.2, 5.2);
-      addLine(6, 2.2, 8.8, 5.2);
-    } else {
-      addLine(6, 11.8, 6, 2.2);
-      addLine(6, 11.8, 3.2, 8.8);
-      addLine(6, 11.8, 8.8, 8.8);
-    }
+    addChevron("M3.5 4.5L6 2L8.5 4.5", opUp);
+    addChevron("M3.5 7.5L6 10L8.5 7.5", opDn);
     return svg;
   }
 
@@ -430,6 +417,7 @@
     const lines = Array.isArray(labelOrLines) ? labelOrLines : [String(labelOrLines || "")];
 
     if (!sortKey) {
+      th.classList.add("agenda-th-static");
       renderLabelLines(th, lines);
       return th;
     }
@@ -488,7 +476,7 @@
       tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2, className: "agenda-col-date agenda-th-center" }));
       tr1.appendChild(makeSortableTh("Tujuan", "tujuan", { rowSpan: 2, className: "agenda-col-flex" }));
       tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2, className: "agenda-col-flex agenda-col-perihal" }));
-      tr1.appendChild(makeSortableTh(auditLabel, "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh(auditLabel, null, { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
       tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Status", null, { className: "agenda-col-status-sub agenda-no-print" }));
@@ -501,7 +489,7 @@
       tr1.appendChild(makeSortableTh("Tanggal", null, { colSpan: 2, className: "agenda-th-center" }));
       tr1.appendChild(makeSortableTh("Yang Ditugaskan", "yang_ditugaskan", { rowSpan: 2, className: "agenda-col-flex" }));
       tr1.appendChild(makeSortableTh("Lokasi Tugas", "lokasi_tugas", { rowSpan: 2, className: "agenda-col-flex" }));
-      tr1.appendChild(makeSortableTh(auditLabel, "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh(auditLabel, null, { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
       tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Berangkat", "tanggal_berangkat", { className: "agenda-col-sub agenda-col-date agenda-th-center" }));
@@ -513,7 +501,7 @@
       tr1.appendChild(makeSortableTh("Nomor Surat", "nomor_surat", { rowSpan: 2, className: "agenda-col-nowrap" }));
       tr1.appendChild(makeSortableTh("Tanggal Surat", "tanggal_surat", { rowSpan: 2, className: "agenda-col-date agenda-th-center" }));
       tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2, className: "agenda-col-flex agenda-col-perihal" }));
-      tr1.appendChild(makeSortableTh(auditLabel, "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh(auditLabel, null, { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
       tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Status", null, { className: "agenda-col-status-sub agenda-no-print" }));
@@ -526,7 +514,7 @@
       tr1.appendChild(makeSortableTh("Pengirim", "pengirim", { rowSpan: 2, className: "agenda-col-flex" }));
       tr1.appendChild(makeSortableTh("Perihal", "perihal", { rowSpan: 2, className: "agenda-col-flex agenda-col-perihal" }));
       tr1.appendChild(makeSortableTh("Kode Arsip", "kode_arsip", { rowSpan: 2, className: "agenda-col-nowrap" }));
-      tr1.appendChild(makeSortableTh(auditLabel, "audit_oleh", { rowSpan: 2, className: "agenda-col-audit" }));
+      tr1.appendChild(makeSortableTh(auditLabel, null, { rowSpan: 2, className: "agenda-col-audit" }));
       tr1.appendChild(makeGapTh());
       tr1.appendChild(makeSortableTh("Aksi", null, { colSpan: 2, className: "agenda-th-center agenda-no-print" }));
       tr2.appendChild(makeSortableTh("Status", null, { className: "agenda-col-status-sub agenda-no-print" }));
