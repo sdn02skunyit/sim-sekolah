@@ -1,69 +1,77 @@
 (function () {
-  const ACTIVE_SURAT_KEY = "portal_active_surat";
-  const DRAFT_PREFIX = "portal_surat_draft_";
-  const FREE_DRAFT_SESSION_KEY = "portal_editor_free_draft_key";
-  const AUTOSAVE_DELAY_MS = 600;
+  const JENIS_SURAT_OPTIONS = ["Surat Keluar", "Surat Tugas", "Surat Keputusan"];
+  const FORMAT_TEMPLATE_OPTIONS = [
+    { value: "STANDAR", label: "Surat Standar" },
+    { value: "JUDUL_TENGAH", label: "Surat Judul Tengah" }
+  ];
+  const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
+  const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
 
-  let autosaveTimer = null;
-  let savedSelectionRange = null;
-  let activeDraftKey = "";
-  let isFinalizingDoc = false;
-
-  let currentDocInfo = {
-    idSurat: "",
-    noSuratResmi: "",
-    namaFile: "",
-    fileId: "",
-    fileUrl: "",
-    statusSurat: "Draft",
-    jenisSurat: "Surat Keluar",
-    formatTemplate: "STANDAR",
-    judulSurat: "",
-    perihal: "",
-    tujuan: "",
-    tempatSurat: "Sungai Kunyit",
-    tanggalSurat: "",
-    tanggalBerangkat: "",
-    tanggalKembali: "",
-    yangDitugaskan: "",
-    lokasiTugas: "",
-    namaKepsek: "",
-    nipKepsek: "",
-    bodyHtml: "",
-    paperSize: "A4",
-    fontName: "Times New Roman, Times, serif",
-    fontSize: "3",
-    updatedAt: ""
-  };
-
-  function getCurrentUser() {
-    if (window.PortalAuth && typeof window.PortalAuth.getUser === "function") {
-      return window.PortalAuth.getUser() || {};
-    }
-    return {};
-  }
-
-  function getToken() {
-    if (window.PortalAuth && typeof window.PortalAuth.getToken === "function") {
-      return window.PortalAuth.getToken() || "";
-    }
-    return "";
-  }
+  let currentDoc = null;
+  let isDirty = false;
+  let isSyncingDoc = false;
+  let lastSavedText = "Belum ada perubahan";
+  let masterPihakMemoryCache = null;
+  let masterPihakLoadingPromise = null;
+  const comboPortalAnchors = new Map();
 
   function pad2(n) {
     return String(n).padStart(2, "0");
   }
 
-  function todayIso() {
-    const d = new Date();
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  function formatDateId(value, opts) {
+    const options = opts || {};
+    const emptyText = options.emptyText !== undefined ? options.emptyText : "-";
+    const includeTime = Boolean(options.includeTime);
+    const raw = String(value === null || value === undefined ? "" : value).trim();
+    if (!raw || raw === "-") return emptyText;
+
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
+    if (m) {
+      const dateStr = pad2(m[3]) + "/" + pad2(m[2]) + "/" + m[1];
+      if (includeTime && m[4]) return dateStr + " " + m[4];
+      return dateStr;
+    }
+
+    m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
+    if (m) {
+      const dateStr = pad2(m[1]) + "/" + pad2(m[2]) + "/" + m[3];
+      if (includeTime && m[4]) return dateStr + " " + m[4];
+      return dateStr;
+    }
+
+    const d = value instanceof Date ? value : new Date(raw);
+    if (!Number.isNaN(d.getTime())) {
+      const dateStr = pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
+      if (includeTime) {
+        const hasTime = /\d{1,2}:\d{2}/.test(raw) || value instanceof Date;
+        if (hasTime) {
+          return dateStr + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+        }
+      }
+      return dateStr;
+    }
+
+    return raw;
+  }
+
+  function normalizeJenisSurat(v) {
+    const raw = String(v || "").trim().toLowerCase();
+    if (raw.includes("tugas") || raw === "st") return "Surat Tugas";
+    if (raw.includes("keputusan") || raw === "sk") return "Surat Keputusan";
+    return "Surat Keluar";
   }
 
   function normalizeFormatTemplate(v) {
     const raw = String(v || "").trim().toUpperCase();
-    if (raw === "STANDAR" || raw === "SURAT_STANDAR" || raw === "STANDARD") return "STANDAR";
-    if (raw === "JUDUL_TENGAH" || raw === "JUDUL-TENGAH") return "JUDUL_TENGAH";
-    return "STANDAR";
+    return (raw === "STANDAR" || raw === "SURAT_STANDAR" || raw === "STANDARD") ? "STANDAR" : "JUDUL_TENGAH";
+  }
+
+  function getDefaultPrefixByJenis(jenis) {
+    const norm = normalizeJenisSurat(jenis);
+    if (norm === "Surat Tugas") return "ST";
+    if (norm === "Surat Keputusan") return "SK";
+    return "SKL";
   }
 
   function buildGoogleDocsUrl(fileId) {
@@ -72,785 +80,784 @@
     return "https://docs.google.com/document/d/" + encodeURIComponent(cleanId) + "/edit";
   }
 
-  function formatDateId(raw) {
-    const s = String(raw || "").trim();
-    if (!s) return "-";
-    const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (!m) return s;
-    const months = [
-      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-    ];
-    const idx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
-    return parseInt(m[3], 10) + " " + months[idx] + " " + m[1];
-  }
-
-  function escapeHtml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;")
-      .replace(/`/g, "&#96;");
-  }
-
-  function setSyncStatus(text, options) {
-    const opts = options || {};
-    const textEl = document.getElementById("editorSyncText");
-    const spinnerEl = document.getElementById("editorSpinner");
-
-    if (textEl && typeof text === "string") {
-      textEl.textContent = text;
+  function getApiCaller() {
+    if (window.PortalApi && typeof window.PortalApi.callModule === "function") {
+      return window.PortalApi.callModule.bind(window.PortalApi);
     }
-    if (spinnerEl) {
-      spinnerEl.classList.toggle("hidden", opts.spinner === false);
+    if (window.PortalApi && typeof window.PortalApi.post === "function") {
+      return function (action, token, payload) {
+        return window.PortalApi.post({ action: action, token: token, payload: payload });
+      };
+    }
+    return null;
+  }
+
+  function getToken() {
+    return window.PortalAuth && typeof window.PortalAuth.getToken === "function"
+      ? window.PortalAuth.getToken() || ""
+      : "";
+  }
+
+  function getUser() {
+    return window.PortalAuth && typeof window.PortalAuth.getUser === "function"
+      ? window.PortalAuth.getUser() || {}
+      : {};
+  }
+
+  function positionComboListFixed(listEl, anchorEl) {
+    if (!listEl || !anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const viewportH = window.innerHeight || document.documentElement.clientHeight || 800;
+    const gap = 4;
+    const spaceBelow = viewportH - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+    const maxH = Math.max(120, Math.min(240, openUp ? spaceAbove : spaceBelow));
+
+    listEl.style.position = "fixed";
+    listEl.style.left = Math.max(8, rect.left) + "px";
+    listEl.style.right = "auto";
+    listEl.style.width = Math.max(160, rect.width) + "px";
+    listEl.style.maxHeight = maxH + "px";
+    listEl.style.zIndex = "99999";
+
+    if (openUp) {
+      listEl.style.top = "auto";
+      listEl.style.bottom = Math.max(8, viewportH - rect.top + gap) + "px";
+    } else {
+      listEl.style.bottom = "auto";
+      listEl.style.top = Math.max(8, rect.bottom + gap) + "px";
     }
   }
 
-  function setEditorStatus(message, state) {
-    const box = document.getElementById("editorStatusBox");
-    if (!box) return;
-
-    box.textContent = message;
-    box.classList.remove("is-error", "is-success");
-    if (state === "error") box.classList.add("is-error");
-    if (state === "success") box.classList.add("is-success");
+  function portalComboList(listEl) {
+    if (!listEl) return;
+    let anchor = comboPortalAnchors.get(listEl);
+    if (!anchor) {
+      const parent = listEl.parentNode;
+      if (!parent) return;
+      const anchorEl =
+        parent.querySelector(".surat-select-trigger, .surat-combo-input, input") || parent;
+      anchor = { parent: parent, nextSibling: listEl.nextSibling, anchorEl: anchorEl };
+      comboPortalAnchors.set(listEl, anchor);
+    }
+    if (listEl.parentNode !== document.body) {
+      document.body.appendChild(listEl);
+    }
+    positionComboListFixed(listEl, anchor.anchorEl);
   }
 
-  function resolveDraftStorageKey() {
-    const docKey =
-      currentDocInfo.idSurat ||
-      currentDocInfo.fileId ||
-      currentDocInfo.noSuratResmi;
-
-    if (docKey) {
-      return DRAFT_PREFIX + encodeURIComponent(String(docKey).trim());
-    }
-
-    let freeKey = "";
-    try {
-      freeKey = String(sessionStorage.getItem(FREE_DRAFT_SESSION_KEY) || "").trim();
-      if (!freeKey) {
-        freeKey = "free_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
-        sessionStorage.setItem(FREE_DRAFT_SESSION_KEY, freeKey);
+  function unportalComboList(listEl) {
+    if (!listEl) return;
+    const anchor = comboPortalAnchors.get(listEl);
+    if (anchor && anchor.parent && listEl.parentNode === document.body) {
+      if (anchor.nextSibling && anchor.nextSibling.parentNode === anchor.parent) {
+        anchor.parent.insertBefore(listEl, anchor.nextSibling);
+      } else {
+        anchor.parent.appendChild(listEl);
       }
-    } catch (e) {
-      freeKey = "free_session";
     }
-    return DRAFT_PREFIX + freeKey;
+    listEl.style.position = "";
+    listEl.style.left = "";
+    listEl.style.right = "";
+    listEl.style.top = "";
+    listEl.style.bottom = "";
+    listEl.style.width = "";
+    listEl.style.maxHeight = "";
+    listEl.style.zIndex = "";
   }
 
-  function readStoredDraft() {
+  function setComboWrapOpenState(listEl, isOpen) {
+    const anchor = comboPortalAnchors.get(listEl);
+    const wrap = (anchor && anchor.parent && anchor.parent.closest)
+      ? anchor.parent.closest(".surat-combo-wrap, .surat-select-wrap")
+      : listEl?.closest(".surat-combo-wrap, .surat-select-wrap");
+
+    if (isOpen) {
+      if (wrap) wrap.setAttribute("data-combo-open", "true");
+      portalComboList(listEl);
+    } else {
+      if (wrap) wrap.removeAttribute("data-combo-open");
+      unportalComboList(listEl);
+    }
+  }
+
+  function setStatus(msg, isError) {
+    const el = document.getElementById("editorStatusMsg");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function renderSaveMeta() {
+    const el = document.getElementById("editorSaveMeta");
+    if (!el) return;
+    const docState = currentDoc && currentDoc.fileId ? "Docs: OK" : "Docs: Pending";
+    el.textContent = (isDirty ? "Ada perubahan belum disimpan" : lastSavedText) + " • " + docState;
+    el.classList.toggle("is-dirty", isDirty);
+  }
+
+  function markDirty() {
+    isDirty = true;
+    renderSaveMeta();
+  }
+
+  function getEditorBodyPlainText() {
+    const body = document.getElementById("suratBodyEditor");
+    if (!body) return "";
+    return String(body.innerText || body.textContent || "").trim();
+  }
+
+  function readSessionMasterPihakCache() {
+    const now = Date.now();
+    if (masterPihakMemoryCache && masterPihakMemoryCache.expiresAt > now) {
+      return masterPihakMemoryCache.items;
+    }
     try {
-      const raw = localStorage.getItem(activeDraftKey);
+      const raw = sessionStorage.getItem(MASTER_PIHAK_STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") return parsed;
-      return { bodyHtml: String(raw) };
+      if (!parsed || !Array.isArray(parsed.items) || Number(parsed.expiresAt || 0) <= now) {
+        sessionStorage.removeItem(MASTER_PIHAK_STORAGE_KEY);
+        return null;
+      }
+      masterPihakMemoryCache = parsed;
+      return parsed.items;
     } catch (e) {
       return null;
     }
   }
 
-  function buildDefaultBodyHtml(info) {
-    const jenis = String(info.jenisSurat || "Surat Keluar");
-    const perihal = escapeHtml(info.perihal || "hal tersebut");
-    const tujuan = escapeHtml(info.tujuan || "Bapak/Ibu/Saudara");
-
-    if (jenis === "Surat Tugas") {
-      const orang = escapeHtml(info.yangDitugaskan || "1. Nama Pegawai — NIP/Jabatan");
-      const lokasi = escapeHtml(info.lokasiTugas || "Tempat pelaksanaan tugas");
-      const brg = escapeHtml(formatDateId(info.tanggalBerangkat));
-      const kbl = escapeHtml(formatDateId(info.tanggalKembali));
-      return (
-        "<p>Yang bertanda tangan di bawah ini, Kepala SD Negeri 02 Sungai Kunyit, menugaskan kepada:</p>" +
-        "<table>" +
-        "<thead><tr><th style=\"width:44px\">No.</th><th>Nama / Jabatan</th><th>Keterangan</th></tr></thead>" +
-        "<tbody><tr><td>1</td><td>" + orang + "</td><td>Melaksanakan tugas</td></tr></tbody>" +
-        "</table>" +
-        "<p>Untuk melaksanakan tugas: <strong>" + perihal + "</strong>, yang akan dilaksanakan pada tanggal <strong>" + brg + "</strong> s.d. <strong>" + kbl + "</strong> di <strong>" + lokasi + "</strong>.</p>" +
-        "<p>Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab dan melaporkan hasilnya setelah selesai.</p>"
-      );
-    }
-
-    if (jenis === "Surat Keputusan") {
-      return (
-        "<p><strong>Menimbang:</strong> bahwa dalam rangka kelancaran administrasi dan kegiatan di SD Negeri 02 Sungai Kunyit, perlu ditetapkan keputusan tentang " + perihal + ".</p>" +
-        "<p><strong>Mengingat:</strong> ketentuan peraturan perundang-undangan yang berlaku di bidang pendidikan dasar.</p>" +
-        "<p style=\"text-align:center\"><strong>MEMUTUSKAN:</strong></p>" +
-        "<p><strong>Menetapkan:</strong> Keputusan Kepala SD Negeri 02 Sungai Kunyit tentang " + perihal + " sebagaimana terlampir/tercantum dalam diktum berikut.</p>"
-      );
-    }
-
-    return (
-      "<p>Dengan hormat,</p>" +
-      "<p>Sehubungan dengan " + perihal + ", kami sampaikan kepada " + tujuan + " untuk dapat diperhatikan dan ditindaklanjuti sebagaimana mestinya.</p>" +
-      "<p>Atas perhatian dan kerja sama yang baik, kami ucapkan terima kasih.</p>"
-    );
+  function writeSessionMasterPihakCache(items) {
+    const payload = {
+      items: Array.isArray(items) ? items : [],
+      expiresAt: Date.now() + MASTER_PIHAK_TTL_MS
+    };
+    masterPihakMemoryCache = payload;
+    try {
+      sessionStorage.setItem(MASTER_PIHAK_STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {}
   }
 
-  function loadSuratContext() {
-    let stored = {};
-    try {
-      const raw = sessionStorage.getItem(ACTIVE_SURAT_KEY);
-      if (raw) stored = JSON.parse(raw) || {};
-    } catch (e) {
-      stored = {};
+  function normalizePihakItem(raw) {
+    const it = raw || {};
+    const idEntitas = String(it.idEntitas || it.ID_Entitas || "").trim();
+    const kategori = String(it.kategori || it.Kategori || "UMUM").trim().toUpperCase();
+    const namaResmi = String(it.namaResmi || it.Nama_Resmi || "").trim();
+    const singkatanResmi = String(it.singkatanResmi || it.Singkatan_Resmi || "").trim();
+    const modeTampilRaw = String(it.modeTampil || it.Mode_Tampil || "").trim();
+    const modeTampil = /^singkatan/i.test(modeTampilRaw) ? "Singkatan_Resmi" : "Nama_Resmi";
+    const labelTampil = String(
+      it.labelTampil ||
+      (modeTampil === "Singkatan_Resmi" ? (singkatanResmi || namaResmi) : (namaResmi || singkatanResmi))
+    ).trim();
+    const searchText = String(
+      it.searchText ||
+      [idEntitas, kategori, namaResmi, singkatanResmi, labelTampil].filter(Boolean).join(" ")
+    ).toLowerCase();
+
+    return {
+      idEntitas: idEntitas,
+      kategori: kategori,
+      namaResmi: namaResmi || singkatanResmi,
+      singkatanResmi: singkatanResmi,
+      modeTampil: modeTampil,
+      labelTampil: labelTampil,
+      searchText: searchText
+    };
+  }
+
+  async function loadMasterPihakTujuan(opts) {
+    const forceRefresh = Boolean(opts && opts.forceRefresh);
+    if (!forceRefresh) {
+      const cached = readSessionMasterPihakCache();
+      if (cached) return cached;
+    }
+    if (masterPihakLoadingPromise && !forceRefresh) {
+      return masterPihakLoadingPromise;
+    }
+    const callApi = getApiCaller();
+    const token = getToken();
+    if (!callApi || !token) return readSessionMasterPihakCache() || [];
+
+    masterPihakLoadingPromise = (async function () {
+      try {
+        const res = await callApi("getMasterPihakTujuan", token, {
+          payload: { forceRefresh: forceRefresh }
+        });
+        const list = Array.isArray(res && res.data) ? res.data.map(normalizePihakItem) : [];
+        writeSessionMasterPihakCache(list);
+        return list;
+      } catch (e) {
+        return readSessionMasterPihakCache() || [];
+      } finally {
+        masterPihakLoadingPromise = null;
+      }
+    })();
+
+    return masterPihakLoadingPromise;
+  }
+
+  function bindFlexiblePihakCombobox(inputId, categories) {
+    const input = document.getElementById(inputId);
+    if (!input || input.dataset.pihakBound === "true") return;
+    input.dataset.pihakBound = "true";
+
+    const parent = input.parentNode;
+    if (!parent) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "surat-combo-wrap surat-pihak-combo-wrap";
+    wrapper.style.position = "relative";
+    parent.insertBefore(wrapper, input);
+    wrapper.appendChild(input);
+
+    const listEl = document.createElement("ul");
+    listEl.className = "surat-combo-list hidden";
+    listEl.setAttribute("role", "listbox");
+    wrapper.appendChild(listEl);
+
+    const render = function (query) {
+      const items = readSessionMasterPihakCache() || [];
+      const q = String(query || "").trim().toLowerCase();
+      const scoped = items.filter(function (it) {
+        if (!it.labelTampil) return false;
+        if (categories && categories.indexOf(it.kategori) === -1) return false;
+        if (!q) return true;
+        return it.searchText.indexOf(q) !== -1;
+      });
+
+      listEl.textContent = "";
+      if (!scoped.length) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "surat-combo-empty";
+        emptyLi.textContent = q
+          ? "Tidak ada di master — ketikan bebas tetap dipakai."
+          : "Master kosong — ketik manual tetap bisa.";
+        listEl.appendChild(emptyLi);
+        return;
+      }
+
+      scoped.slice(0, 30).forEach(function (it, idx) {
+        const li = document.createElement("li");
+        li.className = "surat-combo-option" + (idx === 0 ? " is-active" : "");
+
+        const main = document.createElement("div");
+        main.textContent = it.labelTampil;
+        li.appendChild(main);
+
+        const metaParts = [];
+        if (it.kategori) metaParts.push(it.kategori);
+        if (it.idEntitas) metaParts.push(it.idEntitas);
+        if (metaParts.length) {
+          const sub = document.createElement("small");
+          sub.className = "surat-combo-sub";
+          sub.textContent = metaParts.join(" • ");
+          li.appendChild(sub);
+        }
+
+        li.addEventListener("mousedown", function (ev) {
+          ev.preventDefault();
+          input.value = it.labelTampil;
+          listEl.classList.add("hidden");
+          setComboWrapOpenState(listEl, false);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        listEl.appendChild(li);
+      });
+    };
+
+    input.setAttribute("autocomplete", "off");
+    input.addEventListener("focus", async function () {
+      closeCustomDropdowns(null);
+      render(input.value);
+      listEl.classList.remove("hidden");
+      setComboWrapOpenState(listEl, true);
+      await loadMasterPihakTujuan({ forceRefresh: false });
+      if (document.activeElement === input) {
+        render(input.value);
+        portalComboList(listEl);
+      }
+    });
+    input.addEventListener("input", function () {
+      render(input.value);
+      listEl.classList.remove("hidden");
+      setComboWrapOpenState(listEl, true);
+    });
+    input.addEventListener("blur", function () {
+      setTimeout(function () {
+        listEl.classList.add("hidden");
+        setComboWrapOpenState(listEl, false);
+      }, 150);
+    });
+  }
+
+  function closeCustomDropdowns(exceptId) {
+    [
+      { list: "editorJenisSuratList", trigger: "editorJenisSuratTrigger" },
+      { list: "editorFormatTemplateList", trigger: "editorFormatTemplateTrigger" }
+    ].forEach(function (cfg) {
+      if (exceptId && cfg.list === exceptId) return;
+      const list = document.getElementById(cfg.list);
+      list?.classList.add("hidden");
+      setComboWrapOpenState(list, false);
+      document.getElementById(cfg.trigger)?.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  function renderSelectDropdown(cfg) {
+    const sel = document.getElementById(cfg.selectId);
+    const list = document.getElementById(cfg.listId);
+    const lbl = document.getElementById(cfg.labelId);
+    if (!sel || !list) return;
+    const active = cfg.options.find(function (o) { return o.value === sel.value; }) || cfg.options[0];
+    if (lbl && active) lbl.textContent = active.label;
+    list.textContent = "";
+    cfg.options.forEach(function (opt) {
+      const li = document.createElement("li");
+      li.className = "surat-combo-option" + (opt.value === sel.value ? " is-active" : "");
+      li.textContent = opt.label;
+      li.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        sel.value = opt.value;
+        renderSelectDropdown(cfg);
+        closeCustomDropdowns(null);
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      list.appendChild(li);
+    });
+  }
+
+  function syncEditorPrefix() {
+    const jenis = normalizeJenisSurat(document.getElementById("editorJenisSurat")?.value);
+    const prefix = getDefaultPrefixByJenis(jenis);
+    const hidden = document.getElementById("editorPrefixFile");
+    const badge = document.getElementById("editorPrefixReadonly");
+    if (hidden) hidden.value = prefix;
+    if (badge) badge.textContent = "Prefix: " + prefix;
+    return prefix;
+  }
+
+  function syncEditorJudulVisibility() {
+    const jenis = normalizeJenisSurat(document.getElementById("editorJenisSurat")?.value);
+    const format = normalizeFormatTemplate(document.getElementById("editorFormatTemplate")?.value);
+    const showJudul = format === "JUDUL_TENGAH" || jenis === "Surat Keputusan";
+    const fieldJudul = document.getElementById("editorFieldJudulSurat");
+    const inputJudul = document.getElementById("editorJudulSurat");
+    if (fieldJudul) fieldJudul.classList.toggle("hidden", !showJudul);
+    if (inputJudul && !showJudul) inputJudul.value = "";
+  }
+
+  function syncEditorTugasVisibility() {
+    const jenis = normalizeJenisSurat(document.getElementById("editorJenisSurat")?.value);
+    const isTugas = jenis === "Surat Tugas";
+    const group = document.getElementById("editorTugasFields");
+    if (group) group.classList.toggle("hidden", !isTugas);
+    ["editorTanggalBerangkat", "editorTanggalKembali", "editorLokasiTugas", "editorYangDitugaskan"].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !isTugas;
+    });
+  }
+
+  function syncGoogleDocsActionUI() {
+    const fileId = String((currentDoc && currentDoc.fileId) || "").trim();
+    const docsUrl = fileId
+      ? (String((currentDoc && currentDoc.fileUrl) || "").trim() || buildGoogleDocsUrl(fileId))
+      : "";
+
+    if (currentDoc) {
+      currentDoc.fileId = fileId;
+      currentDoc.fileUrl = docsUrl;
+      currentDoc.statusDoc = fileId ? "OK" : "Pending";
     }
 
+    const openBtn = document.getElementById("btnOpenInGoogleDocs");
+    if (openBtn) {
+      if (docsUrl) {
+        openBtn.href = docsUrl;
+        openBtn.classList.remove("is-disabled");
+        openBtn.removeAttribute("aria-disabled");
+      } else {
+        openBtn.href = "#";
+        openBtn.classList.add("is-disabled");
+        openBtn.setAttribute("aria-disabled", "true");
+      }
+    }
+
+    const syncBtn = document.getElementById("btnSyncGoogleDocs");
+    if (syncBtn) {
+      syncBtn.disabled = isSyncingDoc;
+      syncBtn.textContent = isSyncingDoc
+        ? "MENYINKRONKAN..."
+        : (fileId ? "Sinkron Ulang Docs" : "Buat / Sinkron Docs");
+    }
+
+    renderSaveMeta();
+  }
+
+  function syncPaperPreview() {
+    const jenis = normalizeJenisSurat(document.getElementById("editorJenisSurat")?.value);
+    const format = normalizeFormatTemplate(document.getElementById("editorFormatTemplate")?.value);
+    const nomor = String(document.getElementById("editorNoSurat")?.value || "").trim() || "-";
+    const tanggal = formatDateId(document.getElementById("editorTanggalSurat")?.value || "", { emptyText: "-" });
+    const tujuan = String(document.getElementById("editorTujuan")?.value || "").trim() || "-";
+    const perihal = String(document.getElementById("editorPerihal")?.value || "").trim() || "-";
+    const judul = String(document.getElementById("editorJudulSurat")?.value || "").trim() || jenis.toUpperCase();
+    const tempat = String(document.getElementById("editorTempatSurat")?.value || "").trim() || "Sungai Kunyit";
+    const tglBerangkat = formatDateId(document.getElementById("editorTanggalBerangkat")?.value || "", { emptyText: "-" });
+    const tglKembali = formatDateId(document.getElementById("editorTanggalKembali")?.value || "", { emptyText: "-" });
+    const lokasiTugas = String(document.getElementById("editorLokasiTugas")?.value || "").trim() || "-";
+    const yangDitugaskan = String(document.getElementById("editorYangDitugaskan")?.value || "").trim() || "-";
+
+    const showJudul = format === "JUDUL_TENGAH" || jenis === "Surat Keputusan";
+    const paperTengah = document.getElementById("paperHeaderTengah");
+    const paperStandar = document.getElementById("paperHeaderStandar");
+    const paperTugas = document.getElementById("paperTugasMeta");
+
+    if (paperTengah) paperTengah.classList.toggle("hidden", !showJudul);
+    if (paperStandar) paperStandar.classList.toggle("hidden", showJudul);
+    if (paperTugas) paperTugas.classList.toggle("hidden", jenis !== "Surat Tugas");
+
+    const setText = function (id, txt) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+
+    setText("paperJudulSurat", judul);
+    setText("paperNoSuratTengah", "Nomor: " + nomor);
+    setText("paperNoSuratStandar", nomor);
+    setText("paperTanggalStandar", tanggal);
+    setText("paperPerihalStandar", perihal);
+    setText("paperTujuanStandar", tujuan);
+    setText("paperRentangTugas", tglBerangkat + " s.d. " + tglKembali);
+    setText("paperLokasiTugas", lokasiTugas);
+    setText("paperYangDitugaskan", yangDitugaskan);
+    setText("paperTempatTanggal", tempat + ", " + tanggal);
+    setText("editorDocTitle", (currentDoc && currentDoc.noSuratResmi) || nomor || "Editor Surat");
+  }
+
+  function applyDocToForm(doc) {
+    currentDoc = Object.assign({}, doc || {});
+    const jenis = normalizeJenisSurat(currentDoc.jenisSurat || currentDoc.Jenis_Surat || "Surat Keluar");
+    const format = normalizeFormatTemplate(
+      currentDoc.formatTemplate || (jenis === "Surat Keputusan" || jenis === "Surat Tugas" ? "JUDUL_TENGAH" : "STANDAR")
+    );
+    const fileId = String(currentDoc.fileId || currentDoc.File_ID || "").trim();
+
+    currentDoc.jenisSurat = jenis;
+    currentDoc.formatTemplate = format;
+    currentDoc.fileId = fileId;
+    currentDoc.fileUrl = fileId
+      ? (String(currentDoc.fileUrl || currentDoc.File_URL || "").trim() || buildGoogleDocsUrl(fileId))
+      : "";
+    currentDoc.statusDoc = fileId ? "OK" : "Pending";
+
+    const setVal = function (id, val) {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    };
+
+    setVal("editorJenisSurat", jenis);
+    setVal("editorFormatTemplate", format);
+    setVal("editorNoSurat", String(currentDoc.noSuratResmi || currentDoc.No_Surat_Resmi || ""));
+    setVal("editorTanggalSurat", String(currentDoc.tanggalSurat || currentDoc.Tanggal_Surat || "").slice(0, 10));
+    setVal("editorTujuan", String(currentDoc.tujuan || currentDoc.Tujuan_Atau_Asal || ""));
+    setVal("editorPerihal", String(currentDoc.perihal || currentDoc.Perihal || ""));
+    setVal("editorJudulSurat", String(currentDoc.judulSurat || currentDoc.Judul_Surat || ""));
+    setVal("editorTempatSurat", String(currentDoc.tempatSurat || "Sungai Kunyit"));
+    setVal("editorStatusSurat", String(currentDoc.statusSurat || currentDoc.Status_Surat || "Draft"));
+    setVal("editorTanggalBerangkat", String(currentDoc.tanggalBerangkat || currentDoc.Tanggal_Berangkat || "").slice(0, 10));
+    setVal("editorTanggalKembali", String(currentDoc.tanggalKembali || currentDoc.Tanggal_Kembali || "").slice(0, 10));
+    setVal("editorLokasiTugas", String(currentDoc.lokasiTugas || currentDoc.Lokasi_Tugas || ""));
+    setVal("editorYangDitugaskan", String(currentDoc.yangDitugaskan || currentDoc.Yang_Ditugaskan || ""));
+
+    renderSelectDropdown({
+      selectId: "editorJenisSurat",
+      listId: "editorJenisSuratList",
+      triggerId: "editorJenisSuratTrigger",
+      labelId: "editorJenisSuratLabel",
+      options: JENIS_SURAT_OPTIONS.map(function (v) { return { value: v, label: v }; })
+    });
+    renderSelectDropdown({
+      selectId: "editorFormatTemplate",
+      listId: "editorFormatTemplateList",
+      triggerId: "editorFormatTemplateTrigger",
+      labelId: "editorFormatTemplateLabel",
+      options: FORMAT_TEMPLATE_OPTIONS
+    });
+
+    syncEditorPrefix();
+    syncEditorJudulVisibility();
+    syncEditorTugasVisibility();
+    syncGoogleDocsActionUI();
+    syncPaperPreview();
+
+    isDirty = false;
+    lastSavedText = "Siap diedit";
+    renderSaveMeta();
+  }
+
+  function collectPayload() {
+    const user = getUser();
+    const actor = user.namaLengkap || user.nama || user.username || "PTK";
+    const jenis = normalizeJenisSurat(document.getElementById("editorJenisSurat")?.value);
+    const fileId = String((currentDoc && currentDoc.fileId) || "").trim();
+
+    return {
+      idSurat: String((currentDoc && currentDoc.idSurat) || "").trim(),
+      fileId: fileId,
+      fileUrl: fileId ? buildGoogleDocsUrl(fileId) : "",
+      jenisSurat: jenis,
+      formatTemplate: normalizeFormatTemplate(document.getElementById("editorFormatTemplate")?.value),
+      prefixFile: syncEditorPrefix(),
+      noSuratResmi: String(document.getElementById("editorNoSurat")?.value || "").trim(),
+      tanggalSurat: String(document.getElementById("editorTanggalSurat")?.value || "").trim(),
+      tujuan: String(document.getElementById("editorTujuan")?.value || "").trim(),
+      perihal: String(document.getElementById("editorPerihal")?.value || "").trim(),
+      judulSurat: String(document.getElementById("editorJudulSurat")?.value || "").trim(),
+      tempatSurat: String(document.getElementById("editorTempatSurat")?.value || "").trim(),
+      statusSurat: String(document.getElementById("editorStatusSurat")?.value || "Draft").trim(),
+      tanggalBerangkat: jenis === "Surat Tugas" ? String(document.getElementById("editorTanggalBerangkat")?.value || "").trim() : "",
+      tanggalKembali: jenis === "Surat Tugas" ? String(document.getElementById("editorTanggalKembali")?.value || "").trim() : "",
+      lokasiTugas: jenis === "Surat Tugas" ? String(document.getElementById("editorLokasiTugas")?.value || "").trim() : "",
+      yangDitugaskan: jenis === "Surat Tugas" ? String(document.getElementById("editorYangDitugaskan")?.value || "").trim() : "",
+      bodyPlainText: getEditorBodyPlainText(),
+      Diubah_Oleh: actor
+    };
+  }
+
+  async function saveDraft(opts) {
+    const silent = Boolean(opts && opts.silent);
+    const callApi = getApiCaller();
+    const token = getToken();
+    if (!callApi || !token) return false;
+
+    const payload = collectPayload();
+    const btnSave = document.getElementById("btnSaveDraft");
+    if (btnSave) btnSave.disabled = true;
+    try {
+      const res = await callApi("simpanDrafSurat", token, { data: payload });
+      if (res && res.ok === false) {
+        throw new Error(res.message || "Gagal menyimpan draf surat.");
+      }
+      currentDoc = Object.assign({}, currentDoc || {}, payload);
+      try { sessionStorage.setItem("portal_active_surat", JSON.stringify(currentDoc)); } catch (e) {}
+      isDirty = false;
+      const now = new Date();
+      lastSavedText = "Tersimpan " + pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+      renderSaveMeta();
+      if (!silent) setStatus("Draf surat berhasil disimpan.", false);
+      return true;
+    } catch (err) {
+      if (!silent) setStatus(err?.message || "Gagal menyimpan draf surat.", true);
+      return false;
+    } finally {
+      if (btnSave) btnSave.disabled = false;
+    }
+  }
+
+  async function syncGoogleDocIfNeeded(opts) {
+    const forceSync = Boolean(opts && opts.force);
+    const existingId = String((currentDoc && currentDoc.fileId) || "").trim();
+    if (existingId && !forceSync) {
+      syncGoogleDocsActionUI();
+      return currentDoc;
+    }
+
+    const callApi = getApiCaller();
+    const token = getToken();
+    if (!callApi || !token) {
+      setStatus("Sesi login tidak ditemukan untuk membuat Google Docs.", true);
+      return null;
+    }
+
+    const payload = collectPayload();
+    isSyncingDoc = true;
+    syncGoogleDocsActionUI();
+    setStatus(existingId ? "Menyinkronkan metadata ke Google Docs..." : "Membuat Google Docs dari template...", false);
+
+    try {
+      const res = await callApi("generateDocSurat", token, { data: payload });
+      if (res && res.ok === false) {
+        throw new Error(res.message || "Gagal membuat/sinkronisasi Google Docs.");
+      }
+      const data = (res && res.data) || {};
+      const fileId = String(data.fileId || existingId || "").trim();
+      const fileUrl = String(data.fileUrl || "").trim() || buildGoogleDocsUrl(fileId);
+
+      currentDoc = Object.assign({}, currentDoc || {}, payload, {
+        fileId: fileId,
+        fileUrl: fileUrl,
+        namaFile: String(data.namaFile || (currentDoc && currentDoc.namaFile) || "").trim(),
+        statusDoc: fileId ? "OK" : "Pending"
+      });
+
+      try { sessionStorage.setItem("portal_active_surat", JSON.stringify(currentDoc)); } catch (e) {}
+
+      const url = new URL(window.location.href);
+      if (fileId) url.searchParams.set("docId", fileId);
+      if (currentDoc.idSurat) url.searchParams.set("id", currentDoc.idSurat);
+      window.history.replaceState({}, "", url.toString());
+
+      setStatus(existingId ? "Metadata Google Docs tersinkronisasi." : "Google Docs berhasil dibuat.", false);
+      return currentDoc;
+    } catch (err) {
+      setStatus(err?.message || "Gagal menyinkronkan Google Docs.", true);
+      return null;
+    } finally {
+      isSyncingDoc = false;
+      syncGoogleDocsActionUI();
+    }
+  }
+
+  function resolveInitialDoc() {
     const params = new URLSearchParams(window.location.search);
     const qId = String(params.get("id") || "").trim();
     const qDocId = String(params.get("docId") || "").trim();
     const qNo = String(params.get("no") || "").trim();
 
-    const matchesStored =
-      (!qId || String(stored.idSurat || "").trim() === qId) &&
-      (!qDocId || String(stored.fileId || "").trim() === qDocId) &&
-      (!qNo || String(stored.noSuratResmi || stored.nomorSurat || "").trim() === qNo);
-    const base = matchesStored ? stored : {};
-
-    const jenisAwal = String(base.jenisSurat || "Surat Keluar").trim() || "Surat Keluar";
-    const defaultFormat =
-      jenisAwal === "Surat Keputusan" || jenisAwal === "Surat Tugas" ? "JUDUL_TENGAH" : "STANDAR";
-
-    currentDocInfo = {
-      idSurat: qId || String(base.idSurat || "").trim(),
-      noSuratResmi: qNo || String(base.noSuratResmi || base.nomorSurat || "").trim(),
-      namaFile: String(base.namaFile || "").trim(),
-      fileId: qDocId || String(base.fileId || "").trim(),
-      fileUrl: String(base.fileUrl || "").trim(),
-      statusSurat: String(base.statusSurat || base.Status || "Draft").trim() || "Draft",
-      jenisSurat: jenisAwal,
-      formatTemplate: normalizeFormatTemplate(base.formatTemplate || defaultFormat),
-      judulSurat: String(base.judulSurat || "").trim(),
-      perihal: String(base.perihal || "").trim(),
-      tujuan: String(base.tujuan || "").trim(),
-      tempatSurat: String(base.tempatSurat || "Sungai Kunyit").trim() || "Sungai Kunyit",
-      tanggalSurat: String(base.tanggalSurat || todayIso()).trim(),
-      tanggalBerangkat: String(base.tanggalBerangkat || "").trim(),
-      tanggalKembali: String(base.tanggalKembali || "").trim(),
-      yangDitugaskan: String(base.yangDitugaskan || "").trim(),
-      lokasiTugas: String(base.lokasiTugas || "").trim(),
-      namaKepsek: String(base.namaKepsek || "").trim(),
-      nipKepsek: String(base.nipKepsek || "").trim(),
-      bodyHtml: String(base.bodyHtml || "").trim(),
-      paperSize: String(base.paperSize || "A4").trim() || "A4",
-      fontName: String(base.fontName || "Times New Roman, Times, serif").trim(),
-      fontSize: String(base.fontSize || "3").trim(),
-      updatedAt: String(base.updatedAt || "").trim()
-    };
-
-    if (!currentDocInfo.fileUrl && currentDocInfo.fileId) {
-      currentDocInfo.fileUrl = buildGoogleDocsUrl(currentDocInfo.fileId);
-    }
-
-    activeDraftKey = resolveDraftStorageKey();
-    const draft = readStoredDraft();
-    if (draft) {
-      currentDocInfo.jenisSurat = draft.jenisSurat || currentDocInfo.jenisSurat;
-      currentDocInfo.formatTemplate = normalizeFormatTemplate(
-        draft.formatTemplate || currentDocInfo.formatTemplate
-      );
-      currentDocInfo.statusSurat = draft.statusSurat || currentDocInfo.statusSurat;
-      currentDocInfo.noSuratResmi = draft.noSuratResmi || currentDocInfo.noSuratResmi;
-      currentDocInfo.tanggalSurat = draft.tanggalSurat || currentDocInfo.tanggalSurat;
-      currentDocInfo.perihal = draft.perihal !== undefined ? draft.perihal : currentDocInfo.perihal;
-      currentDocInfo.judulSurat = draft.judulSurat !== undefined ? draft.judulSurat : currentDocInfo.judulSurat;
-      currentDocInfo.tujuan = draft.tujuan !== undefined ? draft.tujuan : currentDocInfo.tujuan;
-      currentDocInfo.tempatSurat = draft.tempatSurat || currentDocInfo.tempatSurat;
-      currentDocInfo.tanggalBerangkat = draft.tanggalBerangkat || currentDocInfo.tanggalBerangkat;
-      currentDocInfo.tanggalKembali = draft.tanggalKembali || currentDocInfo.tanggalKembali;
-      currentDocInfo.yangDitugaskan = draft.yangDitugaskan || currentDocInfo.yangDitugaskan;
-      currentDocInfo.lokasiTugas = draft.lokasiTugas || currentDocInfo.lokasiTugas;
-      currentDocInfo.namaKepsek = draft.namaKepsek || currentDocInfo.namaKepsek;
-      currentDocInfo.nipKepsek = draft.nipKepsek || currentDocInfo.nipKepsek;
-      currentDocInfo.paperSize = draft.paperSize || currentDocInfo.paperSize;
-      currentDocInfo.fontName = draft.fontName || currentDocInfo.fontName;
-      currentDocInfo.fontSize = draft.fontSize || currentDocInfo.fontSize;
-      if (draft.bodyHtml) currentDocInfo.bodyHtml = draft.bodyHtml;
-      if (draft.updatedAt) currentDocInfo.updatedAt = draft.updatedAt;
-    }
-  }
-
-  function renderUserHeader(user) {
-    const nameEl = document.getElementById("editorUserName");
-    const roleEl = document.getElementById("editorUserRole");
-    const u = user || {};
-
-    if (nameEl) nameEl.textContent = u.namaLengkap || u.nama || u.username || "Staf Sekolah";
-    if (roleEl) roleEl.textContent = u.jabatan || u.role || "PTK";
-  }
-
-  function syncSidebarFromContext() {
-    const setVal = function (id, val) {
-      const el = document.getElementById(id);
-      if (el) el.value = val || "";
-    };
-    setVal("metaJenisSurat", currentDocInfo.jenisSurat);
-    setVal("metaFormatTemplate", normalizeFormatTemplate(currentDocInfo.formatTemplate));
-    setVal("metaNoSurat", currentDocInfo.noSuratResmi);
-    setVal("metaTanggalSurat", currentDocInfo.tanggalSurat);
-    setVal("metaPerihal", currentDocInfo.perihal);
-    setVal("metaJudulSurat", currentDocInfo.judulSurat);
-    setVal("metaTujuan", currentDocInfo.tujuan);
-    setVal("metaTempatSurat", currentDocInfo.tempatSurat);
-    setVal("metaYangDitugaskan", currentDocInfo.yangDitugaskan);
-    setVal("metaLokasiTugas", currentDocInfo.lokasiTugas);
-    setVal("metaTglBerangkat", currentDocInfo.tanggalBerangkat);
-    setVal("metaTglKembali", currentDocInfo.tanggalKembali);
-    setVal("metaKepsek", currentDocInfo.namaKepsek);
-    setVal("metaNipKepsek", currentDocInfo.nipKepsek);
-    setVal("rtePaperSize", currentDocInfo.paperSize);
-    setVal("rteFontName", currentDocInfo.fontName);
-    setVal("rteFontSize", currentDocInfo.fontSize);
-
-    const tugasGroup = document.getElementById("metaTugasGroup");
-    if (tugasGroup) {
-      tugasGroup.classList.toggle("hidden", currentDocInfo.jenisSurat !== "Surat Tugas");
-    }
-  }
-
-  function readSidebarIntoContext() {
-    const getVal = function (id, fallback) {
-      const el = document.getElementById(id);
-      return el ? String(el.value || "").trim() : fallback;
-    };
-    currentDocInfo.jenisSurat = getVal("metaJenisSurat", "Surat Keluar") || "Surat Keluar";
-    currentDocInfo.formatTemplate = normalizeFormatTemplate(
-      getVal("metaFormatTemplate", currentDocInfo.formatTemplate || "STANDAR")
-    );
-    currentDocInfo.noSuratResmi = getVal("metaNoSurat", currentDocInfo.noSuratResmi);
-    currentDocInfo.tanggalSurat = getVal("metaTanggalSurat", currentDocInfo.tanggalSurat);
-    currentDocInfo.perihal = getVal("metaPerihal", "");
-    currentDocInfo.judulSurat = getVal("metaJudulSurat", "");
-    currentDocInfo.tujuan = getVal("metaTujuan", "");
-    currentDocInfo.tempatSurat = getVal("metaTempatSurat", "Sungai Kunyit") || "Sungai Kunyit";
-    currentDocInfo.yangDitugaskan = getVal("metaYangDitugaskan", "");
-    currentDocInfo.lokasiTugas = getVal("metaLokasiTugas", "");
-    currentDocInfo.tanggalBerangkat = getVal("metaTglBerangkat", "");
-    currentDocInfo.tanggalKembali = getVal("metaTglKembali", "");
-    currentDocInfo.namaKepsek = getVal("metaKepsek", "");
-    currentDocInfo.nipKepsek = getVal("metaNipKepsek", "");
-    currentDocInfo.paperSize = getVal("rtePaperSize", "A4") || "A4";
-    currentDocInfo.fontName = getVal("rteFontName", "Times New Roman, Times, serif");
-    currentDocInfo.fontSize = getVal("rteFontSize", "3");
-
-    const tugasGroup = document.getElementById("metaTugasGroup");
-    if (tugasGroup) {
-      tugasGroup.classList.toggle("hidden", currentDocInfo.jenisSurat !== "Surat Tugas");
-    }
-  }
-
-  function renderSuratDetails() {
-    const subtitleEl = document.getElementById("editorSubtitle");
-    const noEl = document.getElementById("docNoSurat");
-    const idEl = document.getElementById("docIdSurat");
-    const statusEl = document.getElementById("docStatusSurat");
-    const namaFileEl = document.getElementById("docNamaFile");
-    const fileIdEl = document.getElementById("docFileId");
-    const openDocsBtn = document.getElementById("btnOpenGoogleDocs");
-    const finalizeBtn = document.getElementById("btnFinalizeSurat");
-    const metaSummaryEl = document.getElementById("docMetaSummary");
-
-    if (noEl) noEl.textContent = currentDocInfo.noSuratResmi || "-";
-    if (idEl) idEl.textContent = currentDocInfo.idSurat || "-";
-    if (statusEl) statusEl.textContent = currentDocInfo.statusSurat || "Draft";
-    if (namaFileEl) namaFileEl.textContent = currentDocInfo.namaFile || "-";
-    if (fileIdEl) fileIdEl.textContent = currentDocInfo.fileId || "-";
-
-    if (subtitleEl) {
-      subtitleEl.textContent =
-        currentDocInfo.perihal ||
-        currentDocInfo.judulSurat ||
-        currentDocInfo.jenisSurat ||
-        "Ruang penyuntingan dokumen surat";
-    }
-
-    if (metaSummaryEl) {
-      const parts = [currentDocInfo.jenisSurat, "Status: " + (currentDocInfo.statusSurat || "Draft")];
-      if (currentDocInfo.perihal) parts.push("Perihal: " + currentDocInfo.perihal);
-      if (currentDocInfo.tujuan) parts.push("Tujuan: " + currentDocInfo.tujuan);
-      if (currentDocInfo.tanggalSurat) parts.push("Tanggal: " + formatDateId(currentDocInfo.tanggalSurat));
-      metaSummaryEl.textContent = parts.join(" • ");
-    }
-
-    if (openDocsBtn) {
-      if (currentDocInfo.fileUrl) {
-        openDocsBtn.href = currentDocInfo.fileUrl;
-        openDocsBtn.textContent = "Docs";
-        openDocsBtn.classList.remove("hidden");
-      } else {
-        openDocsBtn.classList.add("hidden");
-      }
-    }
-
-    if (finalizeBtn) {
-      const isFinal = String(currentDocInfo.statusSurat || "").toLowerCase() === "final";
-      finalizeBtn.textContent = isFinal ? "Final (Sinkron Ulang)" : "Finalkan";
-    }
-
-    const isJudulTengah = normalizeFormatTemplate(currentDocInfo.formatTemplate) === "JUDUL_TENGAH";
-    const judulWrap = document.getElementById("rteJudulTengah");
-    const metaStandar = document.getElementById("rteMetaStandar");
-    const judulText = document.getElementById("rteJudulTengahText");
-    const judulNo = document.getElementById("rteJudulTengahNomor");
-
-    if (judulWrap) judulWrap.classList.toggle("hidden", !isJudulTengah);
-    if (metaStandar) metaStandar.classList.toggle("hidden", isJudulTengah);
-    if (judulText) {
-      judulText.textContent =
-        currentDocInfo.judulSurat ||
-        (currentDocInfo.jenisSurat === "Surat Keputusan" ? "SURAT KEPUTUSAN" : "SURAT KETERANGAN");
-    }
-    if (judulNo) judulNo.textContent = "Nomor: " + (currentDocInfo.noSuratResmi || "-");
-
-    const setText = function (id, val) {
-      const el = document.getElementById(id);
-      if (el) el.textContent = val || "-";
-    };
-    setText("rteViewNomor", currentDocInfo.noSuratResmi);
-    setText("rteViewTanggal", formatDateId(currentDocInfo.tanggalSurat));
-    setText("rteViewPerihal", currentDocInfo.perihal);
-    setText("rteViewTujuan", currentDocInfo.tujuan);
-    setText("rteViewTempat", currentDocInfo.tempatSurat || "Sungai Kunyit");
-    setText("rteViewTtdTanggal", formatDateId(currentDocInfo.tanggalSurat));
-    setText("rteViewKepsek", currentDocInfo.namaKepsek || "_______________________");
-    setText("rteViewNip", currentDocInfo.nipKepsek || "-");
-
-    const pageEl = document.getElementById("rtePage");
-    if (pageEl) {
-      pageEl.classList.toggle("is-f4", currentDocInfo.paperSize === "F4");
-      pageEl.style.fontFamily = currentDocInfo.fontName || "Times New Roman, Times, serif";
-    }
-  }
-
-  function updateDraftCounter() {
-    const inputEl = document.getElementById("editorBodyInput");
-    const counterEl = document.getElementById("editorBodyCounter");
-    const savedEl = document.getElementById("editorLastSaved");
-    if (!inputEl || !counterEl) return;
-
-    const plain = String(inputEl.innerText || "").replace(/\s+/g, " ").trim();
-    counterEl.textContent = plain.length + " karakter";
-    if (savedEl && currentDocInfo.updatedAt) {
-      savedEl.textContent = "Tersimpan: " + currentDocInfo.updatedAt;
-    }
-  }
-
-  function persistLocalAndSession(markSaved) {
-    const inputEl = document.getElementById("editorBodyInput");
-    readSidebarIntoContext();
-    currentDocInfo.bodyHtml = inputEl ? inputEl.innerHTML : "";
-    if (markSaved) {
-      const now = new Date();
-      currentDocInfo.updatedAt =
-        pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
-    }
-
-    activeDraftKey = resolveDraftStorageKey();
+    let sessionDoc = null;
     try {
-      localStorage.setItem(activeDraftKey, JSON.stringify(currentDocInfo));
+      const raw = sessionStorage.getItem("portal_active_surat");
+      if (raw) sessionDoc = JSON.parse(raw);
     } catch (e) {}
 
-    try {
-      sessionStorage.setItem(ACTIVE_SURAT_KEY, JSON.stringify(currentDocInfo));
-    } catch (e) {}
-
-    updateDraftCounter();
-  }
-
-  function scheduleAutosave() {
-    if (autosaveTimer) clearTimeout(autosaveTimer);
-    autosaveTimer = setTimeout(function () {
-      persistLocalAndSession(true);
-    }, AUTOSAVE_DELAY_MS);
-  }
-
-  async function saveDraftToServer(manual) {
-    persistLocalAndSession(true);
-
-    const token = getToken();
-    const api = window.PortalApi;
-    if (!token || !api || typeof api.callModule !== "function") {
-      if (manual) {
-        setEditorStatus("Draf tersimpan di browser (lokal & sesi).", "success");
-      }
-      return;
+    if (sessionDoc && (!qId || sessionDoc.idSurat === qId || !sessionDoc.idSurat)) {
+      if (qDocId && !sessionDoc.fileId) sessionDoc.fileId = qDocId;
+      return sessionDoc;
     }
+    return {
+      idSurat: qId,
+      fileId: qDocId,
+      noSuratResmi: qNo,
+      jenisSurat: "Surat Keluar",
+      formatTemplate: "STANDAR",
+      statusSurat: "Draft"
+    };
+  }
 
-    setSyncStatus("Menyimpan draf...", { spinner: true });
-    try {
-      await api.callModule("simpanDrafSurat", token, {
-        idSurat: currentDocInfo.idSurat,
-        noSuratResmi: currentDocInfo.noSuratResmi,
-        fileId: currentDocInfo.fileId,
-        statusSurat: currentDocInfo.statusSurat,
-        jenisSurat: currentDocInfo.jenisSurat,
-        formatTemplate: currentDocInfo.formatTemplate,
-        judulSurat: currentDocInfo.judulSurat,
-        perihal: currentDocInfo.perihal,
-        tujuan: currentDocInfo.tujuan,
-        tempatSurat: currentDocInfo.tempatSurat,
-        tanggalSurat: currentDocInfo.tanggalSurat,
-        tanggalBerangkat: currentDocInfo.tanggalBerangkat,
-        tanggalKembali: currentDocInfo.tanggalKembali,
-        yangDitugaskan: currentDocInfo.yangDitugaskan,
-        lokasiTugas: currentDocInfo.lokasiTugas,
-        namaKepsek: currentDocInfo.namaKepsek,
-        nipKepsek: currentDocInfo.nipKepsek,
-        paperSize: currentDocInfo.paperSize,
-        bodyHtml: currentDocInfo.bodyHtml
+  function bindEditorEvents() {
+    bindFlexiblePihakCombobox("editorTujuan", ["INSTANSI", "PEGAWAI", "TOKOH", "UMUM"]);
+    bindFlexiblePihakCombobox("editorYangDitugaskan", ["PEGAWAI"]);
+
+    renderSelectDropdown({
+      selectId: "editorJenisSurat",
+      listId: "editorJenisSuratList",
+      triggerId: "editorJenisSuratTrigger",
+      labelId: "editorJenisSuratLabel",
+      options: JENIS_SURAT_OPTIONS.map(function (v) { return { value: v, label: v }; })
+    });
+    renderSelectDropdown({
+      selectId: "editorFormatTemplate",
+      listId: "editorFormatTemplateList",
+      triggerId: "editorFormatTemplateTrigger",
+      labelId: "editorFormatTemplateLabel",
+      options: FORMAT_TEMPLATE_OPTIONS
+    });
+
+    document.getElementById("editorJenisSuratTrigger")?.addEventListener("click", function () {
+      const list = document.getElementById("editorJenisSuratList");
+      const open = list.classList.contains("hidden");
+      closeCustomDropdowns(open ? "editorJenisSuratList" : null);
+      list.classList.toggle("hidden", !open);
+      setComboWrapOpenState(list, open);
+      this.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+
+    document.getElementById("editorFormatTemplateTrigger")?.addEventListener("click", function () {
+      const list = document.getElementById("editorFormatTemplateList");
+      const open = list.classList.contains("hidden");
+      closeCustomDropdowns(open ? "editorFormatTemplateList" : null);
+      list.classList.toggle("hidden", !open);
+      setComboWrapOpenState(list, open);
+      this.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+
+    document.getElementById("editorJenisSurat")?.addEventListener("change", function () {
+      syncEditorPrefix();
+      syncEditorJudulVisibility();
+      syncEditorTugasVisibility();
+      syncPaperPreview();
+      markDirty();
+    });
+
+    document.getElementById("editorFormatTemplate")?.addEventListener("change", function () {
+      syncEditorJudulVisibility();
+      syncPaperPreview();
+      markDirty();
+    });
+
+    [
+      "editorNoSurat", "editorTanggalSurat", "editorTujuan", "editorPerihal",
+      "editorJudulSurat", "editorTempatSurat", "editorStatusSurat",
+      "editorTanggalBerangkat", "editorTanggalKembali", "editorLokasiTugas", "editorYangDitugaskan"
+    ].forEach(function (id) {
+      document.getElementById(id)?.addEventListener("input", function () {
+        syncPaperPreview();
+        markDirty();
       });
-      setSyncStatus("Draf tersinkron", { spinner: false });
-      if (manual) {
-        setEditorStatus("Draf berhasil disimpan ke server & browser.", "success");
-      }
-    } catch (e) {
-      setSyncStatus("Mode draf lokal", { spinner: false });
-      if (manual) {
-        setEditorStatus("Draf tersimpan di browser (endpoint server belum aktif).", "success");
-      }
-    }
-  }
-
-  async function finalizeAndSyncSurat() {
-    if (isFinalizingDoc) return;
-    persistLocalAndSession(true);
-
-    const token = getToken();
-    const api = window.PortalApi;
-    const user = getCurrentUser();
-    const actor = user.namaLengkap || user.nama || user.username || "PTK";
-
-    const finalizeBtn = document.getElementById("btnFinalizeSurat");
-    const saveBtn = document.getElementById("btnSaveDraftNow");
-    isFinalizingDoc = true;
-    if (finalizeBtn) finalizeBtn.disabled = true;
-    if (saveBtn) saveBtn.disabled = true;
-
-    try {
-      setSyncStatus("1/2 Menyimpan draf & status Final...", { spinner: true });
-      setEditorStatus("Menyimpan isi surat dan memperbarui status menjadi Final...", "neutral");
-
-      if (token && api && typeof api.callModule === "function") {
-        await api.callModule("simpanDrafSurat", token, {
-          idSurat: currentDocInfo.idSurat,
-          noSuratResmi: currentDocInfo.noSuratResmi,
-          fileId: currentDocInfo.fileId,
-          statusSurat: "Final",
-          jenisSurat: currentDocInfo.jenisSurat,
-          formatTemplate: currentDocInfo.formatTemplate,
-          judulSurat: currentDocInfo.judulSurat,
-          perihal: currentDocInfo.perihal,
-          tujuan: currentDocInfo.tujuan,
-          tempatSurat: currentDocInfo.tempatSurat,
-          tanggalSurat: currentDocInfo.tanggalSurat,
-          tanggalBerangkat: currentDocInfo.tanggalBerangkat,
-          tanggalKembali: currentDocInfo.tanggalKembali,
-          yangDitugaskan: currentDocInfo.yangDitugaskan,
-          lokasiTugas: currentDocInfo.lokasiTugas,
-          namaKepsek: currentDocInfo.namaKepsek,
-          nipKepsek: currentDocInfo.nipKepsek,
-          paperSize: currentDocInfo.paperSize,
-          bodyHtml: currentDocInfo.bodyHtml,
-          Diubah_Oleh: actor
-        });
-
-        await api.callModule("updateStatusSurat", token, {
-          ID_Surat: currentDocInfo.idSurat,
-          No_Surat_Resmi: currentDocInfo.noSuratResmi,
-          Status: "Final",
-          Diubah_Oleh: actor
-        });
-
-        setSyncStatus("2/2 Menyinkronkan Google Docs...", { spinner: true });
-        const docRes = await api.callModule("generateDocSurat", token, {
-          idSurat: currentDocInfo.idSurat,
-          noSuratResmi: currentDocInfo.noSuratResmi,
-          fileId: currentDocInfo.fileId,
-          jenisSurat: currentDocInfo.jenisSurat,
-          formatTemplate: currentDocInfo.formatTemplate,
-          judulSurat: currentDocInfo.judulSurat,
-          perihal: currentDocInfo.perihal,
-          tujuan: currentDocInfo.tujuan,
-          tempatSurat: currentDocInfo.tempatSurat,
-          tanggalSurat: currentDocInfo.tanggalSurat,
-          tanggalBerangkat: currentDocInfo.tanggalBerangkat,
-          tanggalKembali: currentDocInfo.tanggalKembali,
-          yangDitugaskan: currentDocInfo.yangDitugaskan,
-          lokasiTugas: currentDocInfo.lokasiTugas,
-          namaKepsek: currentDocInfo.namaKepsek,
-          nipKepsek: currentDocInfo.nipKepsek,
-          paperSize: currentDocInfo.paperSize,
-          bodyHtml: currentDocInfo.bodyHtml
-        });
-
-        const docData = (docRes && docRes.data) || {};
-        if (docData.fileId) currentDocInfo.fileId = String(docData.fileId).trim();
-        if (docData.namaFile) currentDocInfo.namaFile = String(docData.namaFile).trim();
-        currentDocInfo.fileUrl =
-          String(docData.fileUrl || currentDocInfo.fileUrl || "").trim() ||
-          buildGoogleDocsUrl(currentDocInfo.fileId);
-      }
-
-      currentDocInfo.statusSurat = "Final";
-      persistLocalAndSession(true);
-      renderSuratDetails();
-      setSyncStatus("Final & tersinkron", { spinner: false });
-      setEditorStatus("Surat berhasil difinalkan dan disinkronkan ke Google Docs.", "success");
-    } catch (err) {
-      setSyncStatus("Finalisasi tertunda", { spinner: false });
-      setEditorStatus(err?.message || "Gagal memfinalkan surat di server.", "error");
-    } finally {
-      isFinalizingDoc = false;
-      if (finalizeBtn) finalizeBtn.disabled = false;
-      if (saveBtn) saveBtn.disabled = false;
-    }
-  }
-
-  function saveSelection() {
-    const editor = document.getElementById("editorBodyInput");
-    const sel = window.getSelection();
-    if (!editor || !sel || sel.rangeCount === 0) return;
-    const range = sel.getRangeAt(0);
-    if (editor.contains(range.commonAncestorContainer)) {
-      savedSelectionRange = range.cloneRange();
-    }
-  }
-
-  function restoreSelection() {
-    const editor = document.getElementById("editorBodyInput");
-    if (!editor) return;
-    editor.focus();
-    if (!savedSelectionRange) return;
-    const sel = window.getSelection();
-    if (!sel) return;
-    sel.removeAllRanges();
-    sel.addRange(savedSelectionRange);
-  }
-
-  function execRichCommand(cmd, value) {
-    restoreSelection();
-    try {
-      document.execCommand(cmd, false, value || null);
-    } catch (e) {}
-    saveSelection();
-    persistLocalAndSession(true);
-  }
-
-  function insertTableIntoEditor() {
-    const rows = Math.max(1, Math.min(20, parseInt(prompt("Jumlah baris tabel:", "3") || "0", 10)));
-    const cols = Math.max(1, Math.min(8, parseInt(prompt("Jumlah kolom tabel:", "3") || "0", 10)));
-    if (!rows || !cols) return;
-
-    let html = "<table><thead><tr>";
-    for (let c = 0; c < cols; c++) html += "<th>Kolom " + (c + 1) + "</th>";
-    html += "</tr></thead><tbody>";
-    for (let r = 0; r < rows; r++) {
-      html += "<tr>";
-      for (let c = 0; c < cols; c++) html += "<td>&nbsp;</td>";
-      html += "</tr>";
-    }
-    html += "</tbody></table><p><br></p>";
-    execRichCommand("insertHTML", html);
-  }
-
-  function bindToolbarEvents() {
-    const editor = document.getElementById("editorBodyInput");
-    if (editor) {
-      editor.addEventListener("mouseup", saveSelection);
-      editor.addEventListener("keyup", saveSelection);
-      editor.addEventListener("input", function () {
-        saveSelection();
-        updateDraftCounter();
-        scheduleAutosave();
+      document.getElementById(id)?.addEventListener("change", function () {
+        syncPaperPreview();
+        markDirty();
       });
-    }
+    });
 
-    document.querySelectorAll(".rte-toolbar [data-cmd]").forEach(function (btn) {
+    document.getElementById("suratBodyEditor")?.addEventListener("input", markDirty);
+
+    document.querySelectorAll("[data-cmd]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const cmd = btn.getAttribute("data-cmd");
         if (!cmd) return;
-        execRichCommand(cmd);
+        document.execCommand(cmd, false, null);
+        markDirty();
       });
     });
 
-    const fontSelect = document.getElementById("rteFontName");
-    if (fontSelect) {
-      fontSelect.addEventListener("change", function () {
-        currentDocInfo.fontName = fontSelect.value;
-        renderSuratDetails();
-        persistLocalAndSession(true);
-      });
-    }
-
-    const sizeSelect = document.getElementById("rteFontSize");
-    if (sizeSelect) {
-      sizeSelect.addEventListener("change", function () {
-        execRichCommand("fontSize", sizeSelect.value);
-      });
-    }
-
-    const foreColor = document.getElementById("rteForeColor");
-    if (foreColor) {
-      foreColor.addEventListener("input", function () {
-        execRichCommand("foreColor", foreColor.value);
-      });
-    }
-
-    const hiliteColor = document.getElementById("rteHiliteColor");
-    if (hiliteColor) {
-      hiliteColor.addEventListener("input", function () {
-        const ok = document.execCommand("hiliteColor", false, hiliteColor.value);
-        if (!ok) document.execCommand("backColor", false, hiliteColor.value);
-        persistLocalAndSession(true);
-      });
-    }
-
-    const paperSelect = document.getElementById("rtePaperSize");
-    if (paperSelect) {
-      paperSelect.addEventListener("change", function () {
-        currentDocInfo.paperSize = paperSelect.value;
-        renderSuratDetails();
-        persistLocalAndSession(true);
-      });
-    }
-
-    const btnTable = document.getElementById("btnInsertTable");
-    if (btnTable) {
-      btnTable.addEventListener("click", insertTableIntoEditor);
-    }
-  }
-
-  function bindSidebarEvents() {
-    const ids = [
-      "metaJenisSurat",
-      "metaFormatTemplate",
-      "metaNoSurat",
-      "metaTanggalSurat",
-      "metaPerihal",
-      "metaJudulSurat",
-      "metaTujuan",
-      "metaTempatSurat",
-      "metaYangDitugaskan",
-      "metaLokasiTugas",
-      "metaTglBerangkat",
-      "metaTglKembali",
-      "metaKepsek",
-      "metaNipKepsek"
-    ];
-
-    ids.forEach(function (id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const evt = el.tagName === "SELECT" || el.type === "date" ? "change" : "input";
-      el.addEventListener(evt, function () {
-        readSidebarIntoContext();
-        renderSuratDetails();
-        scheduleAutosave();
-      });
+    document.getElementById("btnSaveDraft")?.addEventListener("click", function () {
+      saveDraft({ silent: false });
     });
-  }
 
-  async function copyText(text, label) {
-    const clean = String(text || "").trim();
-    if (!clean || clean === "-") {
-      setEditorStatus(label + " belum tersedia untuk disalin.", "error");
-      return;
-    }
+    document.getElementById("btnSyncGoogleDocs")?.addEventListener("click", async function () {
+      await saveDraft({ silent: true });
+      await syncGoogleDocIfNeeded({ force: true });
+    });
 
-    try {
-      await navigator.clipboard.writeText(clean);
-      setEditorStatus(label + " berhasil disalin ke clipboard.", "success");
-    } catch (e) {
-      setEditorStatus("Gagal menyalin " + label.toLowerCase() + " secara otomatis.", "error");
-    }
-  }
-
-  function bindActionButtons() {
-    const btnSave = document.getElementById("btnSaveDraftNow");
-    const btnFinalize = document.getElementById("btnFinalizeSurat");
-    const btnPrint = document.getElementById("btnPrintSurat");
-    const btnCopyNo = document.getElementById("btnCopyNoSurat");
-    const btnCopyFile = document.getElementById("btnCopyNamaFile");
-
-    if (btnSave) {
-      btnSave.addEventListener("click", function () {
-        saveDraftToServer(true);
-      });
-    }
-    if (btnFinalize) {
-      btnFinalize.addEventListener("click", function () {
-        finalizeAndSyncSurat();
-      });
-    }
-    if (btnPrint) {
-      btnPrint.addEventListener("click", function () {
-        persistLocalAndSession(true);
-        window.print();
-      });
-    }
-    if (btnCopyNo) {
-      btnCopyNo.addEventListener("click", function () {
-        copyText(currentDocInfo.noSuratResmi, "Nomor surat");
-      });
-    }
-    if (btnCopyFile) {
-      btnCopyFile.addEventListener("click", function () {
-        copyText(currentDocInfo.namaFile, "Nama file");
-      });
-    }
-  }
-
-  async function initEditorSurat() {
-    if (!window.PortalAuth) return;
-
-    const cachedUser = typeof window.PortalAuth.getUser === "function" ? window.PortalAuth.getUser() : null;
-    if (!window.PortalAuth.getToken() || !cachedUser) {
-      window.location.replace("index.html");
-      return;
-    }
-
-    loadSuratContext();
-    renderUserHeader(cachedUser);
-    syncSidebarFromContext();
-    renderSuratDetails();
-
-    const editorEl = document.getElementById("editorBodyInput");
-    if (editorEl) {
-      editorEl.innerHTML = currentDocInfo.bodyHtml || buildDefaultBodyHtml(currentDocInfo);
-    }
-
-    updateDraftCounter();
-    bindToolbarEvents();
-    bindSidebarEvents();
-    bindActionButtons();
-    setSyncStatus("Memverifikasi sesi...", { spinner: true });
-
-    if (!currentDocInfo.idSurat && !currentDocInfo.fileId) {
-      setEditorStatus(
-        "Mode draf bebas aktif. Anda tetap bisa menyusun surat dan mencetaknya, atau buat nomor resmi dari Buku Agenda.",
-        "success"
-      );
-    }
-
-    try {
-      const verifiedUser = await window.PortalAuth.requireAuth(true);
-      if (verifiedUser) {
-        renderUserHeader(verifiedUser);
-        setSyncStatus("Sesi terverifikasi", { spinner: false });
-      } else {
-        setSyncStatus("Mode sesi lokal", { spinner: false });
+    document.getElementById("btnOpenInGoogleDocs")?.addEventListener("click", async function (e) {
+      const existingId = String((currentDoc && currentDoc.fileId) || "").trim();
+      if (existingId) return;
+      e.preventDefault();
+      await saveDraft({ silent: true });
+      const synced = await syncGoogleDocIfNeeded({ force: false });
+      if (synced && synced.fileUrl) {
+        window.open(synced.fileUrl, "_blank", "noopener");
       }
-    } catch (err) {
-      setSyncStatus("Verifikasi sesi tertunda", { spinner: false });
+    });
+
+    document.getElementById("btnPrintSurat")?.addEventListener("click", function () {
+      window.print();
+    });
+
+    function repositionOpenLists() {
+      comboPortalAnchors.forEach(function (anchor, listEl) {
+        if (listEl && !listEl.classList.contains("hidden") && listEl.parentNode === document.body) {
+          positionComboListFixed(listEl, anchor.anchorEl);
+        }
+      });
     }
+    window.addEventListener("resize", repositionOpenLists);
+    document.addEventListener("scroll", repositionOpenLists, true);
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initEditorSurat);
-  } else {
-    initEditorSurat();
-  }
+  document.addEventListener("DOMContentLoaded", async function () {
+    if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
+      const ok = await window.PortalAuth.requireAuth({ moduleKey: "PERSURATAN" });
+      if (!ok) return;
+    }
+
+    bindEditorEvents();
+    const initial = resolveInitialDoc();
+    applyDocToForm(initial);
+    loadMasterPihakTujuan({ forceRefresh: false });
+  });
 })();
