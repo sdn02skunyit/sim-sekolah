@@ -51,6 +51,7 @@
   let masterPihakMemoryCache = null;
   let masterPihakLoadingPromise = null;
   const pihakComboBindings = {};
+  const comboPortalAnchors = new Map();
 
   let activeSchemaJenis = "Surat Keluar";
   const draftByJenis = {
@@ -176,13 +177,81 @@
     }
   }
 
-  function setComboWrapOpenState(listEl, isOpen) {
-    const wrap = listEl?.closest(".surat-combo-wrap, .surat-select-wrap");
-    if (!wrap) return;
-    if (isOpen) {
-      wrap.setAttribute("data-combo-open", "true");
+  function positionComboListFixed(listEl, anchorEl) {
+    if (!listEl || !anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const viewportH = window.innerHeight || document.documentElement.clientHeight || 800;
+    const gap = 4;
+    const spaceBelow = viewportH - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+    const maxH = Math.max(120, Math.min(240, openUp ? spaceAbove : spaceBelow));
+
+    listEl.style.position = "fixed";
+    listEl.style.left = Math.max(8, rect.left) + "px";
+    listEl.style.right = "auto";
+    listEl.style.width = Math.max(160, rect.width) + "px";
+    listEl.style.maxHeight = maxH + "px";
+    listEl.style.zIndex = "99999";
+
+    if (openUp) {
+      listEl.style.top = "auto";
+      listEl.style.bottom = Math.max(8, viewportH - rect.top + gap) + "px";
     } else {
-      wrap.removeAttribute("data-combo-open");
+      listEl.style.bottom = "auto";
+      listEl.style.top = Math.max(8, rect.bottom + gap) + "px";
+    }
+  }
+
+  function portalComboList(listEl) {
+    if (!listEl) return;
+    let anchor = comboPortalAnchors.get(listEl);
+    if (!anchor) {
+      const parent = listEl.parentNode;
+      if (!parent) return;
+      const anchorEl =
+        parent.querySelector(".surat-select-trigger, .surat-combo-input, input") || parent;
+      anchor = { parent: parent, nextSibling: listEl.nextSibling, anchorEl: anchorEl };
+      comboPortalAnchors.set(listEl, anchor);
+    }
+    if (listEl.parentNode !== document.body) {
+      document.body.appendChild(listEl);
+    }
+    positionComboListFixed(listEl, anchor.anchorEl);
+  }
+
+  function unportalComboList(listEl) {
+    if (!listEl) return;
+    const anchor = comboPortalAnchors.get(listEl);
+    if (anchor && anchor.parent && listEl.parentNode === document.body) {
+      if (anchor.nextSibling && anchor.nextSibling.parentNode === anchor.parent) {
+        anchor.parent.insertBefore(listEl, anchor.nextSibling);
+      } else {
+        anchor.parent.appendChild(listEl);
+      }
+    }
+    listEl.style.position = "";
+    listEl.style.left = "";
+    listEl.style.right = "";
+    listEl.style.top = "";
+    listEl.style.bottom = "";
+    listEl.style.width = "";
+    listEl.style.maxHeight = "";
+    listEl.style.zIndex = "";
+  }
+
+  function setComboWrapOpenState(listEl, isOpen) {
+    const anchor = comboPortalAnchors.get(listEl);
+    const wrap = (anchor && anchor.parent && anchor.parent.closest)
+      ? anchor.parent.closest(".surat-combo-wrap, .surat-select-wrap")
+      : listEl?.closest(".surat-combo-wrap, .surat-select-wrap");
+
+    if (isOpen) {
+      if (wrap) wrap.setAttribute("data-combo-open", "true");
+      portalComboList(listEl);
+    } else {
+      if (wrap) wrap.removeAttribute("data-combo-open");
+      unportalComboList(listEl);
     }
   }
 
@@ -405,6 +474,7 @@
       await loadMasterPihakTujuan({ forceRefresh: false });
       if (document.activeElement === input) {
         binding.render(input.value);
+        portalComboList(listEl);
       }
     });
 
@@ -921,6 +991,8 @@
     kodeInput?.addEventListener("input", function () {
       document.getElementById("pickerKodeKlasifikasi").value = "";
       renderKodeList(kodeInput.value);
+      const list = document.getElementById("pickerKodeList");
+      if (list && !list.classList.contains("hidden")) portalComboList(list);
     });
     document.getElementById("btnToggleKodeList")?.addEventListener("click", function () {
       const list = document.getElementById("pickerKodeList");
@@ -1251,6 +1323,17 @@
         closeAll(false);
       }
     });
+
+    function repositionOpenPortaledLists() {
+      comboPortalAnchors.forEach(function (anchor, listEl) {
+        if (listEl && !listEl.classList.contains("hidden") && listEl.parentNode === document.body) {
+          positionComboListFixed(listEl, anchor.anchorEl);
+        }
+      });
+    }
+
+    window.addEventListener("resize", repositionOpenPortaledLists);
+    document.addEventListener("scroll", repositionOpenPortaledLists, true);
 
     document.getElementById("masukZoomOut")?.addEventListener("click", function () {
       masukZoomScale = Math.max(0.5, Number((masukZoomScale - 0.15).toFixed(2)));
