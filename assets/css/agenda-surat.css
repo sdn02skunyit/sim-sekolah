@@ -410,7 +410,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 8px;
   background: rgba(15, 23, 42, 0.62);
   backdrop-filter: blur(2px);
 }
@@ -419,9 +419,13 @@
   display: none !important;
 }
 
-.account-modal .agenda-masuk-card {
-  width: min(1710px, 98vw);
-  max-height: 92vh;
+.account-modal .agenda-masuk-card,
+#suratMasukModal.account-modal .account-modal-card,
+#suratMasukModal.account-modal .agenda-masuk-card {
+  width: 99vw !important;
+  max-width: 99vw !important;
+  height: 95vh !important;
+  max-height: 95vh !important;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -467,8 +471,11 @@
 }
 
 @media (max-width: 960px) {
-  .account-modal .agenda-masuk-card {
-    width: min(960px, 96vw);
+  .account-modal .agenda-masuk-card,
+  #suratMasukModal.account-modal .account-modal-card,
+  #suratMasukModal.account-modal .agenda-masuk-card {
+    width: 99vw !important;
+    max-width: 99vw !important;
   }
 }
 
@@ -540,3 +547,4 @@
     print-color-adjust: exact !important;
   }
 }
+```[cite: 17, 19, 21]
