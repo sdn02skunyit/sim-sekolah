@@ -680,13 +680,30 @@
 
   function applyMasukPreviewZoom() {
     const img = document.getElementById("masukPreviewImg");
+    const pdf = document.getElementById("masukPreviewPdf");
     const label = document.getElementById("masukZoomLabel");
+    const pct = Math.round(masukZoomScale * 100);
+
     if (img) {
       img.style.transform = "scale(" + masukZoomScale.toFixed(2) + ")";
       img.style.transformOrigin = "top center";
     }
+    if (pdf) {
+      if (masukZoomScale === 1) {
+        pdf.style.width = "100%";
+        pdf.style.height = "100%";
+        pdf.style.transform = "";
+        pdf.style.transformOrigin = "";
+      } else {
+        const inv = (100 / masukZoomScale).toFixed(2);
+        pdf.style.width = inv + "%";
+        pdf.style.height = inv + "%";
+        pdf.style.transform = "scale(" + masukZoomScale.toFixed(2) + ")";
+        pdf.style.transformOrigin = "top left";
+      }
+    }
     if (label) {
-      label.textContent = Math.round(masukZoomScale * 100) + "%";
+      label.textContent = pct + "%";
     }
   }
 
@@ -703,7 +720,12 @@
     applyMasukPreviewZoom();
 
     if (!file) {
-      if (pdfEl) pdfEl.src = "about:blank";
+      if (pdfEl) {
+        pdfEl.src = "about:blank";
+        pdfEl.style.width = "100%";
+        pdfEl.style.height = "100%";
+        pdfEl.style.transform = "";
+      }
       if (imgEl) imgEl.removeAttribute("src");
       frameWrap?.classList.add("hidden");
       imgWrap?.classList.add("hidden");
@@ -719,9 +741,9 @@
     emptyEl?.classList.add("hidden");
     if (isPdf) {
       imgWrap?.classList.add("hidden");
-      zoomBar?.classList.add("hidden");
-      if (pdfEl) pdfEl.src = currentMasukObjectUrl;
+      if (pdfEl) pdfEl.src = currentMasukObjectUrl + "#view=FitH";
       frameWrap?.classList.remove("hidden");
+      zoomBar?.classList.remove("hidden");
     } else {
       frameWrap?.classList.add("hidden");
       if (pdfEl) pdfEl.src = "about:blank";
