@@ -6,6 +6,8 @@
   ];
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
   const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
+  const AUTOSAVE_PREFIX = "portal_editor_autosave_v1:";
+  const AUTOSAVE_DEBOUNCE_MS = 700;
 
   let currentDoc = null;
   let isDirty = false;
@@ -14,10 +16,17 @@
   let lastSavedText = "Belum ada perubahan";
   let masterPihakMemoryCache = null;
   let masterPihakLoadingPromise = null;
+  let autosaveTimer = null;
+  let lastSavedSelectionRange = null;
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
     return String(n).padStart(2, "0");
+  }
+
+  function formatNowTime() {
+    const now = new Date();
+    return pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
   }
 
   function formatDateId(value, opts) {
@@ -103,6 +112,77 @@
     return window.PortalAuth && typeof window.PortalAuth.getUser === "function"
       ? window.PortalAuth.getUser() || {}
       : {};
+  }
+
+  function getInitials(name) {
+    const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "PT";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function setSessionSyncState(text, spinning) {
+    const txt = document.getElementById("editorSyncText");
+    const sp = document.getElementById("editorSpinner");
+    if (txt) txt.textContent = text;
+    if (sp) sp.classList.toggle("hidden", !spinning);
+  }
+
+  function renderUserHeader(user) {
+    const u = user || {};
+    const displayName = u.namaLengkap || u.nama || u.username || "Staf Sekolah";
+    const roleText = u.jabatan || u.role || "PTK";
+
+    const nameEl = document.getElementById("editorUserName");
+    const roleEl = document.getElementById("editorUserRole");
+    if (nameEl) nameEl.textContent = displayName;
+    if (roleEl) roleEl.textContent = roleText;
+
+    const sessionBar = document.querySelector(".dash-session-bar");
+    if (!sessionBar) return;
+
+    let accountWrap = sessionBar.querySelector(".surat-header-account");
+    if (!accountWrap) {
+      accountWrap = document.createElement("div");
+      accountWrap.className = "surat-header-account";
+      const metaEl = document.querySelector(".dash-profile-meta");
+      if (metaEl && metaEl.parentNode === sessionBar) {
+        const avatarDiv = document.createElement("div");
+        avatarDiv.id = "editorUserAvatar";
+        avatarDiv.className = "surat-header-avatar";
+        avatarDiv.setAttribute("aria-hidden", "true");
+        accountWrap.appendChild(avatarDiv);
+        accountWrap.appendChild(metaEl);
+        sessionBar.insertBefore(accountWrap, sessionBar.firstChild);
+      }
+    }
+
+    const avatarEl = document.getElementById("editorUserAvatar") || accountWrap.querySelector(".surat-header-avatar");
+    if (!avatarEl) return;
+
+    const avatarUrl = String(
+      u.avatarUrl || u.avatar_url || u.fotoUrl || u.foto_url || u.photoUrl || u.photo_url || ""
+    ).trim();
+
+    avatarEl.textContent = "";
+    if (avatarUrl) {
+      const img = document.createElement("img");
+      img.src = avatarUrl;
+      img.alt = displayName;
+      img.addEventListener("error", function () {
+        avatarEl.textContent = "";
+        const fb = document.createElement("span");
+        fb.className = "surat-header-avatar-fallback";
+        fb.textContent = getInitials(displayName);
+        avatarEl.appendChild(fb);
+      }, { once: true });
+      avatarEl.appendChild(img);
+    } else {
+      const fb = document.createElement("span");
+      fb.className = "surat-header-avatar-fallback";
+      fb.textContent = getInitials(displayName);
+      avatarEl.appendChild(fb);
+    }
   }
 
   function positionComboListFixed(listEl, anchorEl) {
@@ -198,7 +278,7 @@
       "Draft"
     ).trim();
     const docState = currentDoc && currentDoc.fileId ? "Docs: OK" : "Docs: Pending";
-    const text = statusSurat + " • " + (isDirty ? "Ada perubahan belum disimpan" : lastSavedText) + " • " + docState;
+    const text = statusSurat + " • " + (isDirty ? "Menyimpan perubahan..." : lastSavedText) + " • " + docState;
 
     const el = document.getElementById("editorSaveMeta");
     if (el) {
@@ -219,15 +299,131 @@
     }
   }
 
+  function getAutosaveKey() {
+    const id = String((currentDoc && currentDoc.idSurat) || "").trim();
+    const no = String(getFieldEl("editorNoSurat", "metaNoSurat")?.value || "").trim();
+    return AUTOSAVE_PREFIX + (id || no || "default");
+  }
+
+  function persistLocalAutosave() {
+    try {
+      const payload = collectPayload();
+      const snapshot = {
+        savedAt: Date.now(),
+        savedTime: formatNowTime(),
+        doc: Object.assign({}, currentDoc || {}, payload),
+        bodyHtml: getEditorBodyHtml(),
+        fontName: document.getElementById("rteFontName")?.value || "Times New Roman",
+        paperSize: document.getElementById("rtePaperSize")?.value || "A4"
+      };
+      sessionStorage.setItem(getAutosaveKey(), JSON.stringify(snapshot));
+      sessionStorage.setItem("portal_active_surat", JSON.stringify(snapshot.doc));
+      isDirty = false;
+      lastSavedText = "Autosave lokal " + snapshot.savedTime;
+      renderSaveMeta();
+    } catch (e) {
+      renderSaveMeta();
+    }
+  }
+
   function markDirty() {
     isDirty = true;
     renderSaveMeta();
+    if (autosaveTimer) clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(persistLocalAutosave, AUTOSAVE_DEBOUNCE_MS);
+  }
+
+  function getBodyEditorEl() {
+    return document.getElementById("suratBodyEditor") || document.getElementById("editorBodyInput");
   }
 
   function getEditorBodyPlainText() {
-    const body = document.getElementById("suratBodyEditor") || document.getElementById("editorBodyInput");
+    const body = getBodyEditorEl();
     if (!body) return "";
     return String(body.innerText || body.textContent || "").trim();
+  }
+
+  function getEditorBodyHtml() {
+    const body = getBodyEditorEl();
+    if (!body) return "";
+    return String(body.innerHTML || "");
+  }
+
+  function extractCapsTokens(text) {
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const alpha = words.filter(function (w) { return /[A-Za-z]/.test(w); });
+    if (!alpha.length) return [];
+    const caps = alpha.filter(function (w) {
+      const letters = w.replace(/[^A-Za-z]/g, "");
+      return letters.length >= 2 && letters === letters.toUpperCase();
+    });
+    if (alpha.length >= 3 && (caps.length / alpha.length) >= 0.8) return [];
+    return caps.map(function (w) { return w.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); }).filter(Boolean);
+  }
+
+  function captureEditorSelection() {
+    const body = getBodyEditorEl();
+    if (!body) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if (body.contains(range.commonAncestorContainer)) {
+      lastSavedSelectionRange = range.cloneRange();
+    }
+  }
+
+  function restoreEditorSelection() {
+    const body = getBodyEditorEl();
+    if (!body) return;
+    body.focus();
+    if (!lastSavedSelectionRange) return;
+    try {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(lastSavedSelectionRange);
+    } catch (e) {}
+  }
+
+  function applyEditorFontFamily(fontFamily) {
+    const cleanFont = String(fontFamily || "Times New Roman").trim();
+    const body = getBodyEditorEl();
+    if (body) {
+      body.style.fontFamily = cleanFont;
+    }
+    const page = document.querySelector(".rte-page");
+    if (page) {
+      page.style.fontFamily = cleanFont;
+    }
+  }
+
+  function applyPaperSize(sizeValue) {
+    const size = String(sizeValue || "A4").trim().toUpperCase();
+    const page = document.querySelector(".rte-page");
+    if (!page) return;
+    page.setAttribute("data-paper", size);
+    if (size === "F4" || size === "FOLIO") {
+      page.style.minHeight = "330mm";
+      page.style.width = "215mm";
+    } else if (size === "LETTER") {
+      page.style.minHeight = "279mm";
+      page.style.width = "216mm";
+    } else {
+      page.style.minHeight = "297mm";
+      page.style.width = "210mm";
+    }
+  }
+
+  function insertTableIntoEditor() {
+    restoreEditorSelection();
+    const html =
+      "<table border=\"1\" style=\"width:100%;border-collapse:collapse;margin:8px 0;\">" +
+      "<thead><tr><th style=\"padding:6px;\">No</th><th style=\"padding:6px;\">Uraian</th><th style=\"padding:6px;\">Keterangan</th></tr></thead>" +
+      "<tbody><tr><td style=\"padding:6px;\">1</td><td style=\"padding:6px;\">-</td><td style=\"padding:6px;\">-</td></tr></tbody>" +
+      "</table><p><br></p>";
+    document.execCommand("insertHTML", false, html);
+    const counter = document.getElementById("editorBodyCounter");
+    if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
+    markDirty();
   }
 
   function readSessionMasterPihakCache() {
@@ -304,9 +500,7 @@
 
     masterPihakLoadingPromise = (async function () {
       try {
-        const res = await callApi("getMasterPihakTujuan", token, {
-          payload: { forceRefresh: forceRefresh }
-        });
+        const res = await callApi("getMasterPihakTujuan", token, { forceRefresh: forceRefresh });
         const list = Array.isArray(res && res.data) ? res.data.map(normalizePihakItem) : [];
         writeSessionMasterPihakCache(list);
         return list;
@@ -613,6 +807,8 @@
     setVal("editorPerihal", "metaPerihal", String(currentDoc.perihal || currentDoc.Perihal || ""));
     setVal("editorJudulSurat", "metaJudulSurat", String(currentDoc.judulSurat || currentDoc.Judul_Surat || ""));
     setVal("editorTempatSurat", "metaTempatSurat", String(currentDoc.tempatSurat || "Sungai Kunyit"));
+    setVal("metaKepsek", null, String(currentDoc.namaKepsek || currentDoc.Nama_Kepala_Sekolah || ""));
+    setVal("metaNipKepsek", null, String(currentDoc.nipKepsek || currentDoc.NIP_Kepala_Sekolah || ""));
     setVal("editorStatusSurat", null, String(currentDoc.statusSurat || currentDoc.Status_Surat || "Draft"));
     setVal("editorTanggalBerangkat", "metaTglBerangkat", String(currentDoc.tanggalBerangkat || currentDoc.Tanggal_Berangkat || "").slice(0, 10));
     setVal("editorTanggalKembali", "metaTglKembali", String(currentDoc.tanggalKembali || currentDoc.Tanggal_Kembali || "").slice(0, 10));
@@ -640,8 +836,37 @@
     syncGoogleDocsActionUI();
     syncPaperPreview();
 
+    try {
+      const rawAuto = sessionStorage.getItem(getAutosaveKey());
+      if (rawAuto) {
+        const auto = JSON.parse(rawAuto);
+        if (auto && auto.bodyHtml && getBodyEditorEl()) {
+          getBodyEditorEl().innerHTML = auto.bodyHtml;
+        }
+        const fontSel = document.getElementById("rteFontName");
+        if (fontSel && auto && auto.fontName) fontSel.value = auto.fontName;
+        applyEditorFontFamily(fontSel?.value || "Times New Roman");
+
+        const paperSel = document.getElementById("rtePaperSize");
+        if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
+        applyPaperSize(paperSel?.value || "A4");
+
+        if (auto && auto.savedTime) {
+          lastSavedText = "Autosave lokal " + auto.savedTime;
+        }
+      } else {
+        applyEditorFontFamily(document.getElementById("rteFontName")?.value || "Times New Roman");
+        applyPaperSize(document.getElementById("rtePaperSize")?.value || "A4");
+        lastSavedText = "Siap diedit";
+      }
+    } catch (e) {
+      lastSavedText = "Siap diedit";
+    }
+
+    const counter = document.getElementById("editorBodyCounter");
+    if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
+
     isDirty = false;
-    lastSavedText = "Siap diedit";
     renderSaveMeta();
   }
 
@@ -650,6 +875,8 @@
     const actor = user.namaLengkap || user.nama || user.username || "PTK";
     const jenis = normalizeJenisSurat(getFieldEl("editorJenisSurat", "metaJenisSurat")?.value);
     const fileId = String((currentDoc && currentDoc.fileId) || "").trim();
+    const perihal = String(getFieldEl("editorPerihal", "metaPerihal")?.value || "").trim();
+    const judulSurat = String(getFieldEl("editorJudulSurat", "metaJudulSurat")?.value || "").trim();
     const statusSurat = String(
       overrideStatus ||
       document.getElementById("editorStatusSurat")?.value ||
@@ -667,15 +894,19 @@
       noSuratResmi: String(getFieldEl("editorNoSurat", "metaNoSurat")?.value || "").trim(),
       tanggalSurat: String(getFieldEl("editorTanggalSurat", "metaTanggalSurat")?.value || "").trim(),
       tujuan: String(getFieldEl("editorTujuan", "metaTujuan")?.value || "").trim(),
-      perihal: String(getFieldEl("editorPerihal", "metaPerihal")?.value || "").trim(),
-      judulSurat: String(getFieldEl("editorJudulSurat", "metaJudulSurat")?.value || "").trim(),
+      perihal: perihal,
+      judulSurat: judulSurat,
+      capsTokens: extractCapsTokens(perihal || judulSurat),
       tempatSurat: String(getFieldEl("editorTempatSurat", "metaTempatSurat")?.value || "").trim(),
+      namaKepsek: String(document.getElementById("metaKepsek")?.value || "").trim(),
+      nipKepsek: String(document.getElementById("metaNipKepsek")?.value || "").trim(),
       statusSurat: statusSurat,
       tanggalBerangkat: jenis === "Surat Tugas" ? String(getFieldEl("editorTanggalBerangkat", "metaTglBerangkat")?.value || "").trim() : "",
       tanggalKembali: jenis === "Surat Tugas" ? String(getFieldEl("editorTanggalKembali", "metaTglKembali")?.value || "").trim() : "",
       lokasiTugas: jenis === "Surat Tugas" ? String(getFieldEl("editorLokasiTugas", "metaLokasiTugas")?.value || "").trim() : "",
       yangDitugaskan: jenis === "Surat Tugas" ? String(getFieldEl("editorYangDitugaskan", "metaYangDitugaskan")?.value || "").trim() : "",
       bodyPlainText: getEditorBodyPlainText(),
+      bodyHtml: getEditorBodyHtml(),
       Diubah_Oleh: actor
     };
   }
@@ -687,6 +918,7 @@
     const token = getToken();
     if (!callApi || !token) return false;
 
+    if (autosaveTimer) clearTimeout(autosaveTimer);
     const payload = collectPayload(overrideStatus);
     const btnSave = document.getElementById("btnSaveDraft") || document.getElementById("btnSaveDraftNow");
     if (btnSave) btnSave.disabled = true;
@@ -700,8 +932,7 @@
       if (statusEl) statusEl.value = payload.statusSurat;
       try { sessionStorage.setItem("portal_active_surat", JSON.stringify(currentDoc)); } catch (e) {}
       isDirty = false;
-      const now = new Date();
-      lastSavedText = "Tersimpan " + pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+      lastSavedText = "Tersimpan " + formatNowTime();
       renderSaveMeta();
       if (!silent) setStatus("Draf surat berhasil disimpan.", false);
       return true;
@@ -799,6 +1030,7 @@
 
     if (sessionDoc && (!qId || sessionDoc.idSurat === qId || !sessionDoc.idSurat)) {
       if (qDocId && !sessionDoc.fileId) sessionDoc.fileId = qDocId;
+      if (qNo && !sessionDoc.noSuratResmi) sessionDoc.noSuratResmi = qNo;
       return sessionDoc;
     }
     return {
@@ -873,6 +1105,8 @@
       ["editorPerihal", "metaPerihal"],
       ["editorJudulSurat", "metaJudulSurat"],
       ["editorTempatSurat", "metaTempatSurat"],
+      ["metaKepsek", null],
+      ["metaNipKepsek", null],
       ["editorStatusSurat", null],
       ["editorTanggalBerangkat", "metaTglBerangkat"],
       ["editorTanggalKembali", "metaTglKembali"],
@@ -891,21 +1125,65 @@
       });
     });
 
-    const bodyEditor = document.getElementById("suratBodyEditor") || document.getElementById("editorBodyInput");
+    const bodyEditor = getBodyEditorEl();
     bodyEditor?.addEventListener("input", function () {
+      captureEditorSelection();
       const counter = document.getElementById("editorBodyCounter");
       if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
       markDirty();
     });
+    bodyEditor?.addEventListener("keyup", captureEditorSelection);
+    bodyEditor?.addEventListener("mouseup", captureEditorSelection);
 
     document.querySelectorAll("[data-cmd]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const cmd = btn.getAttribute("data-cmd");
         if (!cmd) return;
+        restoreEditorSelection();
         document.execCommand(cmd, false, null);
+        captureEditorSelection();
         markDirty();
       });
     });
+
+    document.getElementById("rteFontName")?.addEventListener("change", function (e) {
+      const fontName = e.target.value || "Times New Roman";
+      applyEditorFontFamily(fontName);
+      restoreEditorSelection();
+      document.execCommand("fontName", false, fontName);
+      captureEditorSelection();
+      markDirty();
+    });
+
+    document.getElementById("rteFontSize")?.addEventListener("change", function (e) {
+      const sizePt = String(e.target.value || "12pt").trim();
+      restoreEditorSelection();
+      const map = { "10pt": "2", "11pt": "3", "12pt": "4", "14pt": "5", "16pt": "6" };
+      document.execCommand("fontSize", false, map[sizePt] || "4");
+      captureEditorSelection();
+      markDirty();
+    });
+
+    document.getElementById("rteForeColor")?.addEventListener("input", function (e) {
+      restoreEditorSelection();
+      document.execCommand("foreColor", false, e.target.value);
+      captureEditorSelection();
+      markDirty();
+    });
+
+    document.getElementById("rteHiliteColor")?.addEventListener("input", function (e) {
+      restoreEditorSelection();
+      document.execCommand("hiliteColor", false, e.target.value);
+      captureEditorSelection();
+      markDirty();
+    });
+
+    document.getElementById("rtePaperSize")?.addEventListener("change", function (e) {
+      applyPaperSize(e.target.value);
+      markDirty();
+    });
+
+    document.getElementById("btnInsertTable")?.addEventListener("click", insertTableIntoEditor);
 
     const saveBtn = document.getElementById("btnSaveDraft") || document.getElementById("btnSaveDraftNow");
     saveBtn?.addEventListener("click", function () {
@@ -933,6 +1211,10 @@
       window.print();
     });
 
+    document.getElementById("btnLogout")?.addEventListener("click", function () {
+      window.PortalAuth?.logout?.();
+    });
+
     function repositionOpenLists() {
       comboPortalAnchors.forEach(function (anchor, listEl) {
         if (listEl && !listEl.classList.contains("hidden") && listEl.parentNode === document.body) {
@@ -945,11 +1227,18 @@
   }
 
   document.addEventListener("DOMContentLoaded", async function () {
-    if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
-      const ok = await window.PortalAuth.requireAuth({ moduleKey: "PERSURATAN" });
-      if (!ok) return;
+    const cachedUser = getUser();
+    if (cachedUser && Object.keys(cachedUser).length) {
+      renderUserHeader(cachedUser);
     }
 
+    if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
+      const verifiedUser = await window.PortalAuth.requireAuth(true);
+      if (!verifiedUser) return;
+      renderUserHeader(verifiedUser);
+    }
+
+    setSessionSyncState("Sesi terverifikasi • Editor siap", false);
     bindEditorEvents();
     applyDocToForm(resolveInitialDoc());
     loadMasterPihakTujuan({ forceRefresh: false });
