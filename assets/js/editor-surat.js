@@ -1,10 +1,13 @@
 (function () {
   const ACTIVE_SURAT_KEY = "portal_active_surat";
   const DRAFT_PREFIX = "portal_surat_draft_";
+  const FREE_DRAFT_SESSION_KEY = "portal_editor_free_draft_key";
   const AUTOSAVE_DELAY_MS = 600;
 
   let autosaveTimer = null;
   let savedSelectionRange = null;
+  let activeDraftKey = "";
+  let isGeneratingDoc = false;
 
   let currentDocInfo = {
     idSurat: "",
@@ -55,6 +58,12 @@
     return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   }
 
+  function buildGoogleDocsUrl(fileId) {
+    const cleanId = String(fileId || "").trim();
+    if (!cleanId) return "";
+    return "https://docs.google.com/document/d/" + encodeURIComponent(cleanId) + "/edit";
+  }
+
   function formatDateId(raw) {
     const s = String(raw || "").trim();
     if (!s) return "-";
@@ -73,7 +82,9 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/`/g, "&#96;");
   }
 
   function setSyncStatus(text, options) {
@@ -99,14 +110,32 @@
     if (state === "success") box.classList.add("is-success");
   }
 
-  function getDraftStorageKey() {
-    const keyPart = currentDocInfo.idSurat || currentDocInfo.fileId || "umum";
-    return DRAFT_PREFIX + keyPart;
+  function resolveDraftStorageKey() {
+    const docKey =
+      currentDocInfo.idSurat ||
+      currentDocInfo.fileId ||
+      currentDocInfo.noSuratResmi;
+
+    if (docKey) {
+      return DRAFT_PREFIX + encodeURIComponent(String(docKey).trim());
+    }
+
+    let freeKey = "";
+    try {
+      freeKey = String(sessionStorage.getItem(FREE_DRAFT_SESSION_KEY) || "").trim();
+      if (!freeKey) {
+        freeKey = "free_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        sessionStorage.setItem(FREE_DRAFT_SESSION_KEY, freeKey);
+      }
+    } catch (e) {
+      freeKey = "free_session";
+    }
+    return DRAFT_PREFIX + freeKey;
   }
 
   function readStoredDraft() {
     try {
-      const raw = localStorage.getItem(getDraftStorageKey());
+      const raw = localStorage.getItem(activeDraftKey);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") return parsed;
@@ -167,8 +196,11 @@
     const qDocId = String(params.get("docId") || "").trim();
     const qNo = String(params.get("no") || "").trim();
 
-    const sameActive = !qId || !stored.idSurat || String(stored.idSurat).trim() === qId;
-    const base = sameActive ? stored : {};
+    const matchesStored =
+      (!qId || String(stored.idSurat || "").trim() === qId) &&
+      (!qDocId || String(stored.fileId || "").trim() === qDocId) &&
+      (!qNo || String(stored.noSuratResmi || stored.nomorSurat || "").trim() === qNo);
+    const base = matchesStored ? stored : {};
 
     currentDocInfo = {
       idSurat: qId || String(base.idSurat || "").trim(),
@@ -197,12 +229,10 @@
     };
 
     if (!currentDocInfo.fileUrl && currentDocInfo.fileId) {
-      currentDocInfo.fileUrl =
-        "https://docs.google.com/document/d/" +
-        encodeURIComponent(currentDocInfo.fileId) +
-        "/edit";
+      currentDocInfo.fileUrl = buildGoogleDocsUrl(currentDocInfo.fileId);
     }
 
+    activeDraftKey = resolveDraftStorageKey();
     const draft = readStoredDraft();
     if (draft) {
       currentDocInfo.jenisSurat = draft.jenisSurat || currentDocInfo.jenisSurat;
@@ -327,6 +357,7 @@
     if (openDocsBtn) {
       if (currentDocInfo.fileUrl) {
         openDocsBtn.href = currentDocInfo.fileUrl;
+        openDocsBtn.textContent = "Docs";
         openDocsBtn.classList.remove("hidden");
       } else {
         openDocsBtn.classList.add("hidden");
@@ -391,8 +422,9 @@
         pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
     }
 
+    activeDraftKey = resolveDraftStorageKey();
     try {
-      localStorage.setItem(getDraftStorageKey(), JSON.stringify(currentDocInfo));
+      localStorage.setItem(activeDraftKey, JSON.stringify(currentDocInfo));
     } catch (e) {}
 
     try {
@@ -426,6 +458,7 @@
       await api.callModule("simpanDrafSurat", token, {
         idSurat: currentDocInfo.idSurat,
         noSuratResmi: currentDocInfo.noSuratResmi,
+        fileId: currentDocInfo.fileId,
         jenisSurat: currentDocInfo.jenisSurat,
         formatTemplate: currentDocInfo.formatTemplate,
         judulSurat: currentDocInfo.judulSurat,
