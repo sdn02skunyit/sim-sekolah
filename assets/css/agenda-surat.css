@@ -336,8 +336,8 @@
 
 /* Subkolom di bawah Aksi */
 .agenda-col-status-sub {
-  width: 120px;
-  min-width: 112px;
+  width: 116px;
+  min-width: 108px;
   text-align: center !important;
   white-space: nowrap;
 }
@@ -346,9 +346,20 @@
   white-space: normal;
 }
 
+.agenda-col-edit-sub {
+  width: 68px;
+  min-width: 62px;
+  text-align: center !important;
+  white-space: nowrap;
+}
+
+.agenda-table thead th.agenda-col-edit-sub {
+  white-space: normal;
+}
+
 .agenda-col-doc-sub {
-  width: 72px;
-  min-width: 64px;
+  width: 92px;
+  min-width: 82px;
   text-align: center !important;
   white-space: nowrap;
 }
@@ -381,6 +392,39 @@
   background: #dcfce7;
   border-color: #16a34a;
   color: #166534;
+}
+
+.agenda-edit-btn {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+
+.agenda-edit-btn:hover:not(:disabled) {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+.agenda-doc-btn.is-ready {
+  background: #15803d;
+  border-color: #166534;
+  color: #ffffff;
+}
+
+.agenda-doc-btn.is-ready:hover:not(:disabled) {
+  background: #166534;
+  border-color: #14532d;
+}
+
+.agenda-doc-btn.is-generate {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.agenda-doc-btn.is-generate:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #991b1b;
 }
 
 .agenda-col-kode-arsip {
@@ -547,4 +591,3 @@
     print-color-adjust: exact !important;
   }
 }
-```[cite: 17, 19, 21]
