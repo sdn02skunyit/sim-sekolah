@@ -64,6 +64,12 @@
     return String(n).padStart(2, "0");
   }
 
+  function buildGoogleDocsUrl(fileId) {
+    const cleanId = String(fileId || "").trim();
+    if (!cleanId) return "";
+    return "https://docs.google.com/document/d/" + encodeURIComponent(cleanId) + "/edit";
+  }
+
   function formatDateId(value, opts) {
     const options = opts || {};
     const emptyText = options.emptyText !== undefined ? options.emptyText : "-";
@@ -1103,7 +1109,11 @@
 
       try {
         const res = await callApi("buatSuratKeluar", token, { payload: payload });
-        const info = (res && res.data) || {};
+        const info = Object.assign({}, payload, (res && res.data) || {});
+        if (!info.fileUrl && info.fileId) {
+          info.fileUrl = buildGoogleDocsUrl(info.fileId);
+        }
+        info.statusDoc = info.fileUrl ? "OK" : "Pending";
         try { sessionStorage.setItem("portal_active_surat", JSON.stringify(info)); } catch (err) {}
         const params = new URLSearchParams();
         if (info.idSurat) params.set("id", info.idSurat);
@@ -1243,10 +1253,16 @@
 
     const sel = document.getElementById("statusPickerSelect");
     if (sel) {
-      sel.innerHTML = options.map(function (opt) {
-        const selected = opt.toLowerCase() === currentStatus.toLowerCase() ? " selected" : "";
-        return "<option value=\"" + opt + "\"" + selected + ">" + opt + "</option>";
-      }).join("");
+      sel.textContent = "";
+      options.forEach(function (opt) {
+        const optionEl = document.createElement("option");
+        optionEl.value = opt;
+        optionEl.textContent = opt;
+        if (opt.toLowerCase() === currentStatus.toLowerCase()) {
+          optionEl.selected = true;
+        }
+        sel.appendChild(optionEl);
+      });
     }
 
     const reopenBtn = document.getElementById("btnReopenDisposisi");
