@@ -1,5 +1,6 @@
 (function () {
   const PAGE_SIZE_OPTIONS = [20, 30, 50, 70, 100, 150, 500];
+  const ACTIVE_SURAT_KEY = "portal_active_surat";
 
   let arsipCache = [];
   let currentFilteredRows = [];
@@ -9,6 +10,7 @@
   let feedbackTimer = null;
   let isArsipLoading = false;
   let isActionGapInjected = false;
+  const generatingRowKeys = new Set();
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -60,6 +62,13 @@
     if (raw.includes("tugas") || raw === "st") return "Surat Tugas";
     if (raw.includes("keputusan") || raw === "sk") return "Surat Keputusan";
     return "Surat Keluar";
+  }
+
+  function getRowUniqueKey(row, fallbackIndex) {
+    return String(
+      (row && (row.ID_Surat || row.idSurat || row.ID_Entry || row.idEntry || row.No_Surat_Resmi || row.noSuratResmi)) ||
+      fallbackIndex
+    ).trim();
   }
 
   function ensureActionGapHeader() {
@@ -485,26 +494,101 @@
     tip.style.top = Math.round(top) + "px";
   }
 
-  async function copyToClipboard(text) {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch (e) {}
-    }
+  function openRowInEditor(row, fallbackIndex) {
+    const idSurat = String(row.ID_Surat || row.idSurat || row.ID_Entry || row.idEntry || fallbackIndex || "").trim();
+    const noSurat = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "").trim();
+    const fileId = String(row.File_ID || row.fileId || "").trim();
+    const fileUrl = String(row.File_URL || row.fileUrl || "").trim();
+
+    const payload = {
+      idSurat: idSurat,
+      noSuratResmi: noSurat,
+      namaFile: String(row.Nama_File || row.namaFile || "").trim(),
+      fileId: fileId,
+      fileUrl: fileUrl,
+      jenisSurat: normalizeJenisSurat(row.Jenis_Surat || row.jenisSurat),
+      formatTemplate: String(row.Format_Template || row.formatTemplate || "STANDAR").trim(),
+      judulSurat: String(row.Judul_Surat || row.judulSurat || "").trim(),
+      perihal: String(row.Perihal || row.perihal || "").trim(),
+      tujuan: String(row.Tujuan_Atau_Asal || row.Tujuan || row.tujuan || "").trim(),
+      tempatSurat: String(row.Tempat_Surat || row.tempatSurat || "Sungai Kunyit").trim(),
+      tanggalSurat: String(row.Tanggal_Surat || row.tanggalSurat || "").trim(),
+      tanggalBerangkat: String(row.Tanggal_Berangkat || row.tanggalBerangkat || "").trim(),
+      tanggalKembali: String(row.Tanggal_Kembali || row.tanggalKembali || "").trim(),
+      yangDitugaskan: String(row.Yang_Ditugaskan || row.yangDitugaskan || "").trim(),
+      lokasiTugas: String(row.Lokasi_Tugas || row.lokasiTugas || "").trim()
+    };
+
     try {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      return ok;
+      sessionStorage.setItem(ACTIVE_SURAT_KEY, JSON.stringify(payload));
+    } catch (e) {}
+
+    const qs = new URLSearchParams();
+    if (idSurat) qs.set("id", idSurat);
+    if (noSurat) qs.set("no", noSurat);
+    if (fileId) qs.set("docId", fileId);
+    window.location.href = "editor-surat.html" + (qs.toString() ? "?" + qs.toString() : "");
+  }
+
+  async function retryGenerateDoc(row, fallbackIndex, btn) {
+    const rowKey = getRowUniqueKey(row, fallbackIndex);
+    if (generatingRowKeys.has(rowKey)) return;
+
+    const token = getToken();
+    if (!token) {
+      setFeedback("Sesi tidak valid. Silakan login ulang.", 3000);
+      return;
+    }
+
+    generatingRowKeys.add(rowKey);
+    const origText = btn ? btn.textContent : "Generate";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Proses...";
+    }
+    setFeedback("Memproses generate Google Docs untuk " + (row.No_Surat_Resmi || rowKey) + "...", 0);
+
+    const payload = {
+      idSurat: String(row.ID_Surat || row.idSurat || row.ID_Entry || row.idEntry || "").trim(),
+      noSuratResmi: String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "").trim(),
+      fileId: String(row.File_ID || row.fileId || "").trim(),
+      jenisSurat: normalizeJenisSurat(row.Jenis_Surat || row.jenisSurat),
+      formatTemplate: String(row.Format_Template || row.formatTemplate || "STANDAR").trim(),
+      perihal: String(row.Perihal || row.perihal || "").trim(),
+      tujuan: String(row.Tujuan_Atau_Asal || row.Tujuan || row.tujuan || "").trim(),
+      tanggalSurat: String(row.Tanggal_Surat || row.tanggalSurat || "").trim()
+    };
+
+    try {
+      const res = await window.PortalApi.callModule("generateDocSurat", token, payload);
+      const data = (res && res.data) || res || {};
+      const nextUrl = String(data.fileUrl || data.File_URL || "").trim();
+      const nextId = String(data.fileId || data.File_ID || row.File_ID || "").trim();
+
+      if (nextId) row.File_ID = nextId;
+      if (nextUrl) {
+        row.File_URL = nextUrl;
+        row.Status_Doc = "OK";
+        const user = getUser();
+        if (user && (user.namaLengkap || user.username)) {
+          row.Diubah_Oleh = user.namaLengkap || user.username;
+          row.Terakhir_Diubah = new Date().toISOString().slice(0, 10);
+        }
+        setFeedback("Google Docs berhasil dibuat untuk " + (payload.noSuratResmi || rowKey) + ".", 3200);
+      } else {
+        row.Status_Doc = "Gagal";
+        setFeedback("Generate Docs belum mengembalikan tautan file. Coba lagi atau edit di Editor.", 4200);
+      }
     } catch (e) {
-      return false;
+      row.Status_Doc = "Gagal";
+      setFeedback("Gagal generate Google Docs (baris arsip tidak digandakan). Silakan coba lagi.", 4200);
+    } finally {
+      generatingRowKeys.delete(rowKey);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+      renderArsipTable(false);
     }
   }
 
@@ -541,9 +625,10 @@
       return;
     }
 
-    pageRows.forEach(function (row) {
+    pageRows.forEach(function (row, idx) {
       const tr = document.createElement("tr");
       const auditItems = buildAuditItems(row);
+      const rowKey = getRowUniqueKey(row, startIdx + idx + 1);
 
       tr.addEventListener("pointerenter", function (ev) {
         if (ev.target && ev.target.closest("td:last-child, .surat-row-actions")) {
@@ -600,32 +685,36 @@
       const wrap = document.createElement("div");
       wrap.className = "surat-row-actions";
 
-      const btnCopy = document.createElement("button");
-      btnCopy.type = "button";
-      btnCopy.className = "surat-link-btn";
-      btnCopy.textContent = "Salin No.";
-      btnCopy.addEventListener("click", async function () {
-        if (noResmi === "-") return;
-        const ok = await copyToClipboard(noResmi);
-        const orig = "Salin No.";
-        btnCopy.textContent = ok ? "Tersalin ✓" : "Gagal";
-        btnCopy.classList.toggle("is-copied", ok);
-        setFeedback(ok ? ("Nomor surat disalin: " + noResmi) : "Gagal menyalin nomor surat.", 2200);
-        setTimeout(function () {
-          btnCopy.textContent = orig;
-          btnCopy.classList.remove("is-copied");
-        }, 1500);
+      const btnEdit = document.createElement("button");
+      btnEdit.type = "button";
+      btnEdit.className = "surat-link-btn surat-edit-btn";
+      btnEdit.textContent = "Edit";
+      btnEdit.title = "Edit isi surat di Rich Text Editor web";
+      btnEdit.addEventListener("click", function () {
+        openRowInEditor(row, startIdx + idx + 1);
       });
-      wrap.appendChild(btnCopy);
+      wrap.appendChild(btnEdit);
 
       if (fileUrl) {
         const a = document.createElement("a");
-        a.className = "surat-link-btn";
+        a.className = "surat-link-btn surat-doc-btn is-ready";
         a.href = fileUrl;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
-        a.textContent = "Buka";
+        a.textContent = "Docs";
+        a.title = "Buka hasil Google Docs di tab baru";
         wrap.appendChild(a);
+      } else {
+        const genBtn = document.createElement("button");
+        genBtn.type = "button";
+        genBtn.className = "surat-link-btn surat-doc-btn is-generate";
+        genBtn.textContent = generatingRowKeys.has(rowKey) ? "Proses..." : "Generate";
+        genBtn.disabled = generatingRowKeys.has(rowKey);
+        genBtn.title = "Generate Google Docs tanpa menambah baris arsip";
+        genBtn.addEventListener("click", function () {
+          retryGenerateDoc(row, startIdx + idx + 1, genBtn);
+        });
+        wrap.appendChild(genBtn);
       }
 
       tdAksi.appendChild(wrap);
