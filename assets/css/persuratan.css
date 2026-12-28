@@ -526,7 +526,7 @@
 }
 
 #suratMasukModal .account-modal-card {
-  width: min(1140px, 96vw);
+  width: min(1260px, 96vw);
 }
 
 #statusPickerModal .account-modal-card {
@@ -997,7 +997,7 @@
 
 @media (max-width: 960px) {
   #suratMasukModal .account-modal-card {
-    width: min(760px, 95vw);
+    width: min(860px, 95vw);
   }
   .surat-masuk-split {
     grid-template-columns: 1fr;
