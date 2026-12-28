@@ -243,7 +243,6 @@
   text-align: center;
 }
 
-/* Chevron atas-bawah tipis ala Persuratan, diadaptasi ke kontras header Navy/Emas */
 .agenda-sort-icon {
   display: inline-flex;
   align-items: center;
@@ -420,6 +419,41 @@
   display: none !important;
 }
 
+.account-modal .agenda-masuk-card {
+  width: min(1140px, 96vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #1e3a8a;
+}
+
+/* Cegah dropdown/combobox terpotong atau tertutup field/footer di bawahnya */
+.account-modal .surat-field:focus-within,
+.account-modal .surat-field:has([data-combo-open="true"]) {
+  z-index: 300;
+}
+
+.account-modal .surat-select-wrap[data-combo-open="true"],
+.account-modal .surat-combo-wrap[data-combo-open="true"],
+.account-modal .surat-pihak-combo-wrap[data-combo-open="true"],
+.account-modal .surat-select-wrap:focus-within,
+.account-modal .surat-combo-wrap:focus-within,
+.account-modal .surat-pihak-combo-wrap:focus-within {
+  z-index: 350;
+}
+
+.account-modal .surat-combo-list {
+  z-index: 420;
+  max-height: 210px;
+}
+
+.account-modal .surat-masuk-split,
+.account-modal .surat-masuk-form-col {
+  overflow: visible;
+}
+
 .agenda-disposisi-card {
   width: min(720px, calc(100vw - 24px));
 }
@@ -430,6 +464,12 @@
 
 .agenda-print-header {
   display: none;
+}
+
+@media (max-width: 960px) {
+  .account-modal .agenda-masuk-card {
+    width: min(760px, 95vw);
+  }
 }
 
 @media (max-width: 640px) {
