@@ -52,6 +52,49 @@
     "Surat Keputusan": {}
   };
 
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function formatDateId(value, opts) {
+    const options = opts || {};
+    const emptyText = options.emptyText !== undefined ? options.emptyText : "-";
+    const includeTime = Boolean(options.includeTime);
+    const raw = String(value === null || value === undefined ? "" : value).trim();
+    if (!raw || raw === "-") return emptyText;
+
+    // 1. YYYY-MM-DD (dengan atau tanpa jam/timezone)
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
+    if (m) {
+      const dateStr = pad2(m[3]) + "/" + pad2(m[2]) + "/" + m[1];
+      if (includeTime && m[4]) return dateStr + " " + m[4];
+      return dateStr;
+    }
+
+    // 2. DD/MM/YYYY atau DD-MM-YYYY (dengan atau tanpa jam)
+    m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
+    if (m) {
+      const dateStr = pad2(m[1]) + "/" + pad2(m[2]) + "/" + m[3];
+      if (includeTime && m[4]) return dateStr + " " + m[4];
+      return dateStr;
+    }
+
+    // 3. Fallback Date object / ISO parseable string
+    const d = value instanceof Date ? value : new Date(raw);
+    if (!Number.isNaN(d.getTime())) {
+      const dateStr = pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
+      if (includeTime) {
+        const hasTime = /\d{1,2}:\d{2}/.test(raw) || value instanceof Date;
+        if (hasTime) {
+          return dateStr + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+        }
+      }
+      return dateStr;
+    }
+
+    return raw;
+  }
+
   function sanitizeSegment(text) {
     return String(text || "")
       .trim()
@@ -76,7 +119,7 @@
 
   function getTodayLocalIso() {
     const d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   }
 
   function normalizeJenisSurat(v) {
@@ -757,11 +800,14 @@
       if (el) el.value = val;
     };
 
+    const rawTglTerima = String(data.Tanggal_Terima || data.tanggalTerima || "");
+    const rawTglSurat = String(data.Tanggal_Surat || data.tanggalSurat || "");
+
     setVal("dispIdEntry", String(data.ID_Entry || data.idEntry || ""));
     setVal("dispKodeArsip", kodeArsip || String(data.Kode_Arsip || ""));
-    setVal("dispTanggalTerima", String(data.Tanggal_Terima || data.tanggalTerima || "-"));
+    setVal("dispTanggalTerima", formatDateId(rawTglTerima, { emptyText: "-" }));
     setVal("dispNoSurat", String(data.No_Surat_Resmi || data.noSuratResmi || data.Nomor_Surat || "-"));
-    setVal("dispTanggalSurat", String(data.Tanggal_Surat || data.tanggalSurat || "-"));
+    setVal("dispTanggalSurat", formatDateId(rawTglSurat, { emptyText: "-" }));
     setVal("dispPengirim", String(data.Pengirim || data.pengirim || data.Asal_Surat || data.Tujuan_Atau_Asal || "-"));
     setVal("dispPerihal", String(data.Perihal || data.perihal || "-"));
     setVal("dispDiteruskan", String(data.Diteruskan_Kepada || data.diteruskanKepada || ""));
@@ -1039,6 +1085,7 @@
           .replace(/"/g, "&quot;");
       };
       const val = function (id) { return esc(document.getElementById(id)?.value || "-"); };
+      const valDate = function (id) { return esc(formatDateId(document.getElementById(id)?.value || "", { emptyText: "-" })); };
 
       win.document.write(
         "<!DOCTYPE html><html lang='id'><head><meta charset='UTF-8'><title>Lembar Disposisi</title>" +
@@ -1048,8 +1095,8 @@
         "th{width:28%;background:#f1f5f9}.box{min-height:110px;white-space:pre-wrap}@media print{button{display:none}}</style></head><body>" +
         "<div class='hdr'><div class='inst'>SD NEGERI 02 SUNGAI KUNYIT</div><div class='title'>LEMBAR DISPOSISI SURAT MASUK</div></div>" +
         "<table><tr><th>Kode Arsip</th><td>" + val("dispKodeArsip") + "</td></tr>" +
-        "<tr><th>Tanggal Terima / Sifat</th><td>" + val("dispTanggalTerima") + " &mdash; <strong>" + val("dispSifat") + "</strong></td></tr>" +
-        "<tr><th>Nomor &amp; Tanggal Surat</th><td>" + val("dispNoSurat") + " (" + val("dispTanggalSurat") + ")</td></tr>" +
+        "<tr><th>Tanggal Terima / Sifat</th><td>" + valDate("dispTanggalTerima") + " &mdash; <strong>" + val("dispSifat") + "</strong></td></tr>" +
+        "<tr><th>Nomor &amp; Tanggal Surat</th><td>" + val("dispNoSurat") + " (" + valDate("dispTanggalSurat") + ")</td></tr>" +
         "<tr><th>Pengirim</th><td>" + val("dispPengirim") + "</td></tr>" +
         "<tr><th>Perihal</th><td>" + val("dispPerihal") + "</td></tr>" +
         "<tr><th>Diteruskan Kepada</th><td>" + val("dispDiteruskan") + "</td></tr>" +
@@ -1065,6 +1112,7 @@
   bindEvents();
 
   window.SuratModalUniversal = {
+    formatDateId: formatDateId,
     setAfterMutationCallback: function (cb) { onAfterMutation = cb; },
     openSuratKeluarModal: openSuratKeluarModal,
     openSuratMasukModal: openSuratMasukModal,
