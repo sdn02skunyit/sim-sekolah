@@ -727,6 +727,27 @@
     renderSaveMeta();
   }
 
+  function syncEditorSubtitle(jenis, nomor) {
+    const subEl = document.getElementById("editorSubtitle");
+    if (!subEl) return;
+
+    const statusSurat = String(
+      (currentDoc && currentDoc.statusSurat) ||
+      document.getElementById("editorStatusSurat")?.value ||
+      document.getElementById("docStatusSurat")?.textContent ||
+      "Draft"
+    ).trim();
+    const namaFile = String((currentDoc && currentDoc.namaFile) || "").trim();
+    const parts = [jenis];
+    if (statusSurat) parts.push("Status: " + statusSurat);
+    if (namaFile) {
+      parts.push(namaFile);
+    } else if (nomor && nomor !== "-") {
+      parts.push("No. " + nomor);
+    }
+    subEl.textContent = parts.join(" • ");
+  }
+
   function syncPaperPreview() {
     const jenis = normalizeJenisSurat(getFieldEl("editorJenisSurat", "metaJenisSurat")?.value);
     const format = normalizeFormatTemplate(getFieldEl("editorFormatTemplate", "metaFormatTemplate")?.value);
@@ -736,6 +757,8 @@
     const perihal = String(getFieldEl("editorPerihal", "metaPerihal")?.value || "").trim() || "-";
     const judul = String(getFieldEl("editorJudulSurat", "metaJudulSurat")?.value || "").trim() || jenis.toUpperCase();
     const tempat = String(getFieldEl("editorTempatSurat", "metaTempatSurat")?.value || "").trim() || "Sungai Kunyit";
+    const kepsek = String(document.getElementById("metaKepsek")?.value || "").trim() || "_______________________";
+    const nipKepsek = String(document.getElementById("metaNipKepsek")?.value || "").trim() || "-";
     const tglBerangkat = formatDateId(getFieldEl("editorTanggalBerangkat", "metaTglBerangkat")?.value || "", { emptyText: "-" });
     const tglKembali = formatDateId(getFieldEl("editorTanggalKembali", "metaTglKembali")?.value || "", { emptyText: "-" });
     const lokasiTugas = String(getFieldEl("editorLokasiTugas", "metaLokasiTugas")?.value || "").trim() || "-";
@@ -753,6 +776,7 @@
       if (el) el.textContent = txt;
     };
 
+    syncEditorSubtitle(jenis, nomor);
     setText("paperJudulSurat", judul);
     setText("paperNoSuratTengah", "Nomor: " + nomor);
     setText("paperNoSuratStandar", nomor);
@@ -773,6 +797,8 @@
     setText("rteViewTujuan", tujuan);
     setText("rteViewTempat", tempat);
     setText("rteViewTtdTanggal", tanggal);
+    setText("rteViewKepsek", kepsek);
+    setText("rteViewNip", nipKepsek);
     setText("docNoSurat", (currentDoc && currentDoc.noSuratResmi) || nomor || "-");
     setText("docIdSurat", (currentDoc && currentDoc.idSurat) || "-");
     setText("docNamaFile", (currentDoc && currentDoc.namaFile) || "-");
@@ -934,6 +960,7 @@
       isDirty = false;
       lastSavedText = "Tersimpan " + formatNowTime();
       renderSaveMeta();
+      syncPaperPreview();
       if (!silent) setStatus("Draf surat berhasil disimpan.", false);
       return true;
     } catch (err) {
@@ -1013,6 +1040,31 @@
     } finally {
       isFinalizing = false;
       syncGoogleDocsActionUI();
+    }
+  }
+
+  async function copyToClipboard(text, label) {
+    const clean = String(text || "").trim();
+    if (!clean || clean === "-") {
+      setStatus(label + " belum tersedia untuk disalin.", true);
+      return;
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(clean);
+      } else {
+        const tmp = document.createElement("textarea");
+        tmp.value = clean;
+        tmp.style.position = "fixed";
+        tmp.style.opacity = "0";
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }
+      setStatus(label + " berhasil disalin: " + clean, false);
+    } catch (e) {
+      setStatus("Gagal menyalin " + label.toLowerCase() + ".", true);
     }
   }
 
@@ -1198,6 +1250,16 @@
 
     const finalBtn = document.getElementById("btnFinalizeSurat") || document.getElementById("btnFinalkanSurat");
     finalBtn?.addEventListener("click", finalkanSurat);
+
+    document.getElementById("btnCopyNoSurat")?.addEventListener("click", function () {
+      const no = document.getElementById("docNoSurat")?.textContent || getFieldEl("editorNoSurat", "metaNoSurat")?.value || "";
+      copyToClipboard(no, "Nomor surat");
+    });
+
+    document.getElementById("btnCopyNamaFile")?.addEventListener("click", function () {
+      const namaFile = document.getElementById("docNamaFile")?.textContent || (currentDoc && currentDoc.namaFile) || "";
+      copyToClipboard(namaFile, "Nama file");
+    });
 
     const openBtn = document.getElementById("btnOpenInGoogleDocs") || document.getElementById("btnOpenGoogleDocs");
     openBtn?.addEventListener("click", function (e) {
