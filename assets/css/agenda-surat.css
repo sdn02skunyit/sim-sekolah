@@ -420,7 +420,7 @@
 }
 
 .account-modal .agenda-masuk-card {
-  width: min(1140px, 96vw);
+  width: min(1710px, 98vw);
   max-height: 92vh;
   display: flex;
   flex-direction: column;
@@ -468,7 +468,7 @@
 
 @media (max-width: 960px) {
   .account-modal .agenda-masuk-card {
-    width: min(760px, 95vw);
+    width: min(960px, 96vw);
   }
 }
 
