@@ -311,6 +311,12 @@
       color: #ffffff;
     }
 
+    .account-btn.is-final {
+      background: #0f766e;
+      border-color: #115e59;
+      color: #ffffff;
+    }
+
     @media print {
       body {
         background: #ffffff !important;
@@ -319,6 +325,7 @@
       .dash-info-banner,
       .account-placeholder-box,
       #editorStatusBox,
+      #btnFinalizeSurat,
       .rte-toolbar,
       .rte-sidebar,
       .rte-footer-meta,
@@ -398,6 +405,7 @@
             <strong>Informasi Arsip Dokumen</strong>
             <ul class="account-info-list">
               <li>ID Surat: <span id="docIdSurat">-</span></li>
+              <li>Status Surat: <span id="docStatusSurat">Draft</span></li>
               <li>Nama File: <span id="docNamaFile">-</span></li>
               <li>Google Docs ID: <span id="docFileId">-</span></li>
             </ul>
@@ -405,6 +413,9 @@
             <div class="account-actions-row" style="margin-top: 10px;">
               <button type="button" id="btnSaveDraftNow" class="account-btn is-primary">
                 Simpan Draf
+              </button>
+              <button type="button" id="btnFinalizeSurat" class="account-btn is-final">
+                Finalkan
               </button>
               <button type="button" id="btnPrintSurat" class="account-btn">
                 Cetak / Simpan PDF
