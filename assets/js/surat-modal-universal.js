@@ -7,6 +7,9 @@
     { value: "JUDUL_TENGAH", label: "Surat Judul Tengah" }
   ];
 
+  const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
+  const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000; // 5 menit
+
   const JENIS_SCHEMA = {
     "Surat Keluar": {
       showTugasFields: false,
@@ -45,6 +48,10 @@
   let isBusyModal = false;
   let pickerInitialized = false;
 
+  let masterPihakMemoryCache = null;
+  let masterPihakLoadingPromise = null;
+  const pihakComboBindings = {};
+
   let activeSchemaJenis = "Surat Keluar";
   const draftByJenis = {
     "Surat Keluar": {},
@@ -63,7 +70,6 @@
     const raw = String(value === null || value === undefined ? "" : value).trim();
     if (!raw || raw === "-") return emptyText;
 
-    // 1. YYYY-MM-DD (dengan atau tanpa jam/timezone)
     let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
     if (m) {
       const dateStr = pad2(m[3]) + "/" + pad2(m[2]) + "/" + m[1];
@@ -71,7 +77,6 @@
       return dateStr;
     }
 
-    // 2. DD/MM/YYYY atau DD-MM-YYYY (dengan atau tanpa jam)
     m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
     if (m) {
       const dateStr = pad2(m[1]) + "/" + pad2(m[2]) + "/" + m[3];
@@ -79,7 +84,6 @@
       return dateStr;
     }
 
-    // 3. Fallback Date object / ISO parseable string
     const d = value instanceof Date ? value : new Date(raw);
     if (!Number.isNaN(d.getTime())) {
       const dateStr = pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
@@ -172,6 +176,276 @@
     }
   }
 
+  /**
+   * ==========================================================================
+   * SESSION CACHE & COMBOBOX FLEKSIBEL (Master_Pihak_Tujuan)
+   * ==========================================================================
+   */
+
+  function readSessionMasterPihakCache() {
+    const now = Date.now();
+    if (masterPihakMemoryCache && masterPihakMemoryCache.expiresAt > now) {
+      return masterPihakMemoryCache.items;
+    }
+    try {
+      const raw = sessionStorage.getItem(MASTER_PIHAK_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.items) || Number(parsed.expiresAt || 0) <= now) {
+        sessionStorage.removeItem(MASTER_PIHAK_STORAGE_KEY);
+        return null;
+      }
+      masterPihakMemoryCache = parsed;
+      return parsed.items;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeSessionMasterPihakCache(items) {
+    const payload = {
+      items: Array.isArray(items) ? items : [],
+      expiresAt: Date.now() + MASTER_PIHAK_TTL_MS
+    };
+    masterPihakMemoryCache = payload;
+    try {
+      sessionStorage.setItem(MASTER_PIHAK_STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function normalizePihakItem(raw) {
+    const it = raw || {};
+    const idEntitas = String(it.idEntitas || it.ID_Entitas || "").trim();
+    const kategori = String(it.kategori || it.Kategori || "UMUM").trim().toUpperCase();
+    const namaResmi = String(it.namaResmi || it.Nama_Resmi || "").trim();
+    const singkatanResmi = String(it.singkatanResmi || it.Singkatan_Resmi || "").trim();
+    const modeTampilRaw = String(it.modeTampil || it.Mode_Tampil || "").trim();
+    const modeTampil = /^singkatan/i.test(modeTampilRaw) ? "Singkatan_Resmi" : "Nama_Resmi";
+    const labelTampil = String(
+      it.labelTampil ||
+      (modeTampil === "Singkatan_Resmi" ? (singkatanResmi || namaResmi) : (namaResmi || singkatanResmi))
+    ).trim();
+    const searchText = String(
+      it.searchText ||
+      [idEntitas, kategori, namaResmi, singkatanResmi, labelTampil].filter(Boolean).join(" ")
+    ).toLowerCase();
+
+    return {
+      idEntitas: idEntitas,
+      kategori: kategori,
+      namaResmi: namaResmi || singkatanResmi,
+      singkatanResmi: singkatanResmi,
+      modeTampil: modeTampil,
+      labelTampil: labelTampil,
+      searchText: searchText
+    };
+  }
+
+  async function loadMasterPihakTujuan(opts) {
+    const forceRefresh = Boolean(opts && opts.forceRefresh);
+    if (!forceRefresh) {
+      const cached = readSessionMasterPihakCache();
+      if (cached) return cached;
+    }
+
+    if (masterPihakLoadingPromise && !forceRefresh) {
+      return masterPihakLoadingPromise;
+    }
+
+    const callApi = getApiCaller();
+    const token = getToken();
+    if (!callApi || !token) {
+      return readSessionMasterPihakCache() || [];
+    }
+
+    masterPihakLoadingPromise = (async function () {
+      try {
+        const res = await callApi("getMasterPihakTujuan", token, {
+          payload: { forceRefresh: forceRefresh }
+        });
+        const list = Array.isArray(res && res.data) ? res.data.map(normalizePihakItem) : [];
+        writeSessionMasterPihakCache(list);
+        return list;
+      } catch (e) {
+        return readSessionMasterPihakCache() || [];
+      } finally {
+        masterPihakLoadingPromise = null;
+      }
+    })();
+
+    return masterPihakLoadingPromise;
+  }
+
+  function closePihakComboLists(exceptInputId) {
+    Object.keys(pihakComboBindings).forEach(function (inputId) {
+      if (exceptInputId && inputId === exceptInputId) return;
+      const b = pihakComboBindings[inputId];
+      if (b && b.listEl) b.listEl.classList.add("hidden");
+    });
+  }
+
+  function ensureFlexiblePihakCombobox(inputId, opts) {
+    const input = document.getElementById(inputId);
+    if (!input) return null;
+
+    const cfg = opts || {};
+    const categories = Array.isArray(cfg.categories) && cfg.categories.length
+      ? cfg.categories.map(function (c) { return String(c).toUpperCase(); })
+      : null;
+
+    if (pihakComboBindings[inputId]) {
+      pihakComboBindings[inputId].categories = categories;
+      return pihakComboBindings[inputId];
+    }
+
+    const parent = input.parentNode;
+    if (!parent) return null;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "surat-combo-wrap surat-pihak-combo-wrap";
+    wrapper.style.position = "relative";
+
+    parent.insertBefore(wrapper, input);
+    wrapper.appendChild(input);
+
+    const listEl = document.createElement("ul");
+    listEl.id = inputId + "MasterList";
+    listEl.className = "surat-combo-list hidden";
+    listEl.setAttribute("role", "listbox");
+    wrapper.appendChild(listEl);
+
+    const binding = {
+      inputId: inputId,
+      inputEl: input,
+      listEl: listEl,
+      categories: categories,
+      selectedMeta: null,
+      render: function (query) {
+        const items = readSessionMasterPihakCache() || [];
+        const q = String(query || "").trim().toLowerCase();
+
+        const scoped = items.filter(function (it) {
+          if (!it.labelTampil) return false;
+          if (binding.categories && binding.categories.indexOf(it.kategori) === -1) return false;
+          if (!q) return true;
+          return it.searchText.indexOf(q) !== -1;
+        });
+
+        listEl.textContent = "";
+        if (!scoped.length) {
+          const emptyLi = document.createElement("li");
+          emptyLi.className = "surat-combo-empty";
+          emptyLi.textContent = q
+            ? "Tidak ada di master — ketikan bebas tetap dipakai."
+            : "Master kosong — ketik manual tetap bisa.";
+          listEl.appendChild(emptyLi);
+          return;
+        }
+
+        scoped.slice(0, 30).forEach(function (it, idx) {
+          const li = document.createElement("li");
+          li.className = "surat-combo-option" + (idx === 0 ? " is-active" : "");
+
+          const main = document.createElement("div");
+          main.textContent = it.labelTampil;
+          li.appendChild(main);
+
+          const metaParts = [];
+          if (it.kategori) metaParts.push(it.kategori);
+          if (it.idEntitas) metaParts.push(it.idEntitas);
+          if (it.modeTampil === "Singkatan_Resmi" && it.namaResmi && it.namaResmi !== it.labelTampil) {
+            metaParts.push(it.namaResmi);
+          } else if (it.singkatanResmi && it.singkatanResmi !== it.labelTampil) {
+            metaParts.push(it.singkatanResmi);
+          }
+
+          if (metaParts.length) {
+            const sub = document.createElement("small");
+            sub.className = "surat-combo-sub";
+            sub.textContent = metaParts.join(" • ");
+            li.appendChild(sub);
+          }
+
+          li.addEventListener("mousedown", function (ev) {
+            ev.preventDefault();
+            input.value = it.labelTampil;
+            binding.selectedMeta = {
+              idEntitas: it.idEntitas,
+              kategori: it.kategori,
+              modeTampil: it.modeTampil,
+              labelTampil: it.labelTampil
+            };
+            listEl.classList.add("hidden");
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+            if (typeof binding.onSelect === "function") {
+              binding.onSelect(it);
+            }
+          });
+
+          listEl.appendChild(li);
+        });
+      }
+    };
+
+    input.setAttribute("autocomplete", "off");
+    input.addEventListener("focus", async function () {
+      closeCustomPickerLists(null);
+      closePihakComboLists(inputId);
+      binding.render(input.value);
+      listEl.classList.remove("hidden");
+      await loadMasterPihakTujuan({ forceRefresh: false });
+      if (document.activeElement === input) {
+        binding.render(input.value);
+      }
+    });
+
+    input.addEventListener("input", function () {
+      const currentVal = String(input.value || "").trim();
+      if (
+        binding.selectedMeta &&
+        binding.selectedMeta.labelTampil.toLowerCase() !== currentVal.toLowerCase()
+      ) {
+        binding.selectedMeta = null;
+      }
+      binding.render(input.value);
+      listEl.classList.remove("hidden");
+    });
+
+    input.addEventListener("blur", function () {
+      setTimeout(function () {
+        listEl.classList.add("hidden");
+      }, 150);
+    });
+
+    pihakComboBindings[inputId] = binding;
+    return binding;
+  }
+
+  function initFlexiblePihakComboboxes() {
+    ensureFlexiblePihakCombobox("pickerTujuan", {
+      categories: ["INSTANSI", "PEGAWAI", "TOKOH", "UMUM"]
+    });
+    const tugasCombo = ensureFlexiblePihakCombobox("pickerYangDitugaskan", {
+      categories: ["PEGAWAI"]
+    });
+    if (tugasCombo) {
+      tugasCombo.onSelect = function (it) {
+        const tujuanEl = document.getElementById("pickerTujuan");
+        if (tujuanEl && !String(tujuanEl.value || "").trim()) {
+          tujuanEl.value = it.labelTampil;
+        }
+      };
+    }
+    const masukCombo = ensureFlexiblePihakCombobox("masukPengirim", {
+      categories: ["INSTANSI", "TOKOH", "UMUM", "PEGAWAI"]
+    });
+    if (masukCombo) {
+      masukCombo.onSelect = function () {
+        computeMasukRenamePreview();
+      };
+    }
+  }
+
   function closeCustomPickerLists(exceptId) {
     [
       { list: "pickerJenisSuratList", trigger: "pickerJenisSuratTrigger" },
@@ -187,6 +461,7 @@
   function closeAll(force) {
     if ((isBusyModal || isSuratCreating) && !force) return;
     closeCustomPickerLists(null);
+    closePihakComboLists(null);
     ["suratPickerModal", "suratMasukModal", "disposisiModal", "statusPickerModal"].forEach(function (id) {
       document.getElementById(id)?.classList.add("hidden");
     });
@@ -561,6 +836,7 @@
     pickerInitialized = true;
 
     ensureSuratTugasFieldsInDom();
+    initFlexiblePihakComboboxes();
 
     const jenisCfg = {
       selectId: "pickerJenisSurat",
@@ -583,6 +859,7 @@
       const list = document.getElementById("pickerJenisSuratList");
       const open = list.classList.contains("hidden");
       closeCustomPickerLists(open ? "pickerJenisSuratList" : null);
+      closePihakComboLists(null);
       list.classList.toggle("hidden", !open);
     });
 
@@ -590,6 +867,7 @@
       const list = document.getElementById("pickerFormatTemplateList");
       const open = list.classList.contains("hidden");
       closeCustomPickerLists(open ? "pickerFormatTemplateList" : null);
+      closePihakComboLists(null);
       list.classList.toggle("hidden", !open);
     });
 
@@ -615,6 +893,7 @@
     kodeInput?.addEventListener("focus", function () {
       renderKodeList(kodeInput.value);
       closeCustomPickerLists("pickerKodeList");
+      closePihakComboLists(null);
       document.getElementById("pickerKodeList")?.classList.remove("hidden");
     });
     kodeInput?.addEventListener("input", function () {
@@ -625,6 +904,7 @@
       const list = document.getElementById("pickerKodeList");
       const open = list.classList.contains("hidden");
       closeCustomPickerLists(open ? "pickerKodeList" : null);
+      closePihakComboLists(null);
       if (open) renderKodeList("");
       list.classList.toggle("hidden", !open);
     });
@@ -663,6 +943,9 @@
         ? String(document.getElementById("pickerLokasiTugas")?.value || "").trim()
         : "";
 
+      const tujuanBinding = pihakComboBindings.pickerTujuan;
+      const tujuanMeta = tujuanBinding && tujuanBinding.selectedMeta ? tujuanBinding.selectedMeta : null;
+
       const payload = {
         jenisSurat: jenisSurat,
         formatTemplate: formatTemplate,
@@ -672,6 +955,7 @@
         judulSurat: judulVisible ? String(document.getElementById("pickerJudulSurat")?.value || "").trim() : "",
         perihal: String(document.getElementById("pickerPerihal")?.value || "").trim(),
         tujuan: String(document.getElementById("pickerTujuan")?.value || "").trim(),
+        tujuanIdEntitas: tujuanMeta ? tujuanMeta.idEntitas : "",
         tempatSurat: String(document.getElementById("pickerTempatSurat")?.value || "").trim(),
         tanggalBerangkat: tanggalBerangkat,
         tanggalKembali: tanggalKembali,
@@ -735,6 +1019,8 @@
 
     initPickerControlsOnce();
     document.getElementById("formPilihSurat")?.reset();
+    if (pihakComboBindings.pickerTujuan) pihakComboBindings.pickerTujuan.selectedMeta = null;
+    if (pihakComboBindings.pickerYangDitugaskan) pihakComboBindings.pickerYangDitugaskan.selectedMeta = null;
     document.getElementById("pickerJenisSurat").value = jenis;
     document.getElementById("pickerFormatTemplate").value = normalizeFormatTemplate(defaultFmt);
     document.getElementById("pickerTanggalSurat").value = getTodayLocalIso();
@@ -762,15 +1048,18 @@
     syncPickerPrefix();
     syncPickerJudulVisibility();
     openModalById("suratPickerModal");
+    loadMasterPihakTujuan({ forceRefresh: false });
     loadKodeSurat();
     schedulePreviewNomorSurat();
   }
 
   function openSuratMasukModal() {
+    initFlexiblePihakComboboxes();
     const now = new Date();
     const todayIso = getTodayLocalIso();
     const form = document.getElementById("formSuratMasuk");
     if (form) form.reset();
+    if (pihakComboBindings.masukPengirim) pihakComboBindings.masukPengirim.selectedMeta = null;
 
     currentMasukFileBase64 = "";
     currentMasukFileName = "";
@@ -791,6 +1080,7 @@
 
     computeMasukRenamePreview();
     openModalById("suratMasukModal");
+    loadMasterPihakTujuan({ forceRefresh: false });
   }
 
   function openDisposisiModal(row, kodeArsip) {
@@ -932,6 +1222,7 @@
       if (e.key === "Escape") {
         if (isBusyModal || isSuratCreating) return;
         closeCustomPickerLists(null);
+        closePihakComboLists(null);
         closeAll(false);
       }
     });
@@ -988,12 +1279,16 @@
       if (submitBtn) submitBtn.disabled = true;
 
       try {
+        const pengirimBinding = pihakComboBindings.masukPengirim;
+        const pengirimMeta = pengirimBinding && pengirimBinding.selectedMeta ? pengirimBinding.selectedMeta : null;
+
         const payload = {
           Tahun: Number(document.getElementById("masukTahun")?.value || new Date().getFullYear()),
           Tanggal_Terima: String(document.getElementById("masukTanggalTerima")?.value || "").trim(),
           Tanggal_Surat: String(document.getElementById("masukTanggalSurat")?.value || "").trim(),
           Nomor_Surat: String(document.getElementById("masukNomorSurat")?.value || "").trim(),
           Pengirim: String(document.getElementById("masukPengirim")?.value || "").trim(),
+          Pengirim_ID_Entitas: pengirimMeta ? pengirimMeta.idEntitas : "",
           Perihal: String(document.getElementById("masukPerihal")?.value || "").trim(),
           Sifat_Surat: String(document.getElementById("masukSifat")?.value || "Biasa").trim(),
           Status: String(document.getElementById("masukStatus")?.value || "Belum Disposisi").trim(),
@@ -1119,6 +1414,7 @@
     openDisposisiModal: openDisposisiModal,
     openStatusPicker: openStatusPicker,
     handleStatusOrActionClick: handleStatusOrActionClick,
+    refreshMasterPihakTujuan: function () { return loadMasterPihakTujuan({ forceRefresh: true }); },
     closeAll: function () { closeAll(false); }
   };
 })();
