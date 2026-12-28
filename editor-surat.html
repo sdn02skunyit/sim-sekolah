@@ -9,6 +9,340 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
+  <style>
+    .rte-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .rte-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .rte-workspace {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .rte-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 12px;
+      background: #ffffff;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .rte-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding-right: 8px;
+      border-right: 1px solid #e2e8f0;
+    }
+
+    .rte-group:last-child {
+      border-right: 0;
+      padding-right: 0;
+    }
+
+    .rte-btn,
+    .rte-select {
+      height: 32px;
+      padding: 0 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .rte-btn:hover,
+    .rte-select:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .rte-btn.is-active {
+      background: #172554;
+      color: #fde047;
+      border-color: #172554;
+    }
+
+    .rte-btn.is-primary {
+      background: #172554;
+      color: #ffffff;
+      border-color: #172554;
+    }
+
+    .rte-btn.is-gold {
+      background: #eab308;
+      color: #0f172a;
+      border-color: #ca8a04;
+    }
+
+    .rte-color-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #ffffff;
+      font-size: 11.5px;
+      font-weight: 600;
+      gap: 4px;
+    }
+
+    .rte-color-wrap input[type="color"] {
+      width: 20px;
+      height: 20px;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .rte-canvas-scroll {
+      padding: 20px;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+    }
+
+    .rte-page {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      color: #0f172a;
+      padding: 18mm 20mm;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+      border: 1px solid #e2e8f0;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 12pt;
+      line-height: 1.55;
+      box-sizing: border-box;
+    }
+
+    .rte-page.is-f4 {
+      width: 215mm;
+      min-height: 330mm;
+    }
+
+    .rte-kop {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 3px double #0f172a;
+    }
+
+    .rte-kop img {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .rte-kop-text {
+      text-align: center;
+      flex: 1;
+    }
+
+    .rte-kop-instansi {
+      font-size: 12pt;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    .rte-kop-sekolah {
+      font-size: 15pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .rte-kop-alamat {
+      font-size: 9.5pt;
+      color: #334155;
+    }
+
+    .rte-meta-block {
+      display: grid;
+      grid-template-columns: 115px 14px 1fr;
+      gap: 2px 6px;
+      margin-bottom: 14px;
+      font-size: 11.5pt;
+    }
+
+    .rte-judul-tengah {
+      text-align: center;
+      margin: 14px 0 10px;
+    }
+
+    .rte-judul-tengah h2 {
+      margin: 0;
+      font-size: 13pt;
+      font-weight: 700;
+      text-decoration: underline;
+      text-transform: uppercase;
+    }
+
+    .rte-editor-body {
+      min-height: 130mm;
+      outline: none;
+    }
+
+    .rte-editor-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+    }
+
+    .rte-editor-body th,
+    .rte-editor-body td {
+      border: 1px solid #0f172a;
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+
+    .rte-ttd-grid {
+      margin-top: 26px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .rte-ttd-box {
+      width: 240px;
+      text-align: left;
+      font-size: 11.5pt;
+    }
+
+    .rte-ttd-space {
+      height: 64px;
+    }
+
+    .rte-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .rte-panel {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .rte-panel h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #172554;
+    }
+
+    .rte-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .rte-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .rte-field input,
+    .rte-field textarea,
+    .rte-field select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 12.5px;
+      box-sizing: border-box;
+    }
+
+    .rte-tugas-box {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .rte-footer-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: #ffffff;
+      border-top: 1px solid #cbd5e1;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+      }
+      .sdn-header,
+      .dash-info-banner,
+      .account-placeholder-box,
+      #editorStatusBox,
+      .rte-toolbar,
+      .rte-sidebar,
+      .rte-footer-meta,
+      #portalFooter {
+        display: none !important;
+      }
+      .portal-main,
+      .dash-shell,
+      .card-box,
+      .dash-content,
+      .rte-layout,
+      .rte-workspace,
+      .rte-canvas-scroll {
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        display: block !important;
+      }
+      .rte-page,
+      .rte-page.is-f4 {
+        width: 100% !important;
+        min-height: auto !important;
+        padding: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
 </head>
 <body>
   <main class="portal-main">
@@ -33,7 +367,8 @@
               <span id="editorUserName" class="dash-profile-name">Memuat...</span>
               <span id="editorUserRole" class="dash-profile-sub">PTK</span>
             </span>
-            <a href="dashboard.html" class="btn-gold-sm">Kembali ke Dashboard</a>
+            <a href="agenda-surat.html" class="btn-gold-sm">Buku Agenda</a>
+            <a href="dashboard.html" class="btn-gold-sm">Dashboard</a>
           </div>
         </header>
 
@@ -53,7 +388,7 @@
             </div>
           </div>
 
-          <div class="account-placeholder-box" style="margin-bottom: 16px;">
+          <div class="account-placeholder-box" style="margin-bottom: 14px;">
             <strong>Informasi Arsip Dokumen</strong>
             <ul class="account-info-list">
               <li>ID Surat: <span id="docIdSurat">-</span></li>
@@ -61,14 +396,20 @@
               <li>Google Docs ID: <span id="docFileId">-</span></li>
             </ul>
 
-            <div class="account-actions-row" style="margin-top: 12px;">
+            <div class="account-actions-row" style="margin-top: 10px;">
+              <button type="button" id="btnSaveDraftNow" class="account-btn is-primary">
+                Simpan Draf
+              </button>
+              <button type="button" id="btnPrintSurat" class="account-btn">
+                Cetak / Simpan PDF
+              </button>
               <a
                 id="btnOpenGoogleDocs"
                 href="#"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="account-btn is-primary hidden"
-              >Buka Dokumen di Google Docs</a>
+                class="account-btn hidden"
+              >Buka di Google Docs</a>
               <button type="button" id="btnCopyNoSurat" class="account-btn">
                 Salin Nomor Surat
               </button>
@@ -78,24 +419,203 @@
             </div>
           </div>
 
-          <div id="editorStatusBox" class="avatar-status-box" style="margin-bottom: 16px;">
-            Siap digunakan. Anda dapat membuka dokumen langsung di Google Docs atau menyusun isi surat pada panel editor di bawah.
+          <div id="editorStatusBox" class="avatar-status-box" style="margin-bottom: 14px;">
+            Siap digunakan. Susun isi surat pada kanvas di bawah; draf tersimpan otomatis ke penyimpanan lokal &amp; sesi.
           </div>
 
-          <div class="profile-bio-form">
-            <div class="profile-bio-header">
-              <label for="editorBodyInput" class="profile-bio-label">Draf Isi / Catatan Surat</label>
-              <span id="editorBodyCounter" class="profile-bio-counter">0 karakter</span>
-            </div>
-            <textarea
-              id="editorBodyInput"
-              class="profile-bio-textarea"
-              rows="10"
-              placeholder="Tulis atau susun draf isi surat di sini sesuai kebutuhan dokumen..."
-            ></textarea>
-            <p class="avatar-help-text">
-              Draf lokal di halaman ini tersimpan otomatis di browser (per ID surat) agar tidak hilang saat berpindah tab.
-            </p>
+          <div class="rte-layout">
+            <section class="rte-workspace" aria-label="Area Rich Text Editor">
+              <div class="rte-toolbar" role="toolbar" aria-label="Format Teks Surat">
+                <div class="rte-group">
+                  <button type="button" class="rte-btn" data-cmd="undo" title="Undo (Ctrl+Z)">&#8630;</button>
+                  <button type="button" class="rte-btn" data-cmd="redo" title="Redo (Ctrl+Y)">&#8631;</button>
+                </div>
+
+                <div class="rte-group">
+                  <select id="rteFontName" class="rte-select" title="Jenis Huruf">
+                    <option value="Times New Roman, Times, serif" selected>Times New Roman</option>
+                    <option value="Arial, Helvetica, sans-serif">Arial</option>
+                    <option value="Calibri, sans-serif">Calibri</option>
+                    <option value="Georgia, serif">Georgia</option>
+                  </select>
+                  <select id="rteFontSize" class="rte-select" title="Ukuran Huruf">
+                    <option value="2">10pt</option>
+                    <option value="3" selected>12pt</option>
+                    <option value="4">14pt</option>
+                    <option value="5">18pt</option>
+                  </select>
+                </div>
+
+                <div class="rte-group">
+                  <button type="button" class="rte-btn" data-cmd="bold" title="Tebal (Ctrl+B)"><b>B</b></button>
+                  <button type="button" class="rte-btn" data-cmd="italic" title="Miring (Ctrl+I)"><i>I</i></button>
+                  <button type="button" class="rte-btn" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><u>U</u></button>
+                  <button type="button" class="rte-btn" data-cmd="strikeThrough" title="Coret"><s>S</s></button>
+                </div>
+
+                <div class="rte-group">
+                  <label class="rte-color-wrap" title="Warna Teks">
+                    <span>A</span>
+                    <input type="color" id="rteForeColor" value="#0f172a">
+                  </label>
+                  <label class="rte-color-wrap" title="Warna Stabilo">
+                    <span>HL</span>
+                    <input type="color" id="rteHiliteColor" value="#fef08a">
+                  </label>
+                </div>
+
+                <div class="rte-group">
+                  <button type="button" class="rte-btn" data-cmd="justifyLeft" title="Rata Kiri">Kiri</button>
+                  <button type="button" class="rte-btn" data-cmd="justifyCenter" title="Rata Tengah">Tengah</button>
+                  <button type="button" class="rte-btn" data-cmd="justifyRight" title="Rata Kanan">Kanan</button>
+                  <button type="button" class="rte-btn" data-cmd="justifyFull" title="Rata Kiri-Kanan">Penuh</button>
+                </div>
+
+                <div class="rte-group">
+                  <button type="button" class="rte-btn" data-cmd="insertUnorderedList" title="Daftar Bullet">&bull; List</button>
+                  <button type="button" class="rte-btn" data-cmd="insertOrderedList" title="Daftar Nomor">1. List</button>
+                  <button type="button" class="rte-btn" id="btnInsertTable" title="Sisipkan Tabel">+ Tabel</button>
+                  <button type="button" class="rte-btn" data-cmd="removeFormat" title="Hapus Format">Bersihkan</button>
+                </div>
+
+                <div class="rte-group">
+                  <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
+                    <option value="A4" selected>Kertas A4</option>
+                    <option value="F4">Kertas F4</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="rte-canvas-scroll">
+                <article id="rtePage" class="rte-page">
+                  <header class="rte-kop">
+                    <img src="assets/img/logo-sdn02.png" alt="Logo Instansi">
+                    <div class="rte-kop-text">
+                      <div class="rte-kop-instansi">PEMERINTAH KABUPATEN MEMPAWAH<br>DINAS PENDIDIKAN, PEMUDA, OLAHRAGA DAN PARIWISATA</div>
+                      <div class="rte-kop-sekolah">SD NEGERI 02 SUNGAI KUNYIT</div>
+                      <div class="rte-kop-alamat">Kecamatan Sungai Kunyit, Kabupaten Mempawah, Kalimantan Barat</div>
+                    </div>
+                  </header>
+
+                  <div id="rteJudulTengah" class="rte-judul-tengah hidden">
+                    <h2 id="rteJudulTengahText">SURAT KETERANGAN</h2>
+                    <div id="rteJudulTengahNomor">Nomor: -</div>
+                  </div>
+
+                  <div id="rteMetaStandar" class="rte-meta-block">
+                    <div>Nomor</div><div>:</div><div id="rteViewNomor">-</div>
+                    <div>Tanggal</div><div>:</div><div id="rteViewTanggal">-</div>
+                    <div>Perihal</div><div>:</div><div id="rteViewPerihal">-</div>
+                    <div>Kepada Yth.</div><div>:</div><div id="rteViewTujuan">-</div>
+                  </div>
+
+                  <div
+                    id="editorBodyInput"
+                    class="rte-editor-body"
+                    contenteditable="true"
+                    spellcheck="true"
+                    aria-label="Isi surat rich text"
+                  ></div>
+
+                  <section class="rte-ttd-grid">
+                    <div class="rte-ttd-box">
+                      <div><span id="rteViewTempat">Sungai Kunyit</span>, <span id="rteViewTtdTanggal">-</span></div>
+                      <div>Kepala Sekolah,</div>
+                      <div class="rte-ttd-space"></div>
+                      <div><strong id="rteViewKepsek">_______________________</strong></div>
+                      <div>NIP. <span id="rteViewNip">-</span></div>
+                    </div>
+                  </section>
+                </article>
+              </div>
+
+              <div class="rte-footer-meta">
+                <span id="editorBodyCounter">0 karakter</span>
+                <span id="editorLastSaved">Belum tersimpan</span>
+              </div>
+            </section>
+
+            <aside class="rte-sidebar" aria-label="Pengaturan Metadata Surat">
+              <div class="rte-panel">
+                <h3>Metadata &amp; Template</h3>
+
+                <div class="rte-field">
+                  <label for="metaJenisSurat">Jenis Surat</label>
+                  <select id="metaJenisSurat">
+                    <option value="Surat Keluar">Surat Keluar</option>
+                    <option value="Surat Tugas">Surat Tugas</option>
+                    <option value="Surat Keputusan">Surat Keputusan</option>
+                  </select>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaFormatTemplate">Format Layout</label>
+                  <select id="metaFormatTemplate">
+                    <option value="STANDAR">Surat Standar</option>
+                    <option value="JUDUL_TENGAH">Surat Judul Tengah</option>
+                  </select>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaNoSurat">Nomor Surat</label>
+                  <input type="text" id="metaNoSurat" placeholder="421.2/001/SDN02/2026">
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaTanggalSurat">Tanggal Surat</label>
+                  <input type="date" id="metaTanggalSurat">
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaPerihal">Perihal</label>
+                  <textarea id="metaPerihal" rows="2"></textarea>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaJudulSurat">Judul Surat (Judul Tengah)</label>
+                  <input type="text" id="metaJudulSurat" placeholder="SURAT KETERANGAN">
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaTujuan">Tujuan / Kepada Yth.</label>
+                  <textarea id="metaTujuan" rows="2"></textarea>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaTempatSurat">Tempat Penandatanganan</label>
+                  <input type="text" id="metaTempatSurat" placeholder="Sungai Kunyit">
+                </div>
+
+                <div id="metaTugasGroup" class="rte-tugas-box hidden">
+                  <div class="rte-field">
+                    <label for="metaYangDitugaskan">Yang Ditugaskan</label>
+                    <input type="text" id="metaYangDitugaskan">
+                  </div>
+                  <div class="rte-field">
+                    <label for="metaLokasiTugas">Lokasi Tugas</label>
+                    <input type="text" id="metaLokasiTugas">
+                  </div>
+                  <div class="rte-field">
+                    <label for="metaTglBerangkat">Tanggal Berangkat</label>
+                    <input type="date" id="metaTglBerangkat">
+                  </div>
+                  <div class="rte-field">
+                    <label for="metaTglKembali">Tanggal Kembali</label>
+                    <input type="date" id="metaTglKembali">
+                  </div>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaKepsek">Nama Kepala Sekolah</label>
+                  <input type="text" id="metaKepsek" placeholder="Nama Kepala Sekolah">
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaNipKepsek">NIP Kepala Sekolah</label>
+                  <input type="text" id="metaNipKepsek" placeholder="-">
+                </div>
+              </div>
+            </aside>
           </div>
         </div>
       </div>
