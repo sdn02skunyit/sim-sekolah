@@ -36,9 +36,6 @@
   let currentMasukFileName = "";
   let currentMasukMimeType = "";
   let currentMasukObjectUrl = "";
-  let currentMasukIsPdf = false;
-  let currentMasukPdfBytes = null;
-  let masukRenderSeq = 0;
   let masukZoomScale = 1;
   let onAfterMutation = null;
 
@@ -681,74 +678,9 @@
     }
   }
 
-  function ensurePdfCanvasStage() {
-    const frameWrap = document.getElementById("masukPreviewFrameWrap");
-    if (!frameWrap) return null;
-    let stage = document.getElementById("masukPdfCanvasStage");
-    if (!stage) {
-      stage = document.createElement("div");
-      stage.id = "masukPdfCanvasStage";
-      stage.className = "surat-pdf-canvas-stage hidden";
-      frameWrap.appendChild(stage);
-    }
-    return stage;
-  }
-
-  async function renderPdfPagesToCanvas(pdfBytes, scale) {
-    const pdfjsLib = window.pdfjsLib;
-    const frameWrap = document.getElementById("masukPreviewFrameWrap");
-    const pdfEl = document.getElementById("masukPreviewPdf");
-    const stage = ensurePdfCanvasStage();
-    if (!pdfjsLib || !pdfBytes || !stage || !frameWrap) return false;
-
-    const seq = ++masukRenderSeq;
-    stage.textContent = "";
-    stage.classList.remove("hidden");
-    if (pdfEl) pdfEl.classList.add("hidden");
-
-    try {
-      const loadingTask = pdfjsLib.getDocument({ data: pdfBytes.slice(0) });
-      const pdfDoc = await loadingTask.promise;
-      if (seq !== masukRenderSeq) return true;
-
-      const wrapWidth = Math.max(260, (frameWrap.clientWidth || 520) - 24);
-      const pageCount = Math.min(pdfDoc.numPages || 1, 15);
-
-      for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
-        const page = await pdfDoc.getPage(pageNum);
-        if (seq !== masukRenderSeq) return true;
-
-        const baseViewport = page.getViewport({ scale: 1 });
-        const fitScale = wrapWidth / baseViewport.width;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const renderScale = fitScale * scale;
-        const viewport = page.getViewport({ scale: renderScale * dpr });
-
-        const canvas = document.createElement("canvas");
-        canvas.className = "surat-pdf-page-canvas";
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = Math.floor(viewport.width / dpr) + "px";
-        canvas.style.height = Math.floor(viewport.height / dpr) + "px";
-
-        const ctx = canvas.getContext("2d");
-        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
-        if (seq !== masukRenderSeq) return true;
-
-        stage.appendChild(canvas);
-      }
-      return true;
-    } catch (e) {
-      stage.classList.add("hidden");
-      if (pdfEl) pdfEl.classList.remove("hidden");
-      return false;
-    }
-  }
-
   function applyMasukPreviewZoom() {
     const img = document.getElementById("masukPreviewImg");
     const pdf = document.getElementById("masukPreviewPdf");
-    const stage = document.getElementById("masukPdfCanvasStage");
     const label = document.getElementById("masukZoomLabel");
     const pct = Math.round(masukZoomScale * 100);
 
@@ -756,12 +688,7 @@
       img.style.transform = "scale(" + masukZoomScale.toFixed(2) + ")";
       img.style.transformOrigin = "top center";
     }
-
-    if (currentMasukIsPdf && currentMasukPdfBytes && window.pdfjsLib) {
-      renderPdfPagesToCanvas(currentMasukPdfBytes, masukZoomScale);
-    } else if (pdf) {
-      pdf.classList.remove("hidden");
-      if (stage) stage.classList.add("hidden");
+    if (pdf) {
       if (masukZoomScale === 1) {
         pdf.style.width = "100%";
         pdf.style.height = "100%";
@@ -775,7 +702,6 @@
         pdf.style.transformOrigin = "top left";
       }
     }
-
     if (label) {
       label.textContent = pct + "%";
     }
@@ -785,82 +711,45 @@
     const emptyEl = document.getElementById("masukPreviewEmpty");
     const frameWrap = document.getElementById("masukPreviewFrameWrap");
     const pdfEl = document.getElementById("masukPreviewPdf");
-    const stage = document.getElementById("masukPdfCanvasStage");
     const imgWrap = document.getElementById("masukPreviewImgWrap");
     const imgEl = document.getElementById("masukPreviewImg");
     const zoomBar = document.getElementById("masukPreviewZoomBar");
 
-    masukRenderSeq++;
     revokeMasukPreviewUrl();
-    currentMasukIsPdf = false;
-    currentMasukPdfBytes = null;
     masukZoomScale = 1;
+    applyMasukPreviewZoom();
 
     if (!file) {
-      if (stage) {
-        stage.textContent = "";
-        stage.classList.add("hidden");
-      }
       if (pdfEl) {
         pdfEl.src = "about:blank";
         pdfEl.style.width = "100%";
         pdfEl.style.height = "100%";
         pdfEl.style.transform = "";
-        pdfEl.classList.remove("hidden");
       }
-      if (imgEl) {
-        imgEl.removeAttribute("src");
-        imgEl.style.transform = "";
-      }
+      if (imgEl) imgEl.removeAttribute("src");
       frameWrap?.classList.add("hidden");
       imgWrap?.classList.add("hidden");
       zoomBar?.classList.add("hidden");
       emptyEl?.classList.remove("hidden");
-      if (document.getElementById("masukZoomLabel")) {
-        document.getElementById("masukZoomLabel").textContent = "100%";
-      }
       return;
     }
 
     currentMasukObjectUrl = URL.createObjectURL(file);
     const mime = String(file.type || "").toLowerCase();
     const isPdf = mime === "application/pdf" || /\.pdf$/i.test(file.name || "");
-    currentMasukIsPdf = isPdf;
 
     emptyEl?.classList.add("hidden");
     if (isPdf) {
       imgWrap?.classList.add("hidden");
+      if (pdfEl) pdfEl.src = currentMasukObjectUrl + "#view=FitH";
       frameWrap?.classList.remove("hidden");
       zoomBar?.classList.remove("hidden");
-
-      if (pdfEl) {
-        pdfEl.src = currentMasukObjectUrl + "#view=FitH";
-        pdfEl.classList.remove("hidden");
-      }
-      if (stage) {
-        stage.textContent = "";
-        stage.classList.add("hidden");
-      }
-
-      file.arrayBuffer().then(function (buf) {
-        currentMasukPdfBytes = new Uint8Array(buf);
-        if (window.pdfjsLib) {
-          renderPdfPagesToCanvas(currentMasukPdfBytes, masukZoomScale);
-        }
-      }).catch(function () {});
     } else {
       frameWrap?.classList.add("hidden");
       if (pdfEl) pdfEl.src = "about:blank";
-      if (imgEl) {
-        imgEl.src = currentMasukObjectUrl;
-        imgEl.style.transform = "scale(1)";
-      }
+      if (imgEl) imgEl.src = currentMasukObjectUrl;
       imgWrap?.classList.remove("hidden");
       zoomBar?.classList.remove("hidden");
-    }
-
-    if (document.getElementById("masukZoomLabel")) {
-      document.getElementById("masukZoomLabel").textContent = "100%";
     }
   }
 
