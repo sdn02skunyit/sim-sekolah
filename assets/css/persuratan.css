@@ -422,6 +422,39 @@
   color: #166534;
 }
 
+.surat-edit-btn {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+
+.surat-edit-btn:hover:not(:disabled) {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+.surat-doc-btn.is-ready {
+  background: #15803d;
+  border-color: #166534;
+  color: #ffffff;
+}
+
+.surat-doc-btn.is-ready:hover:not(:disabled) {
+  background: #166534;
+  border-color: #14532d;
+}
+
+.surat-doc-btn.is-generate {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.surat-doc-btn.is-generate:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #991b1b;
+}
+
 .surat-pagination-bar {
   display: flex;
   flex-wrap: wrap;
