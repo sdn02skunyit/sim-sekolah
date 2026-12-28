@@ -1,6 +1,7 @@
 (function () {
   const PAGE_SIZE_OPTIONS = [20, 30, 50, 70, 100, 150, 500, "ALL"];
   const TABS = ["SURAT_KELUAR", "SURAT_TUGAS", "SURAT_KEPUTUSAN", "SURAT_MASUK"];
+  const ACTIVE_SURAT_KEY = "portal_active_surat";
   const TAB_CREATE_META = {
     SURAT_KELUAR: { label: "+ Buat Surat Keluar", jenisSurat: "Surat Keluar" },
     SURAT_TUGAS: { label: "+ Buat Surat Tugas", jenisSurat: "Surat Tugas" },
@@ -619,7 +620,43 @@
     tr.appendChild(td);
   }
 
-  function addStatusAndDocCells(tr, row, kodeArsip) {
+  function openRowInEditor(row, fallbackIndex) {
+    const idSurat = String(row.ID_Surat || row.idSurat || row.ID_Entry || row.idEntry || fallbackIndex || "").trim();
+    const noSurat = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "").trim();
+    const fileId = String(row.File_ID || row.fileId || "").trim();
+    const fileUrl = String(row.File_URL || row.fileUrl || "").trim();
+
+    const payload = {
+      idSurat: idSurat,
+      noSuratResmi: noSurat,
+      namaFile: String(row.Nama_File || row.namaFile || "").trim(),
+      fileId: fileId,
+      fileUrl: fileUrl,
+      jenisSurat: String(row.Jenis_Surat || row.jenisSurat || "Surat Keluar").trim(),
+      formatTemplate: String(row.Format_Template || row.formatTemplate || "STANDAR").trim(),
+      judulSurat: String(row.Judul_Surat || row.judulSurat || "").trim(),
+      perihal: String(row.Perihal || row.perihal || "").trim(),
+      tujuan: String(row.Tujuan_Atau_Asal || row.Tujuan || row.tujuan || "").trim(),
+      tempatSurat: String(row.Tempat_Surat || row.tempatSurat || "Sungai Kunyit").trim(),
+      tanggalSurat: String(row.Tanggal_Surat || row.tanggalSurat || "").trim(),
+      tanggalBerangkat: String(row.Tanggal_Berangkat || row.tanggalBerangkat || "").trim(),
+      tanggalKembali: String(row.Tanggal_Kembali || row.tanggalKembali || "").trim(),
+      yangDitugaskan: String(row.Yang_Ditugaskan || row.yangDitugaskan || "").trim(),
+      lokasiTugas: String(row.Lokasi_Tugas || row.lokasiTugas || "").trim()
+    };
+
+    try {
+      sessionStorage.setItem(ACTIVE_SURAT_KEY, JSON.stringify(payload));
+    } catch (e) {}
+
+    const qs = new URLSearchParams();
+    if (idSurat) qs.set("id", idSurat);
+    if (noSurat) qs.set("no", noSurat);
+    if (fileId) qs.set("docId", fileId);
+    window.location.href = "editor-surat.html" + (qs.toString() ? "?" + qs.toString() : "");
+  }
+
+  function addStatusAndDocCells(tr, row, kodeArsip, rowIndex) {
     const tdStatus = document.createElement("td");
     tdStatus.className = "agenda-col-status-sub agenda-no-print";
     const statusVal = getStatusValue(row, activeTab);
@@ -649,16 +686,36 @@
     const tdDoc = document.createElement("td");
     tdDoc.className = "agenda-col-doc-sub agenda-no-print";
     const fileUrl = String(row.File_URL || row.fileUrl || "").trim();
-    if (fileUrl) {
+
+    if (activeTab === "SURAT_MASUK") {
+      if (fileUrl) {
+        const a = document.createElement("a");
+        a.className = "surat-link-btn";
+        a.href = fileUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "Buka";
+        tdDoc.appendChild(a);
+      } else {
+        tdDoc.textContent = "-";
+      }
+    } else if (fileUrl) {
       const a = document.createElement("a");
       a.className = "surat-link-btn";
       a.href = fileUrl;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
-      a.textContent = "Buka";
+      a.textContent = "Docs";
       tdDoc.appendChild(a);
     } else {
-      tdDoc.textContent = "-";
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "surat-link-btn";
+      editBtn.textContent = "Edit";
+      editBtn.addEventListener("click", function () {
+        openRowInEditor(row, rowIndex);
+      });
+      tdDoc.appendChild(editBtn);
     }
     tr.appendChild(tdDoc);
   }
@@ -785,7 +842,7 @@
 
       addMergedAuditCell(tr, row);
       addGapTd(tr);
-      addStatusAndDocCells(tr, row, kodeArsip);
+      addStatusAndDocCells(tr, row, kodeArsip, startIdx + idx + 1);
       tbody.appendChild(tr);
     });
 
