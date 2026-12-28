@@ -1112,13 +1112,30 @@
         const res = await callApi("buatSuratKeluar", token, { payload: payload });
         const rawInfo = (res && res.data) || {};
         const fileId = String(rawInfo.fileId || "").trim();
-        const info = Object.assign({}, rawInfo, {
-          jenisSurat: normalizeJenisSurat(rawInfo.jenisSurat || payload.jenisSurat),
-          formatTemplate: normalizeFormatTemplate(rawInfo.formatTemplate || payload.formatTemplate),
-          statusSurat: String(rawInfo.statusSurat || rawInfo.Status || "Draft").trim() || "Draft",
-          fileUrl: String(rawInfo.fileUrl || "").trim() || buildGoogleDocsUrl(fileId),
-          statusDoc: String(rawInfo.statusDoc || "").trim() || (fileId ? "OK" : "Pending")
-        });
+        const info = Object.assign(
+          {
+            jenisSurat: payload.jenisSurat,
+            formatTemplate: payload.formatTemplate,
+            tanggalSurat: payload.tanggalSurat,
+            judulSurat: payload.judulSurat,
+            perihal: payload.perihal,
+            tujuan: payload.tujuan,
+            tempatSurat: payload.tempatSurat,
+            tanggalBerangkat: payload.tanggalBerangkat,
+            tanggalKembali: payload.tanggalKembali,
+            yangDitugaskan: payload.yangDitugaskan,
+            lokasiTugas: payload.lokasiTugas
+          },
+          rawInfo,
+          {
+            jenisSurat: normalizeJenisSurat(rawInfo.jenisSurat || payload.jenisSurat),
+            formatTemplate: normalizeFormatTemplate(rawInfo.formatTemplate || payload.formatTemplate),
+            statusSurat: String(rawInfo.statusSurat || rawInfo.Status || "Draft").trim() || "Draft",
+            fileId: fileId,
+            fileUrl: fileId ? (String(rawInfo.fileUrl || "").trim() || buildGoogleDocsUrl(fileId)) : "",
+            statusDoc: fileId ? "OK" : "Pending"
+          }
+        );
 
         try { sessionStorage.setItem("portal_active_surat", JSON.stringify(info)); } catch (err) {}
         const params = new URLSearchParams();
