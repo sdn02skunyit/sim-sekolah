@@ -9,7 +9,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/persuratan.css">
   <style>
+    .dash-session-bar .surat-header-avatar {
+      width: 38px;
+      height: 38px;
+      overflow: hidden;
+      flex: 0 0 38px;
+    }
+
+    .dash-session-bar .surat-header-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
     .rte-layout {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 310px;
@@ -376,10 +391,15 @@
           </div>
 
           <div class="dash-session-bar">
-            <span class="dash-profile-meta">
-              <span id="editorUserName" class="dash-profile-name">Memuat...</span>
-              <span id="editorUserRole" class="dash-profile-sub">PTK</span>
-            </span>
+            <div class="surat-header-account">
+              <div id="editorUserAvatar" class="surat-header-avatar" aria-hidden="true">
+                <span class="surat-header-avatar-fallback">PT</span>
+              </div>
+              <span class="dash-profile-meta">
+                <span id="editorUserName" class="dash-profile-name">Memuat...</span>
+                <span id="editorUserRole" class="dash-profile-sub">PTK</span>
+              </span>
+            </div>
             <a href="agenda-surat.html" class="btn-gold-sm">Buku Agenda</a>
             <a href="dashboard.html" class="btn-gold-sm">Dashboard</a>
           </div>
