@@ -7,7 +7,7 @@
   let autosaveTimer = null;
   let savedSelectionRange = null;
   let activeDraftKey = "";
-  let isGeneratingDoc = false;
+  let isFinalizingDoc = false;
 
   let currentDocInfo = {
     idSurat: "",
@@ -15,6 +15,7 @@
     namaFile: "",
     fileId: "",
     fileUrl: "",
+    statusSurat: "Draft",
     jenisSurat: "Surat Keluar",
     formatTemplate: "STANDAR",
     judulSurat: "",
@@ -56,6 +57,13 @@
   function todayIso() {
     const d = new Date();
     return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+
+  function normalizeFormatTemplate(v) {
+    const raw = String(v || "").trim().toUpperCase();
+    if (raw === "STANDAR" || raw === "SURAT_STANDAR" || raw === "STANDARD") return "STANDAR";
+    if (raw === "JUDUL_TENGAH" || raw === "JUDUL-TENGAH") return "JUDUL_TENGAH";
+    return "STANDAR";
   }
 
   function buildGoogleDocsUrl(fileId) {
@@ -202,14 +210,19 @@
       (!qNo || String(stored.noSuratResmi || stored.nomorSurat || "").trim() === qNo);
     const base = matchesStored ? stored : {};
 
+    const jenisAwal = String(base.jenisSurat || "Surat Keluar").trim() || "Surat Keluar";
+    const defaultFormat =
+      jenisAwal === "Surat Keputusan" || jenisAwal === "Surat Tugas" ? "JUDUL_TENGAH" : "STANDAR";
+
     currentDocInfo = {
       idSurat: qId || String(base.idSurat || "").trim(),
       noSuratResmi: qNo || String(base.noSuratResmi || base.nomorSurat || "").trim(),
       namaFile: String(base.namaFile || "").trim(),
       fileId: qDocId || String(base.fileId || "").trim(),
       fileUrl: String(base.fileUrl || "").trim(),
-      jenisSurat: String(base.jenisSurat || "Surat Keluar").trim() || "Surat Keluar",
-      formatTemplate: String(base.formatTemplate || "STANDAR").trim() || "STANDAR",
+      statusSurat: String(base.statusSurat || base.Status || "Draft").trim() || "Draft",
+      jenisSurat: jenisAwal,
+      formatTemplate: normalizeFormatTemplate(base.formatTemplate || defaultFormat),
       judulSurat: String(base.judulSurat || "").trim(),
       perihal: String(base.perihal || "").trim(),
       tujuan: String(base.tujuan || "").trim(),
@@ -236,7 +249,10 @@
     const draft = readStoredDraft();
     if (draft) {
       currentDocInfo.jenisSurat = draft.jenisSurat || currentDocInfo.jenisSurat;
-      currentDocInfo.formatTemplate = draft.formatTemplate || currentDocInfo.formatTemplate;
+      currentDocInfo.formatTemplate = normalizeFormatTemplate(
+        draft.formatTemplate || currentDocInfo.formatTemplate
+      );
+      currentDocInfo.statusSurat = draft.statusSurat || currentDocInfo.statusSurat;
       currentDocInfo.noSuratResmi = draft.noSuratResmi || currentDocInfo.noSuratResmi;
       currentDocInfo.tanggalSurat = draft.tanggalSurat || currentDocInfo.tanggalSurat;
       currentDocInfo.perihal = draft.perihal !== undefined ? draft.perihal : currentDocInfo.perihal;
@@ -272,7 +288,7 @@
       if (el) el.value = val || "";
     };
     setVal("metaJenisSurat", currentDocInfo.jenisSurat);
-    setVal("metaFormatTemplate", currentDocInfo.formatTemplate);
+    setVal("metaFormatTemplate", normalizeFormatTemplate(currentDocInfo.formatTemplate));
     setVal("metaNoSurat", currentDocInfo.noSuratResmi);
     setVal("metaTanggalSurat", currentDocInfo.tanggalSurat);
     setVal("metaPerihal", currentDocInfo.perihal);
@@ -301,7 +317,9 @@
       return el ? String(el.value || "").trim() : fallback;
     };
     currentDocInfo.jenisSurat = getVal("metaJenisSurat", "Surat Keluar") || "Surat Keluar";
-    currentDocInfo.formatTemplate = getVal("metaFormatTemplate", "STANDAR") || "STANDAR";
+    currentDocInfo.formatTemplate = normalizeFormatTemplate(
+      getVal("metaFormatTemplate", currentDocInfo.formatTemplate || "STANDAR")
+    );
     currentDocInfo.noSuratResmi = getVal("metaNoSurat", currentDocInfo.noSuratResmi);
     currentDocInfo.tanggalSurat = getVal("metaTanggalSurat", currentDocInfo.tanggalSurat);
     currentDocInfo.perihal = getVal("metaPerihal", "");
@@ -328,13 +346,16 @@
     const subtitleEl = document.getElementById("editorSubtitle");
     const noEl = document.getElementById("docNoSurat");
     const idEl = document.getElementById("docIdSurat");
+    const statusEl = document.getElementById("docStatusSurat");
     const namaFileEl = document.getElementById("docNamaFile");
     const fileIdEl = document.getElementById("docFileId");
     const openDocsBtn = document.getElementById("btnOpenGoogleDocs");
+    const finalizeBtn = document.getElementById("btnFinalizeSurat");
     const metaSummaryEl = document.getElementById("docMetaSummary");
 
     if (noEl) noEl.textContent = currentDocInfo.noSuratResmi || "-";
     if (idEl) idEl.textContent = currentDocInfo.idSurat || "-";
+    if (statusEl) statusEl.textContent = currentDocInfo.statusSurat || "Draft";
     if (namaFileEl) namaFileEl.textContent = currentDocInfo.namaFile || "-";
     if (fileIdEl) fileIdEl.textContent = currentDocInfo.fileId || "-";
 
@@ -347,7 +368,7 @@
     }
 
     if (metaSummaryEl) {
-      const parts = [currentDocInfo.jenisSurat];
+      const parts = [currentDocInfo.jenisSurat, "Status: " + (currentDocInfo.statusSurat || "Draft")];
       if (currentDocInfo.perihal) parts.push("Perihal: " + currentDocInfo.perihal);
       if (currentDocInfo.tujuan) parts.push("Tujuan: " + currentDocInfo.tujuan);
       if (currentDocInfo.tanggalSurat) parts.push("Tanggal: " + formatDateId(currentDocInfo.tanggalSurat));
@@ -364,7 +385,12 @@
       }
     }
 
-    const isJudulTengah = currentDocInfo.formatTemplate === "JUDUL_TENGAH";
+    if (finalizeBtn) {
+      const isFinal = String(currentDocInfo.statusSurat || "").toLowerCase() === "final";
+      finalizeBtn.textContent = isFinal ? "Final (Sinkron Ulang)" : "Finalkan";
+    }
+
+    const isJudulTengah = normalizeFormatTemplate(currentDocInfo.formatTemplate) === "JUDUL_TENGAH";
     const judulWrap = document.getElementById("rteJudulTengah");
     const metaStandar = document.getElementById("rteMetaStandar");
     const judulText = document.getElementById("rteJudulTengahText");
@@ -459,6 +485,7 @@
         idSurat: currentDocInfo.idSurat,
         noSuratResmi: currentDocInfo.noSuratResmi,
         fileId: currentDocInfo.fileId,
+        statusSurat: currentDocInfo.statusSurat,
         jenisSurat: currentDocInfo.jenisSurat,
         formatTemplate: currentDocInfo.formatTemplate,
         judulSurat: currentDocInfo.judulSurat,
@@ -484,6 +511,101 @@
       if (manual) {
         setEditorStatus("Draf tersimpan di browser (endpoint server belum aktif).", "success");
       }
+    }
+  }
+
+  async function finalizeAndSyncSurat() {
+    if (isFinalizingDoc) return;
+    persistLocalAndSession(true);
+
+    const token = getToken();
+    const api = window.PortalApi;
+    const user = getCurrentUser();
+    const actor = user.namaLengkap || user.nama || user.username || "PTK";
+
+    const finalizeBtn = document.getElementById("btnFinalizeSurat");
+    const saveBtn = document.getElementById("btnSaveDraftNow");
+    isFinalizingDoc = true;
+    if (finalizeBtn) finalizeBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
+
+    try {
+      setSyncStatus("1/2 Menyimpan draf & status Final...", { spinner: true });
+      setEditorStatus("Menyimpan isi surat dan memperbarui status menjadi Final...", "neutral");
+
+      if (token && api && typeof api.callModule === "function") {
+        await api.callModule("simpanDrafSurat", token, {
+          idSurat: currentDocInfo.idSurat,
+          noSuratResmi: currentDocInfo.noSuratResmi,
+          fileId: currentDocInfo.fileId,
+          statusSurat: "Final",
+          jenisSurat: currentDocInfo.jenisSurat,
+          formatTemplate: currentDocInfo.formatTemplate,
+          judulSurat: currentDocInfo.judulSurat,
+          perihal: currentDocInfo.perihal,
+          tujuan: currentDocInfo.tujuan,
+          tempatSurat: currentDocInfo.tempatSurat,
+          tanggalSurat: currentDocInfo.tanggalSurat,
+          tanggalBerangkat: currentDocInfo.tanggalBerangkat,
+          tanggalKembali: currentDocInfo.tanggalKembali,
+          yangDitugaskan: currentDocInfo.yangDitugaskan,
+          lokasiTugas: currentDocInfo.lokasiTugas,
+          namaKepsek: currentDocInfo.namaKepsek,
+          nipKepsek: currentDocInfo.nipKepsek,
+          paperSize: currentDocInfo.paperSize,
+          bodyHtml: currentDocInfo.bodyHtml,
+          Diubah_Oleh: actor
+        });
+
+        await api.callModule("updateStatusSurat", token, {
+          ID_Surat: currentDocInfo.idSurat,
+          No_Surat_Resmi: currentDocInfo.noSuratResmi,
+          Status: "Final",
+          Diubah_Oleh: actor
+        });
+
+        setSyncStatus("2/2 Menyinkronkan Google Docs...", { spinner: true });
+        const docRes = await api.callModule("generateDocSurat", token, {
+          idSurat: currentDocInfo.idSurat,
+          noSuratResmi: currentDocInfo.noSuratResmi,
+          fileId: currentDocInfo.fileId,
+          jenisSurat: currentDocInfo.jenisSurat,
+          formatTemplate: currentDocInfo.formatTemplate,
+          judulSurat: currentDocInfo.judulSurat,
+          perihal: currentDocInfo.perihal,
+          tujuan: currentDocInfo.tujuan,
+          tempatSurat: currentDocInfo.tempatSurat,
+          tanggalSurat: currentDocInfo.tanggalSurat,
+          tanggalBerangkat: currentDocInfo.tanggalBerangkat,
+          tanggalKembali: currentDocInfo.tanggalKembali,
+          yangDitugaskan: currentDocInfo.yangDitugaskan,
+          lokasiTugas: currentDocInfo.lokasiTugas,
+          namaKepsek: currentDocInfo.namaKepsek,
+          nipKepsek: currentDocInfo.nipKepsek,
+          paperSize: currentDocInfo.paperSize,
+          bodyHtml: currentDocInfo.bodyHtml
+        });
+
+        const docData = (docRes && docRes.data) || {};
+        if (docData.fileId) currentDocInfo.fileId = String(docData.fileId).trim();
+        if (docData.namaFile) currentDocInfo.namaFile = String(docData.namaFile).trim();
+        currentDocInfo.fileUrl =
+          String(docData.fileUrl || currentDocInfo.fileUrl || "").trim() ||
+          buildGoogleDocsUrl(currentDocInfo.fileId);
+      }
+
+      currentDocInfo.statusSurat = "Final";
+      persistLocalAndSession(true);
+      renderSuratDetails();
+      setSyncStatus("Final & tersinkron", { spinner: false });
+      setEditorStatus("Surat berhasil difinalkan dan disinkronkan ke Google Docs.", "success");
+    } catch (err) {
+      setSyncStatus("Finalisasi tertunda", { spinner: false });
+      setEditorStatus(err?.message || "Gagal memfinalkan surat di server.", "error");
+    } finally {
+      isFinalizingDoc = false;
+      if (finalizeBtn) finalizeBtn.disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
     }
   }
 
@@ -648,6 +770,7 @@
 
   function bindActionButtons() {
     const btnSave = document.getElementById("btnSaveDraftNow");
+    const btnFinalize = document.getElementById("btnFinalizeSurat");
     const btnPrint = document.getElementById("btnPrintSurat");
     const btnCopyNo = document.getElementById("btnCopyNoSurat");
     const btnCopyFile = document.getElementById("btnCopyNamaFile");
@@ -655,6 +778,11 @@
     if (btnSave) {
       btnSave.addEventListener("click", function () {
         saveDraftToServer(true);
+      });
+    }
+    if (btnFinalize) {
+      btnFinalize.addEventListener("click", function () {
+        finalizeAndSyncSurat();
       });
     }
     if (btnPrint) {
