@@ -217,7 +217,6 @@
   line-height: 1.45;
 }
 
-/* Tabel Persuratan diselaraskan dengan tema Agenda Surat */
 .surat-table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -348,7 +347,6 @@
   white-space: nowrap;
 }
 
-/* Pewarnaan Status selaras dengan Agenda Surat */
 .surat-badge {
   display: inline-flex;
   align-items: center;
@@ -514,7 +512,6 @@
   white-space: nowrap;
 }
 
-/* Modal Universal Layout (Header Navy Dark SDN 02, Body scroll, Footer aksi menempel rapi) */
 #suratPickerModal .account-modal-card,
 #suratMasukModal .account-modal-card,
 #disposisiModal .account-modal-card,
@@ -526,6 +523,10 @@
   overflow: hidden;
   padding: 0;
   border: 1px solid #1e3a8a;
+}
+
+#suratMasukModal .account-modal-card {
+  width: min(1140px, 96vw);
 }
 
 #statusPickerModal .account-modal-card {
@@ -637,7 +638,6 @@
   grid-column: 1 / -1;
 }
 
-/* Box khusus metadata Surat Tugas (grid 2x2 selaras dengan form modal) */
 .surat-tugas-fields {
   grid-column: 1 / -1;
   display: grid;
@@ -882,34 +882,36 @@
 
 .surat-masuk-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
 }
 
 .surat-masuk-form-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px;
+  gap: 12px;
+  align-content: start;
 }
 
 .surat-masuk-preview-col {
   border: 1px solid #cbd5e1;
   border-radius: 12px;
   background: #f8fafc;
-  padding: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 330px;
+  gap: 10px;
+  min-height: 460px;
 }
 
 .surat-masuk-preview-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #172554;
 }
@@ -917,11 +919,15 @@
 .surat-zoom-controls {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
 }
 
 .surat-zoom-label {
-  min-width: 42px;
+  min-width: 44px;
   text-align: center;
   font-size: 11.5px;
   font-weight: 700;
@@ -944,8 +950,9 @@
 
 .surat-preview-frame-wrap,
 .surat-preview-img-wrap {
+  flex: 1 1 auto;
   width: 100%;
-  height: 290px;
+  min-height: 390px;
   overflow: auto;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
@@ -955,6 +962,7 @@
 .surat-preview-pdf {
   width: 100%;
   height: 100%;
+  min-height: 390px;
   border: 0;
 }
 
@@ -987,14 +995,28 @@
   border-color: #bbf7d0;
 }
 
+@media (max-width: 960px) {
+  #suratMasukModal .account-modal-card {
+    width: min(760px, 95vw);
+  }
+  .surat-masuk-split {
+    grid-template-columns: 1fr;
+  }
+  .surat-masuk-preview-col {
+    min-height: 320px;
+  }
+  .surat-preview-frame-wrap,
+  .surat-preview-img-wrap,
+  .surat-preview-pdf {
+    min-height: 270px;
+  }
+}
+
 @media (max-width: 860px) {
   .surat-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .surat-filter-bar {
-    grid-template-columns: 1fr;
-  }
-  .surat-masuk-split {
     grid-template-columns: 1fr;
   }
 }
