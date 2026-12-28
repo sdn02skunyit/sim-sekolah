@@ -10,6 +10,33 @@
   let isArsipLoading = false;
   let isActionGapInjected = false;
 
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function formatDateId(value, opts) {
+    if (window.SuratModalUniversal && typeof window.SuratModalUniversal.formatDateId === "function") {
+      return window.SuratModalUniversal.formatDateId(value, opts);
+    }
+    const options = opts || {};
+    const emptyText = options.emptyText !== undefined ? options.emptyText : "-";
+    const includeTime = Boolean(options.includeTime);
+    const raw = String(value === null || value === undefined ? "" : value).trim();
+    if (!raw || raw === "-") return emptyText;
+
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
+    if (m) {
+      const dateStr = pad2(m[3]) + "/" + pad2(m[2]) + "/" + m[1];
+      return includeTime && m[4] ? dateStr + " " + m[4] : dateStr;
+    }
+    m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
+    if (m) {
+      const dateStr = pad2(m[1]) + "/" + pad2(m[2]) + "/" + m[3];
+      return includeTime && m[4] ? dateStr + " " + m[4] : dateStr;
+    }
+    return raw;
+  }
+
   function getToken() {
     return window.PortalAuth && typeof window.PortalAuth.getToken === "function"
       ? window.PortalAuth.getToken() || ""
@@ -245,8 +272,10 @@
   function buildAuditItems(row) {
     const dibuatOleh = String(row.Dibuat_Oleh || row.dibuatOleh || row.Created_By || row.createdBy || "").trim();
     const diubahOleh = String(row.Diubah_Oleh || row.diubahOleh || row.Updated_By || row.updatedBy || "").trim();
-    const dibuatAt = String(row.Tanggal_Dibuat || row.Created_At || row.createdAt || "").trim();
-    const diubahAt = String(row.Terakhir_Diubah || row.Updated_At || row.updatedAt || "").trim();
+    const dibuatAtRaw = String(row.Tanggal_Dibuat || row.Created_At || row.createdAt || "").trim();
+    const diubahAtRaw = String(row.Terakhir_Diubah || row.Updated_At || row.updatedAt || "").trim();
+    const dibuatAt = dibuatAtRaw ? formatDateId(dibuatAtRaw, { includeTime: true, emptyText: "" }) : "";
+    const diubahAt = diubahAtRaw ? formatDateId(diubahAtRaw, { includeTime: true, emptyText: "" }) : "";
 
     const items = [];
     if (dibuatOleh || dibuatAt) {
@@ -274,7 +303,6 @@
     const firstSlash = raw.indexOf("/");
     const afterFirstSlash = firstSlash !== -1 ? raw.slice(firstSlash + 1) : raw;
 
-    // Prioritas: nomor urut 3 digit (1-4 digit) tepat setelah "/" pertama, lalu fallback No_Urut / angka pertama
     let seqMatch = afterFirstSlash.match(/(?:^|\/)0?(\d{1,4})(?=\/|$)/);
     if (!seqMatch) {
       seqMatch = afterFirstSlash.match(/\b0?(\d{1,4})\b/);
@@ -528,7 +556,7 @@
 
       const noResmi = String(row.No_Surat_Resmi || row.noSuratResmi || "-");
       const jenis = normalizeJenisSurat(row.Jenis_Surat || row.jenisSurat);
-      const tanggal = String(row.Tanggal_Surat || row.tanggalSurat || "-");
+      const tanggal = formatDateId(row.Tanggal_Surat || row.tanggalSurat || "", { emptyText: "-" });
       const perihal = String(row.Perihal || row.perihal || "-");
       const tujuan = String(row.Tujuan_Atau_Asal || row.tujuan || "-");
       const status = String(row.Status_Surat || row.statusSurat || "Draft");
