@@ -64,12 +64,6 @@
     return String(n).padStart(2, "0");
   }
 
-  function buildGoogleDocsUrl(fileId) {
-    const cleanId = String(fileId || "").trim();
-    if (!cleanId) return "";
-    return "https://docs.google.com/document/d/" + encodeURIComponent(cleanId) + "/edit";
-  }
-
   function formatDateId(value, opts) {
     const options = opts || {};
     const emptyText = options.emptyText !== undefined ? options.emptyText : "-";
@@ -150,6 +144,12 @@
     if (norm === "Surat Tugas") return "ST";
     if (norm === "Surat Keputusan") return "SK";
     return "SKL";
+  }
+
+  function buildGoogleDocsUrl(fileId) {
+    const cleanId = String(fileId || "").trim();
+    if (!cleanId) return "";
+    return "https://docs.google.com/document/d/" + encodeURIComponent(cleanId) + "/edit";
   }
 
   function getApiCaller() {
@@ -1084,7 +1084,8 @@
         tanggalBerangkat: tanggalBerangkat,
         tanggalKembali: tanggalKembali,
         yangDitugaskan: yangDitugaskan,
-        lokasiTugas: lokasiTugas
+        lokasiTugas: lokasiTugas,
+        statusSurat: "Draft"
       };
 
       if (!payload.kodeKlasifikasi || !payload.tanggalSurat || !payload.perihal) {
@@ -1105,15 +1106,20 @@
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "MEMBUAT SURAT..."; }
       if (cancelBtn) cancelBtn.disabled = true;
       if (closeBtn) closeBtn.disabled = true;
-      setPickerStatus("Menyiapkan nomor surat & dokumen di server...", "neutral");
+      setPickerStatus("Menyiapkan nomor surat (Draft) di server...", "neutral");
 
       try {
         const res = await callApi("buatSuratKeluar", token, { payload: payload });
-        const info = Object.assign({}, payload, (res && res.data) || {});
-        if (!info.fileUrl && info.fileId) {
-          info.fileUrl = buildGoogleDocsUrl(info.fileId);
-        }
-        info.statusDoc = info.fileUrl ? "OK" : "Pending";
+        const rawInfo = (res && res.data) || {};
+        const fileId = String(rawInfo.fileId || "").trim();
+        const info = Object.assign({}, rawInfo, {
+          jenisSurat: normalizeJenisSurat(rawInfo.jenisSurat || payload.jenisSurat),
+          formatTemplate: normalizeFormatTemplate(rawInfo.formatTemplate || payload.formatTemplate),
+          statusSurat: String(rawInfo.statusSurat || rawInfo.Status || "Draft").trim() || "Draft",
+          fileUrl: String(rawInfo.fileUrl || "").trim() || buildGoogleDocsUrl(fileId),
+          statusDoc: String(rawInfo.statusDoc || "").trim() || (fileId ? "OK" : "Pending")
+        });
+
         try { sessionStorage.setItem("portal_active_surat", JSON.stringify(info)); } catch (err) {}
         const params = new URLSearchParams();
         if (info.idSurat) params.set("id", info.idSurat);
@@ -1251,6 +1257,12 @@
       subEl.textContent = (item.No_Surat_Resmi || item.Nomor_Surat || "-") + " • Saat ini: " + currentStatus;
     }
 
+    const errEl = document.getElementById("statusPickerError");
+    if (errEl) {
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+    }
+
     const sel = document.getElementById("statusPickerSelect");
     if (sel) {
       sel.textContent = "";
@@ -1284,9 +1296,15 @@
         const nextStatus = sel ? sel.value : currentStatus;
         const callApi = getApiCaller();
         const token = getToken();
+        const user = getUser();
+        const actor = user.namaLengkap || user.nama || user.username || "PTK";
 
         isBusyModal = true;
         applyBtn.disabled = true;
+        if (errEl) {
+          errEl.textContent = "";
+          errEl.classList.add("hidden");
+        }
         try {
           if (callApi && token) {
             const payload = {
@@ -1296,7 +1314,8 @@
               Nomor_Surat: String(item.Nomor_Surat || item.nomorSurat || item.No_Surat_Resmi || item.noSuratResmi || "").trim(),
               ID_Surat: String(item.ID_Surat || item.idSurat || "").trim(),
               No_Surat_Resmi: String(item.No_Surat_Resmi || item.noSuratResmi || item.Nomor_Surat || "").trim(),
-              Status: nextStatus
+              Status: nextStatus,
+              Diubah_Oleh: actor
             };
             const res = await callApi("updateStatusSurat", token, payload);
             if (res && res.ok === false) {
@@ -1310,9 +1329,14 @@
           isBusyModal = false;
           closeAll(true);
         } catch (err) {
+          const msg = err?.message || "Gagal memperbarui status surat.";
+          if (errEl) {
+            errEl.textContent = msg;
+            errEl.classList.remove("hidden");
+          }
           isBusyModal = false;
           if (typeof onAfterMutation === "function") {
-            onAfterMutation(err?.message || "Gagal memperbarui status surat.", true);
+            onAfterMutation(msg, true);
           }
         } finally {
           applyBtn.disabled = false;
