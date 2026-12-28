@@ -22,6 +22,33 @@
     dir: "desc"
   };
 
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function formatDateId(value, opts) {
+    if (window.SuratModalUniversal && typeof window.SuratModalUniversal.formatDateId === "function") {
+      return window.SuratModalUniversal.formatDateId(value, opts);
+    }
+    const options = opts || {};
+    const emptyText = options.emptyText !== undefined ? options.emptyText : "-";
+    const includeTime = Boolean(options.includeTime);
+    const raw = String(value === null || value === undefined ? "" : value).trim();
+    if (!raw || raw === "-") return emptyText;
+
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
+    if (m) {
+      const dateStr = pad2(m[3]) + "/" + pad2(m[2]) + "/" + m[1];
+      return includeTime && m[4] ? dateStr + " " + m[4] : dateStr;
+    }
+    m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[T\s](\d{1,2}:\d{2}(?::\d{2})?))?/);
+    if (m) {
+      const dateStr = pad2(m[1]) + "/" + pad2(m[2]) + "/" + m[3];
+      return includeTime && m[4] ? dateStr + " " + m[4] : dateStr;
+    }
+    return raw;
+  }
+
   function getToken() {
     return window.PortalAuth && typeof window.PortalAuth.getToken === "function"
       ? window.PortalAuth.getToken() || ""
@@ -535,8 +562,8 @@
 
   function showAuditTooltip(el, pair, createdDate, updatedDate) {
     const tip = ensureTooltipEl();
-    const safeCreatedDate = String(createdDate || "").trim() || "-";
-    const safeUpdatedDate = String(updatedDate || "").trim() || "-";
+    const safeCreatedDate = formatDateId(createdDate, { includeTime: true, emptyText: "-" });
+    const safeUpdatedDate = formatDateId(updatedDate, { includeTime: true, emptyText: "-" });
     tip.innerHTML =
       "<div class=\"surat-audit-row\"><span class=\"surat-audit-label\">Dibuat:</span><span class=\"surat-audit-val\">" + pair.createdRaw + " (" + safeCreatedDate + ")</span></div>" +
       "<div class=\"surat-audit-row\"><span class=\"surat-audit-label\">Diubah:</span><span class=\"surat-audit-val\">" + pair.updatedRaw + " (" + safeUpdatedDate + ")</span></div>";
@@ -718,7 +745,7 @@
       const tr = document.createElement("tr");
       const noUrut = String(startIdx + idx + 1);
       const noSurat = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "-");
-      const tglSurat = String(row.Tanggal_Surat || row.tanggalSurat || "-");
+      const tglSurat = formatDateId(row.Tanggal_Surat || row.tanggalSurat || "", { emptyText: "-" });
       const perihal = String(row.Perihal || row.perihal || "-");
       const kodeArsip = buildKodeArsip(row, startIdx + idx + 1);
 
@@ -729,12 +756,14 @@
         addCell(tr, String(row.Tujuan_Atau_Asal || row.Tujuan || row.tujuan || "-"), "agenda-col-flex");
         addCell(tr, perihal, "agenda-col-flex agenda-col-perihal");
       } else if (activeTab === "SURAT_TUGAS") {
+        const tglBerangkat = formatDateId(row.Tanggal_Berangkat || row.tanggalBerangkat || "", { emptyText: "-" });
+        const tglKembali = formatDateId(row.Tanggal_Kembali || row.tanggalKembali || "", { emptyText: "-" });
         addCell(tr, noUrut, "agenda-col-no");
         addCell(tr, noSurat, "agenda-col-nowrap");
         addCell(tr, tglSurat, "agenda-col-date");
         addCell(tr, String(row.Uraian_Tugas || row.uraianTugas || row.Perihal || "-"), "agenda-col-flex agenda-col-perihal");
-        addCell(tr, String(row.Tanggal_Berangkat || row.tanggalBerangkat || "-"), "agenda-col-sub agenda-col-date");
-        addCell(tr, String(row.Tanggal_Kembali || row.tanggalKembali || "-"), "agenda-col-sub agenda-col-date");
+        addCell(tr, tglBerangkat, "agenda-col-sub agenda-col-date");
+        addCell(tr, tglKembali, "agenda-col-sub agenda-col-date");
         addCell(tr, String(row.Yang_Ditugaskan || row.yangDitugaskan || "-"), "agenda-col-flex");
         addCell(tr, String(row.Lokasi_Tugas || row.lokasiTugas || "-"), "agenda-col-flex");
       } else if (activeTab === "SURAT_KEPUTUSAN") {
@@ -744,8 +773,9 @@
         addCell(tr, perihal, "agenda-col-flex agenda-col-perihal");
       } else {
         const pengirim = String(row.Pengirim || row.pengirim || row.Asal_Surat || row.Tujuan_Atau_Asal || "-");
+        const tglTerima = formatDateId(row.Tanggal_Terima || row.tanggalTerima || "", { emptyText: "-" });
         addCell(tr, noUrut, "agenda-col-no");
-        addCell(tr, String(row.Tanggal_Terima || row.tanggalTerima || "-"), "agenda-col-date");
+        addCell(tr, tglTerima, "agenda-col-date");
         addCell(tr, tglSurat, "agenda-col-date");
         addCell(tr, noSurat, "agenda-col-nowrap");
         addCell(tr, pengirim, "agenda-col-flex");
@@ -764,14 +794,13 @@
 
   function formatTimestampForFilename(date) {
     const d = date instanceof Date ? date : new Date();
-    const pad = function (n) { return String(n).padStart(2, "0"); };
     return (
       d.getFullYear() +
-      pad(d.getMonth() + 1) +
-      pad(d.getDate()) +
+      pad2(d.getMonth() + 1) +
+      pad2(d.getDate()) +
       "-" +
-      pad(d.getHours()) +
-      pad(d.getMinutes())
+      pad2(d.getHours()) +
+      pad2(d.getMinutes())
     );
   }
 
@@ -846,7 +875,7 @@
       const noUrut = String(i + 1);
       const kodeKlas = String(row.Kode_Klasifikasi || row.kodeKlasifikasi || "-");
       const noSurat = String(row.No_Surat_Resmi || row.noSuratResmi || row.Nomor_Surat || "-");
-      const tglSurat = String(row.Tanggal_Surat || row.tanggalSurat || "-");
+      const tglSurat = formatDateId(row.Tanggal_Surat || row.tanggalSurat || "", { emptyText: "-" });
       const perihal = String(row.Perihal || row.perihal || "-");
       const dibuat = formatShortName(getCreatedByRaw(row));
       const diubah = formatShortName(getUpdatedByRaw(row) || getCreatedByRaw(row));
@@ -858,10 +887,33 @@
       const vals = activeTab === "SURAT_KELUAR"
         ? [noUrut, kodeKlas, noSurat, tglSurat, String(row.Tujuan_Atau_Asal || row.tujuan || "-"), perihal, dibuat, diubah, statusVal, String(row.File_URL || "")]
         : activeTab === "SURAT_TUGAS"
-          ? [noUrut, noSurat, tglSurat, String(row.Uraian_Tugas || perihal), String(row.Tanggal_Berangkat || "-"), String(row.Tanggal_Kembali || "-"), String(row.Yang_Ditugaskan || "-"), String(row.Lokasi_Tugas || "-"), dibuat, diubah, statusVal]
+          ? [
+              noUrut,
+              noSurat,
+              tglSurat,
+              String(row.Uraian_Tugas || perihal),
+              formatDateId(row.Tanggal_Berangkat || row.tanggalBerangkat || "", { emptyText: "-" }),
+              formatDateId(row.Tanggal_Kembali || row.tanggalKembali || "", { emptyText: "-" }),
+              String(row.Yang_Ditugaskan || "-"),
+              String(row.Lokasi_Tugas || "-"),
+              dibuat,
+              diubah,
+              statusVal
+            ]
           : activeTab === "SURAT_KEPUTUSAN"
             ? [noUrut, kodeKlas, noSurat, tglSurat, perihal, dibuat, diubah, statusVal]
-            : [noUrut, String(row.Tanggal_Terima || "-"), tglSurat, noSurat, String(row.Pengirim || row.Asal_Surat || "-"), perihal, buildKodeArsip(row, i + 1), dibuat, diubah, statusVal];
+            : [
+                noUrut,
+                formatDateId(row.Tanggal_Terima || row.tanggalTerima || "", { emptyText: "-" }),
+                tglSurat,
+                noSurat,
+                String(row.Pengirim || row.Asal_Surat || "-"),
+                perihal,
+                buildKodeArsip(row, i + 1),
+                dibuat,
+                diubah,
+                statusVal
+              ];
 
       const cellsXml = vals.map(function (v, idxCol) {
         let styleId = isOdd ? "CellOdd" : "CellEven";
