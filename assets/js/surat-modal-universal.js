@@ -8,7 +8,7 @@
   ];
 
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
-  const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000; // 5 menit
+  const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
 
   const JENIS_SCHEMA = {
     "Surat Keluar": {
@@ -175,12 +175,6 @@
       currentMasukObjectUrl = "";
     }
   }
-
-  /**
-   * ==========================================================================
-   * SESSION CACHE & COMBOBOX FLEKSIBEL (Master_Pihak_Tujuan)
-   * ==========================================================================
-   */
 
   function readSessionMasterPihakCache() {
     const now = Date.now();
@@ -652,20 +646,21 @@
     const tahun = String(document.getElementById("masukTahun")?.value || new Date().getFullYear()).trim();
     const tgl = String(document.getElementById("masukTanggalTerima")?.value || getTodayLocalIso()).trim();
     const pengirim = document.getElementById("masukPengirim")?.value || "";
-    const perihal = sanitizeSegment(document.getElementById("masukPerihal")?.value || "Surat-Masuk");
+    const perihal = sanitizeSegment(document.getElementById("masukPerihal")?.value || "Surat-Masuk") || "Surat-Masuk";
     const kode = buildSenderInitials(pengirim);
+    const kodeArsip = kode + "-" + tahun + "-AUTO";
 
     const extMatch = currentMasukFileName.match(/(\.[A-Za-z0-9]+)$/);
     const ext = extMatch ? extMatch[1].toLowerCase() : ".pdf";
 
     const previewEl = document.getElementById("masukRenamedPreview");
     if (previewEl) {
-      previewEl.textContent = kode + "-" + tahun + "-AUTO_" + perihal + "_" + tgl + ext;
+      previewEl.textContent = tgl + "_" + kodeArsip + "_" + perihal + ext;
     }
 
     const kodeEl = document.getElementById("masukKodeArsipPreview");
     if (kodeEl) {
-      kodeEl.value = kode + "-" + tahun + "-AUTO";
+      kodeEl.value = kodeArsip;
     }
   }
 
