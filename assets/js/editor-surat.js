@@ -388,6 +388,21 @@
     if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
   }
 
+  function mountToolbarToWorkspaceHost(editor) {
+    const host = document.getElementById("rteToolbarHost");
+    const toolbarEl = editor && editor.ui && editor.ui.view && editor.ui.view.toolbar
+      ? editor.ui.view.toolbar.element
+      : null;
+
+    if (!host || !toolbarEl) return;
+    host.textContent = "";
+    host.appendChild(toolbarEl);
+    toolbarEl.classList.add("rte-docked-toolbar");
+
+    const workspace = document.querySelector(".rte-workspace");
+    if (workspace) workspace.classList.add("has-docked-toolbar");
+  }
+
   async function initCKEditor5() {
     const target = getBodyEditorEl();
     if (!target) return;
@@ -407,6 +422,8 @@
       Italic,
       Underline,
       Strikethrough,
+      Superscript,
+      Subscript,
       Font,
       Alignment,
       List,
@@ -424,6 +441,8 @@
       Italic,
       Underline,
       Strikethrough,
+      Superscript,
+      Subscript,
       Font,
       Alignment,
       List,
@@ -433,22 +452,29 @@
       RemoveFormat
     ].filter(Boolean);
 
-    const toolbar = [
+    const toolbarItems = [
       "undo", "redo", "|",
       "heading", "|",
       "fontFamily", "fontSize", "|",
-      "bold", "italic", "underline", "strikethrough", "removeFormat", "|",
+      "bold", "italic", "underline", "strikethrough",
+      Superscript ? "superscript" : null,
+      Subscript ? "subscript" : null,
+      "removeFormat", "|",
       "alignment", "|",
       "bulletedList", "numberedList", "|",
       "insertTable"
-    ];
+    ].filter(function (item, idx, arr) {
+      if (!item) return false;
+      if (item === "|" && (idx === 0 || arr[idx - 1] === "|")) return false;
+      return true;
+    });
 
     try {
       ckEditorInstance = await ClassicEditor.create(target, {
         licenseKey: "GPL",
         language: "id",
         plugins: plugins,
-        toolbar: toolbar,
+        toolbar: toolbarItems,
         fontFamily: {
           supportAllValues: false,
           options: [
@@ -460,13 +486,15 @@
           ]
         },
         fontSize: {
-          options: [10, 11, 12, 14, 16, 18],
-          supportAllValues: false
+          options: ["10pt", "11pt", "12pt", "14pt", "16pt", "18pt"],
+          supportAllValues: true
         },
         table: {
           contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"]
         }
       });
+
+      mountToolbarToWorkspaceHost(ckEditorInstance);
 
       if (pendingEditorHtml) {
         setEditorBodyHtml(pendingEditorHtml);
