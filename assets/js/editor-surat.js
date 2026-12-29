@@ -4,6 +4,14 @@
     { value: "STANDAR", label: "Surat Standar" },
     { value: "JUDUL_TENGAH", label: "Surat Judul Tengah" }
   ];
+  const FONT_SIZE_OPTIONS = [
+    { title: "10 pt", model: "10pt" },
+    { title: "11 pt", model: "11pt" },
+    { title: "12 pt", model: "12pt" },
+    { title: "14 pt", model: "14pt" },
+    { title: "16 pt", model: "16pt" },
+    { title: "18 pt", model: "18pt" }
+  ];
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
   const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
   const AUTOSAVE_PREFIX = "portal_editor_autosave_v1:";
@@ -21,6 +29,7 @@
   let masterPihakMemoryCache = null;
   let masterPihakLoadingPromise = null;
   let autosaveTimer = null;
+  let pageGuideObserver = null;
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
@@ -388,6 +397,84 @@
     if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
   }
 
+  function getPaperPageHeightMm(pageEl) {
+    const paper = String(
+      (pageEl && pageEl.getAttribute("data-paper")) ||
+      document.getElementById("rtePaperSize")?.value ||
+      "A4"
+    ).trim().toUpperCase();
+    if (paper === "F4" || paper === "FOLIO") return 330;
+    if (paper === "LETTER") return 279;
+    return 297;
+  }
+
+  function syncPageBreakGuides() {
+    const page = document.getElementById("rtePage") || document.querySelector(".rte-page");
+    if (!page) return;
+
+    let layer = page.querySelector(".rte-page-guides");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.className = "rte-page-guides";
+      layer.setAttribute("aria-hidden", "true");
+      page.appendChild(layer);
+    }
+
+    const pageHeightMm = getPaperPageHeightMm(page);
+    const totalHeightPx = Math.max(page.scrollHeight || 0, page.clientHeight || 0);
+
+    const probe = document.createElement("div");
+    probe.style.position = "absolute";
+    probe.style.visibility = "hidden";
+    probe.style.height = pageHeightMm + "mm";
+    page.appendChild(probe);
+    const pageHeightPx = probe.getBoundingClientRect().height || 1122;
+    probe.remove();
+
+    const totalPages = Math.max(1, Math.ceil(totalHeightPx / pageHeightPx));
+    layer.textContent = "";
+
+    for (let p = 1; p < totalPages; p++) {
+      const line = document.createElement("div");
+      line.className = "rte-page-break-line";
+      line.style.top = (p * pageHeightPx) + "px";
+
+      const badge = document.createElement("span");
+      badge.className = "rte-page-break-label";
+      badge.textContent = "Akhir Halaman " + p + " • Mulai Halaman " + (p + 1);
+      line.appendChild(badge);
+      layer.appendChild(line);
+    }
+  }
+
+  function syncFontSizeIndicator(editor) {
+    const host = document.getElementById("rteToolbarHost");
+    if (!host || !editor) return;
+
+    const cmd = editor.commands && editor.commands.get ? editor.commands.get("fontSize") : null;
+    const activeVal = cmd && cmd.value ? String(cmd.value).trim() : "";
+    const activeLabel = activeVal ? activeVal.replace(/pt$/i, " pt") : "Default (12 pt)";
+
+    const dropdownBtn = host.querySelector(".ck-font-size-dropdown > .ck-dropdown__button");
+    if (dropdownBtn) {
+      const labelEl = dropdownBtn.querySelector(".ck-button__label");
+      if (labelEl) {
+        labelEl.textContent = activeLabel;
+      }
+      dropdownBtn.setAttribute("title", "Ukuran Huruf: " + activeLabel);
+      dropdownBtn.classList.toggle("is-size-active", Boolean(activeVal));
+    }
+
+    const listItems = host.querySelectorAll(".ck-font-size-dropdown .ck-list__item button");
+    listItems.forEach(function (btn) {
+      const txt = String(btn.textContent || "").trim().replace(/\s+/g, "").toLowerCase();
+      const target = activeVal.replace(/\s+/g, "").toLowerCase();
+      const isMatch = Boolean(target && txt.includes(target));
+      btn.classList.toggle("ck-on", isMatch);
+      btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
+    });
+  }
+
   function mountToolbarToWorkspaceHost(editor) {
     const host = document.getElementById("rteToolbarHost");
     const toolbarEl = editor && editor.ui && editor.ui.view && editor.ui.view.toolbar
@@ -401,6 +488,8 @@
 
     const workspace = document.querySelector(".rte-workspace");
     if (workspace) workspace.classList.add("has-docked-toolbar");
+
+    syncFontSizeIndicator(editor);
   }
 
   async function initCKEditor5() {
@@ -486,7 +575,7 @@
           ]
         },
         fontSize: {
-          options: ["10pt", "11pt", "12pt", "14pt", "16pt", "18pt"],
+          options: FONT_SIZE_OPTIONS,
           supportAllValues: true
         },
         table: {
@@ -500,11 +589,36 @@
         setEditorBodyHtml(pendingEditorHtml);
       }
       updateBodyCounter();
+      syncPageBreakGuides();
+
+      const fontSizeCmd = ckEditorInstance.commands && ckEditorInstance.commands.get
+        ? ckEditorInstance.commands.get("fontSize")
+        : null;
+      if (fontSizeCmd) {
+        fontSizeCmd.on("change:value", function () {
+          syncFontSizeIndicator(ckEditorInstance);
+        });
+      }
+
+      ckEditorInstance.ui.on("update", function () {
+        syncFontSizeIndicator(ckEditorInstance);
+      });
 
       ckEditorInstance.model.document.on("change:data", function () {
         updateBodyCounter();
+        syncFontSizeIndicator(ckEditorInstance);
+        syncPageBreakGuides();
         markDirty();
       });
+
+      const pageEl = document.getElementById("rtePage");
+      if (pageEl && typeof ResizeObserver === "function") {
+        if (pageGuideObserver) pageGuideObserver.disconnect();
+        pageGuideObserver = new ResizeObserver(function () {
+          syncPageBreakGuides();
+        });
+        pageGuideObserver.observe(pageEl);
+      }
     } catch (err) {
       setStatus("Gagal menginisialisasi CKEditor 5: " + (err && err.message ? err.message : "unknown error"), true);
     }
@@ -546,6 +660,7 @@
       page.style.minHeight = "297mm";
       page.style.width = "210mm";
     }
+    syncPageBreakGuides();
   }
 
   function readSessionMasterPihakCache() {
@@ -924,6 +1039,7 @@
     setText("docNoSurat", (currentDoc && currentDoc.noSuratResmi) || nomor || "-");
     setText("docIdSurat", (currentDoc && currentDoc.idSurat) || "-");
     setText("docNamaFile", (currentDoc && currentDoc.namaFile) || "-");
+    syncPageBreakGuides();
   }
 
   function applyDocToForm(doc) {
@@ -1013,6 +1129,7 @@
     }
 
     updateBodyCounter();
+    syncPageBreakGuides();
     isDirty = false;
     renderSaveMeta();
   }
@@ -1378,7 +1495,10 @@
         }
       });
     }
-    window.addEventListener("resize", repositionOpenLists);
+    window.addEventListener("resize", function () {
+      repositionOpenLists();
+      syncPageBreakGuides();
+    });
     document.addEventListener("scroll", repositionOpenLists, true);
   }
 
