@@ -1322,22 +1322,59 @@
     document.addEventListener("scroll", repositionOpenLists, true);
   }
 
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      const timer = setTimeout(function () {
+        reject(new Error("Timeout verifikasi sesi"));
+      }, ms);
+      Promise.resolve(promise).then(
+        function (val) {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        function (err) {
+          clearTimeout(timer);
+          reject(err);
+        }
+      );
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", async function () {
     const cachedUser = getUser();
     if (cachedUser && Object.keys(cachedUser).length) {
       renderUserHeader(cachedUser);
+    } else {
+      renderUserHeader({ namaLengkap: "Pengguna", jabatan: "PTK" });
     }
+
+    bindEditorEvents();
+    applyDocToForm(resolveInitialDoc());
+    initCKEditor5();
 
     if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
-      const verifiedUser = await window.PortalAuth.requireAuth(true);
-      if (!verifiedUser) return;
-      renderUserHeader(verifiedUser);
+      setSessionSyncState("Memverifikasi sesi...", true);
+      try {
+        const verifiedUser = await withTimeout(window.PortalAuth.requireAuth(true), 8000);
+        if (!verifiedUser) {
+          setSessionSyncState("Sesi tidak valid", false);
+          return;
+        }
+        renderUserHeader(verifiedUser);
+        setSessionSyncState("Sesi terverifikasi • Editor siap", false);
+      } catch (err) {
+        const fallbackUser = getUser();
+        if (fallbackUser && getToken()) {
+          renderUserHeader(fallbackUser);
+          setSessionSyncState("Mode luring / cek sesi tertunda", false);
+        } else {
+          setSessionSyncState("Gagal memverifikasi sesi", false);
+        }
+      }
+    } else {
+      setSessionSyncState("Editor siap", false);
     }
 
-    setSessionSyncState("Sesi terverifikasi • Editor siap", false);
-    bindEditorEvents();
-    await initCKEditor5();
-    applyDocToForm(resolveInitialDoc());
     loadMasterPihakTujuan({ forceRefresh: false });
   });
 })();
