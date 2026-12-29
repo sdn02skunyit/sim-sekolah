@@ -8,6 +8,7 @@
   const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
   const AUTOSAVE_PREFIX = "portal_editor_autosave_v1:";
   const AUTOSAVE_DEBOUNCE_MS = 700;
+  const AUTH_TIMEOUT_MS = 8000;
 
   let currentDoc = null;
   let isDirty = false;
@@ -132,7 +133,7 @@
 
   function renderUserHeader(user) {
     const u = user || {};
-    const displayName = u.namaLengkap || u.nama || u.username || "Staf Sekolah";
+    const displayName = u.namaLengkap || u.nama || u.name || u.username || "Staf Sekolah";
     const roleText = u.jabatan || u.role || "PTK";
 
     const nameEl = document.getElementById("editorUserName");
@@ -159,11 +160,13 @@
       }
     }
 
-    const avatarEl = document.getElementById("editorUserAvatar") || accountWrap.querySelector(".surat-header-avatar");
+    const avatarEl = document.getElementById("editorUserAvatar") || accountWrap?.querySelector(".surat-header-avatar");
     if (!avatarEl) return;
 
     const avatarUrl = String(
-      u.avatarUrl || u.avatar_url || u.fotoUrl || u.foto_url || u.photoUrl || u.photo_url || ""
+      u.avatarUrl || u.avatar_url || u.avatar ||
+      u.fotoUrl || u.foto_url || u.foto ||
+      u.photoUrl || u.photo_url || u.picture || ""
     ).trim();
 
     avatarEl.textContent = "";
@@ -171,6 +174,7 @@
       const img = document.createElement("img");
       img.src = avatarUrl;
       img.alt = displayName;
+      img.referrerPolicy = "no-referrer";
       img.addEventListener("error", function () {
         avatarEl.textContent = "";
         const fb = document.createElement("span");
@@ -1184,6 +1188,34 @@
     };
   }
 
+  async function hydrateDocFromBackendIfNeeded(initialDoc) {
+    const doc = initialDoc || {};
+    const idSurat = String(doc.idSurat || "").trim();
+    const noSurat = String(doc.noSuratResmi || "").trim();
+    const hasRichData = Boolean(doc.perihal || doc.tujuan || doc.namaFile || doc.bodyHtml);
+    if ((!idSurat && !noSurat) || hasRichData) return;
+
+    const callApi = getApiCaller();
+    const token = getToken();
+    if (!callApi || !token) return;
+
+    try {
+      const res = await callApi("getSuratDetail", token, {
+        idSurat: idSurat,
+        noSuratResmi: noSurat
+      });
+      const remote = res && (res.data || res.doc || res.surat);
+      if (!remote || typeof remote !== "object") return;
+
+      const merged = Object.assign({}, doc, remote);
+      if (isDirty) return;
+      applyDocToForm(merged);
+      try { sessionStorage.setItem("portal_active_surat", JSON.stringify(currentDoc)); } catch (e) {}
+    } catch (e) {
+      // Abaikan jika action belum ada di backend; data URL/session tetap dipakai
+    }
+  }
+
   function bindEditorEvents() {
     bindFlexiblePihakCombobox("editorTujuan", ["INSTANSI", "PEGAWAI", "TOKOH", "UMUM"]);
     bindFlexiblePihakCombobox("editorYangDitugaskan", ["PEGAWAI"]);
@@ -1349,13 +1381,14 @@
     }
 
     bindEditorEvents();
-    applyDocToForm(resolveInitialDoc());
+    const initialDoc = resolveInitialDoc();
+    applyDocToForm(initialDoc);
     initCKEditor5();
 
     if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
       setSessionSyncState("Memverifikasi sesi...", true);
       try {
-        const verifiedUser = await withTimeout(window.PortalAuth.requireAuth(true), 8000);
+        const verifiedUser = await withTimeout(window.PortalAuth.requireAuth(true), AUTH_TIMEOUT_MS);
         if (!verifiedUser) {
           setSessionSyncState("Sesi tidak valid", false);
           return;
@@ -1375,6 +1408,7 @@
       setSessionSyncState("Editor siap", false);
     }
 
+    await hydrateDocFromBackendIfNeeded(initialDoc);
     loadMasterPihakTujuan({ forceRefresh: false });
   });
 })();
