@@ -111,27 +111,60 @@
       font-family: "Plus Jakarta Sans", sans-serif;
     }
 
+    /* Dropdown Heading / Paragraf: ringkas menjadi ikon saja agar hemat ruang bar */
+    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button {
+      min-width: 48px;
+      width: 48px;
+      padding: 0 6px;
+      justify-content: center;
+    }
+
+    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button .ck-button__label {
+      font-size: 0;
+      width: 0;
+      overflow: hidden;
+      display: inline-block;
+    }
+
+    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button .ck-button__label::before {
+      content: "¶";
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-block;
+    }
+
     /* Dropdown Font Family & Font Size: jaga agar label tidak kosong & tidak terpotong */
     .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button {
-      min-width: 150px;
-      max-width: 220px;
+      min-width: 142px;
+      max-width: 205px;
       justify-content: space-between;
     }
 
     .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button {
-      min-width: 96px;
-      max-width: 132px;
+      min-width: 82px;
+      max-width: 112px;
       justify-content: space-between;
     }
 
+    /* Tombol Spasi Vertikal: ikon saja tanpa angka/teks di toolbar */
     .rte-toolbar-host .ck-line-spacing-dropdown-btn {
-      min-width: 108px;
-      justify-content: space-between;
+      min-width: 44px;
+      width: 44px;
+      padding: 0 6px;
+      justify-content: center;
+    }
+
+    .rte-toolbar-host .rte-line-spacing-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
     }
 
     .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
-    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label,
-    .rte-toolbar-host .ck-line-spacing-dropdown-btn .ck-button__label {
+    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -396,10 +429,17 @@
     }
 
     .rte-ck-host .ck-content,
-    .rte-ck-host .ck-content p,
-    .rte-ck-host .ck-content li,
     .rte-ck-host .ck-content div {
       font-size: inherit;
+    }
+
+    .rte-ck-host .ck-content p,
+    .rte-ck-host .ck-content li,
+    .rte-ck-host .ck-content h1,
+    .rte-ck-host .ck-content h2,
+    .rte-ck-host .ck-content h3 {
+      margin-top: 0;
+      margin-bottom: 0.35em;
     }
 
     .rte-ck-host .ck-content table {
