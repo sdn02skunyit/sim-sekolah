@@ -37,7 +37,13 @@
     { label: "Trebuchet MS", model: '"Trebuchet MS", Helvetica, sans-serif' },
     { label: "Courier New", model: '"Courier New", Courier, monospace' }
   ];
-  const LINE_SPACING_OPTIONS = ["1", "1.15", "1.5", "2"];
+  const LINE_SPACING_OPTIONS = [
+    { value: "1", label: "Spasi 1,0" },
+    { value: "1.15", label: "Spasi 1,15" },
+    { value: "1.5", label: "Spasi 1,5" },
+    { value: "2", label: "Spasi 2,0" }
+  ];
+  const TAB_STEP_MM = 12.7; // ~0.5 inci ala MS Word
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
   const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
   const AUTOSAVE_PREFIX = "portal_editor_autosave_v1:";
@@ -360,7 +366,7 @@
         bodyHtml: getEditorBodyHtml(),
         fontName: "Times New Roman, Times, serif",
         paperSize: document.getElementById("rtePaperSize")?.value || "A4",
-        lineSpacing: activeLineSpacing || document.getElementById("rteLineSpacing")?.value || "1.5",
+        lineSpacing: activeLineSpacing || "1.5",
         tabStopsMm: tabStopsMm.slice()
       };
       sessionStorage.setItem(getAutosaveKey(), JSON.stringify(snapshot));
@@ -429,14 +435,15 @@
     if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
   }
 
-  function registerModelLineHeight(editor) {
+  function registerBlockAttributes(editor) {
     const schema = editor.model.schema;
     const conversion = editor.conversion;
+    const allowedValues = LINE_SPACING_OPTIONS.map(function (o) { return o.value; });
 
     ["paragraph", "heading1", "heading2", "heading3", "listItem"].forEach(function (blockName) {
       if (schema.isRegistered(blockName)) {
         schema.extend(blockName, {
-          allowAttributes: "lineHeight"
+          allowAttributes: ["lineHeight", "tabIndentMm"]
         });
       }
     });
@@ -451,7 +458,8 @@
       model: {
         key: "lineHeight",
         value: function (viewElement) {
-          return viewElement.getStyle("line-height") || "1.5";
+          const val = String(viewElement.getStyle("line-height") || "").trim();
+          return allowedValues.indexOf(val) !== -1 ? val : "1.5";
         }
       }
     });
@@ -459,7 +467,7 @@
     conversion.for("downcast").attributeToAttribute({
       model: {
         name: "lineHeight",
-        values: LINE_SPACING_OPTIONS
+        values: allowedValues
       },
       view: function (modelAttributeValue) {
         return {
@@ -470,94 +478,210 @@
         };
       }
     });
-  }
 
-  /**
-   * Menerapkan spasi baris di dalam model CKEditor 5 agar masuk Undo/Redo stack.
-   */
-  function applyLineSpacing(spacingValue, opts) {
-    const options = opts || {};
-    const raw = String(spacingValue || activeLineSpacing || "1.5").trim();
-    const valid = LINE_SPACING_OPTIONS.indexOf(raw) !== -1 ? raw : "1.5";
-    activeLineSpacing = valid;
-
-    const sel = document.getElementById("rteLineSpacing");
-    if (sel && sel.value !== valid) sel.value = valid;
-
-    const workspace = document.querySelector(".rte-workspace");
-    if (workspace) workspace.style.setProperty("--rte-line-height", valid);
-    const page = document.getElementById("rtePage") || document.querySelector(".rte-page");
-    if (page) page.style.setProperty("--rte-line-height", valid);
-
-    if (ckEditorInstance && options.fromUser) {
-      const editor = ckEditorInstance;
-      const model = editor.model;
-      const blocks = Array.from(model.document.selection.getSelectedBlocks());
-      const targets = blocks.length
-        ? blocks
-        : Array.from(model.document.getRoot().getChildren()).filter(function (child) {
-            return model.schema.checkAttribute(child, "lineHeight");
-          });
-
-      if (targets.length > 0) {
-        model.change(function (writer) {
-          targets.forEach(function (block) {
-            if (model.schema.checkAttribute(block, "lineHeight")) {
-              writer.setAttribute("lineHeight", valid, block);
-            }
-          });
-        });
-        syncPageBreakGuides();
-        markDirty();
-        return;
+    conversion.for("upcast").attributeToAttribute({
+      view: {
+        name: /^(p|h[1-3]|li)$/,
+        styles: {
+          "margin-left": /.+/
+        }
+      },
+      model: {
+        key: "tabIndentMm",
+        value: function (viewElement) {
+          const raw = String(viewElement.getStyle("margin-left") || "").trim();
+          const mmMatch = raw.match(/([\d.]+)\s*mm/i);
+          if (mmMatch) return Math.max(0, Math.round(parseFloat(mmMatch[1]) * 10) / 10);
+          const pxMatch = raw.match(/([\d.]+)\s*px/i);
+          if (pxMatch) return Math.max(0, Math.round((parseFloat(pxMatch[1]) / 3.7795) * 10) / 10);
+          return 0;
+        }
       }
-    }
+    });
 
-    const editable = document.querySelector(".rte-ck-host .ck.ck-editor__main > .ck-editor__editable");
-    if (editable) {
-      editable.style.setProperty("line-height", valid, "important");
-    }
-
-    syncPageBreakGuides();
-    if (options.persist) {
-      persistLocalAutosave();
-    }
-  }
-
-  function insertTabIndentation(editor, reverse) {
-    if (!editor) return;
-    const model = editor.model;
-    const selection = model.document.selection;
-
-    if (reverse) {
-      const blocks = Array.from(selection.getSelectedBlocks());
-      model.change(function (writer) {
-        blocks.forEach(function (block) {
-          const first = block.getChild(0);
-          if (first && first.is("$textProxy") && first.data.startsWith("\t")) {
-            writer.remove(writer.createRange(writer.createPositionAt(block, 0), writer.createPositionAt(block, 1)));
+    conversion.for("downcast").attributeToAttribute({
+      model: "tabIndentMm",
+      view: function (mm) {
+        const num = Number(mm) || 0;
+        if (num <= 0) return null;
+        return {
+          key: "style",
+          value: {
+            "margin-left": num + "mm"
           }
-        });
-      });
-      return;
-    }
-
-    model.change(function (writer) {
-      const tabText = "\t";
-      if (selection.isCollapsed) {
-        writer.insertText(tabText, selection.getFirstPosition());
-      } else {
-        const blocks = Array.from(selection.getSelectedBlocks());
-        blocks.forEach(function (block) {
-          writer.insertText(tabText, writer.createPositionAt(block, 0));
-        });
+        };
       }
     });
   }
 
+  /**
+   * Menerapkan spasi baris HANYA pada blok yang sedang dipilih/diblok agar Undo/Redo akurat.
+   */
+  function applyLineSpacingToSelection(editor, spacingValue) {
+    if (!editor) return;
+    const raw = String(spacingValue || "1.5").trim();
+    const allowed = LINE_SPACING_OPTIONS.map(function (o) { return o.value; });
+    const valid = allowed.indexOf(raw) !== -1 ? raw : "1.5";
+    activeLineSpacing = valid;
+
+    const model = editor.model;
+    const blocks = Array.from(model.document.selection.getSelectedBlocks()).filter(function (block) {
+      return model.schema.checkAttribute(block, "lineHeight");
+    });
+    if (!blocks.length) return;
+
+    model.change(function (writer) {
+      blocks.forEach(function (block) {
+        writer.setAttribute("lineHeight", valid, block);
+      });
+    });
+
+    syncPageBreakGuides();
+    markDirty();
+  }
+
+  function getSelectedBlocksLineSpacing(editor) {
+    if (!editor) return activeLineSpacing;
+    const model = editor.model;
+    const blocks = Array.from(model.document.selection.getSelectedBlocks()).filter(function (block) {
+      return model.schema.checkAttribute(block, "lineHeight");
+    });
+    if (!blocks.length) return "";
+    const vals = blocks.map(function (b) { return String(b.getAttribute("lineHeight") || ""); });
+    const first = vals[0];
+    return vals.every(function (v) { return v === first; }) ? first : "mixed";
+  }
+
+  function createLineSpacingToolbarPlugin(editor) {
+    return function LineSpacingUIPlugin() {
+      editor.ui.componentFactory.add("lineSpacing", function (locale) {
+        const dropdown = editor.ui.componentFactory.create("dropdown") ||
+          window.CKEDITOR.createDropdown(locale);
+        const { createDropdown, addListToDropdown, ViewModel, Collection } = window.CKEDITOR;
+        const dd = createDropdown(locale);
+
+        const syncLabel = function () {
+          const selVal = getSelectedBlocksLineSpacing(editor);
+          if (selVal === "mixed") {
+            dd.buttonView.label = "Spasi (Campuran)";
+          } else if (selVal) {
+            dd.buttonView.label = "Spasi " + selVal.replace(".", ",");
+          } else {
+            dd.buttonView.label = "Spasi";
+          }
+        };
+
+        dd.buttonView.set({
+          label: "Spasi",
+          withText: true,
+          tooltip: "Spasi Baris (blok terpilih)"
+        });
+        dd.buttonView.extendTemplate({
+          attributes: {
+            class: ["ck-line-spacing-dropdown-btn"]
+          }
+        });
+
+        const items = new Collection();
+        LINE_SPACING_OPTIONS.forEach(function (opt) {
+          const model = new ViewModel({
+            label: opt.label,
+            withText: true,
+            isOn: false
+          });
+          model.set("spacingValue", opt.value);
+          items.add({ type: "button", model: model });
+        });
+
+        addListToDropdown(dd, items);
+
+        dd.on("execute", function (evt) {
+          const spacingVal = evt.source && evt.source.spacingValue ? evt.source.spacingValue : "1.5";
+          applyLineSpacingToSelection(editor, spacingVal);
+          syncLabel();
+        });
+
+        dd.on("change:isOpen", function () {
+          if (dd.isOpen) {
+            const currentVal = getSelectedBlocksLineSpacing(editor);
+            items.forEach(function (item) {
+              if (item && item.model) {
+                item.model.isOn = item.model.spacingValue === currentVal;
+              }
+            });
+          }
+        });
+
+        editor.model.document.selection.on("change:range", syncLabel);
+        editor.model.document.on("change:data", syncLabel);
+        syncLabel();
+
+        return dd;
+      });
+    };
+  }
+
+  /**
+   * Indentasi blok dengan Tab / Shift+Tab mengikuti tabStopsMm (atau kelipatan 12.7 mm)
+   * agar terlihat nyata di kertas dan masuk ke Undo/Redo stack CKEditor.
+   */
+  function insertTabIndentation(editor, reverse) {
+    if (!editor) return;
+    const model = editor.model;
+    const blocks = Array.from(model.document.selection.getSelectedBlocks()).filter(function (block) {
+      return model.schema.checkAttribute(block, "tabIndentMm");
+    });
+    if (!blocks.length) return;
+
+    const sortedStops = tabStopsMm.slice().sort(function (a, b) { return a - b; });
+
+    model.change(function (writer) {
+      blocks.forEach(function (block) {
+        const currentMm = Number(block.getAttribute("tabIndentMm") || 0);
+        let nextMm = currentMm;
+
+        if (!reverse) {
+          const nextStop = sortedStops.find(function (mm) { return mm > currentMm + 0.5; });
+          nextMm = nextStop !== undefined
+            ? nextStop
+            : Math.round((currentMm + TAB_STEP_MM) * 10) / 10;
+        } else {
+          const prevStops = sortedStops.filter(function (mm) { return mm < currentMm - 0.5; });
+          if (prevStops.length) {
+            nextMm = prevStops[prevStops.length - 1];
+          } else {
+            nextMm = Math.max(0, Math.round((currentMm - TAB_STEP_MM) * 10) / 10);
+          }
+        }
+
+        if (nextMm <= 0) {
+          writer.removeAttribute("tabIndentMm", block);
+        } else {
+          writer.setAttribute("tabIndentMm", nextMm, block);
+        }
+      });
+    });
+
+    syncPageBreakGuides();
+    markDirty();
+  }
+
+  function ensureTabGuideLine(page) {
+    let guide = page.querySelector(".rte-tab-guide-line");
+    if (!guide) {
+      guide = document.createElement("div");
+      guide.className = "rte-tab-guide-line";
+      guide.setAttribute("aria-hidden", "true");
+      page.appendChild(guide);
+    }
+    return guide;
+  }
+
   function bindTabRuler() {
+    const workspace = document.querySelector(".rte-workspace");
+    const paperBar = document.querySelector(".rte-paper-bar");
     const page = document.getElementById("rtePage");
-    if (!page) return;
+    if (!workspace || !page) return;
 
     let ruler = document.getElementById("rteTabRuler");
     if (!ruler) {
@@ -565,13 +689,24 @@
       ruler.id = "rteTabRuler";
       ruler.className = "rte-tab-ruler";
       ruler.setAttribute("title", "Klik pada penggaris untuk menambah/menghapus Left Tab Stop (mm)");
-      const kop = page.querySelector(".rte-kop");
-      if (kop && kop.nextSibling) {
-        page.insertBefore(ruler, kop.nextSibling);
+      if (paperBar && paperBar.parentNode === workspace) {
+        paperBar.insertAdjacentElement("afterend", ruler);
       } else {
-        page.insertBefore(ruler, page.firstChild);
+        workspace.insertBefore(ruler, workspace.firstChild);
       }
     }
+
+    const guide = ensureTabGuideLine(page);
+    const hideGuide = function () {
+      guide.classList.remove("is-visible");
+    };
+    const showGuideAtClientX = function (clientX) {
+      const pageRect = page.getBoundingClientRect();
+      if (!pageRect.width) return;
+      const x = Math.max(0, Math.min(pageRect.width, clientX - pageRect.left));
+      guide.style.left = x + "px";
+      guide.classList.add("is-visible");
+    };
 
     const renderStops = function () {
       ruler.textContent = "";
@@ -581,20 +716,66 @@
         marker.type = "button";
         marker.className = "rte-tab-stop-marker";
         marker.style.left = ((mm / pageWidthMm) * 100) + "%";
-        marker.title = "Left Tab " + mm + " mm (klik untuk hapus)";
+        marker.title = "Left Tab " + mm + " mm (drag untuk geser, klik untuk hapus)";
         marker.textContent = "L";
-        marker.addEventListener("click", function (ev) {
+
+        let dragging = false;
+        let moved = false;
+
+        marker.addEventListener("mousedown", function (ev) {
+          ev.preventDefault();
           ev.stopPropagation();
-          tabStopsMm = tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 1.5; });
-          renderStops();
-          persistLocalAutosave();
+          dragging = true;
+          moved = false;
+
+          const onMove = function (moveEv) {
+            moved = true;
+            const rRect = ruler.getBoundingClientRect();
+            if (!rRect.width) return;
+            const ratio = Math.max(0, Math.min(1, (moveEv.clientX - rRect.left) / rRect.width));
+            const nextMm = Math.round(ratio * pageWidthMm);
+            marker.style.left = ((nextMm / pageWidthMm) * 100) + "%";
+            marker.dataset.dragMm = String(nextMm);
+            showGuideAtClientX(moveEv.clientX);
+          };
+
+          const onUp = function () {
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+            hideGuide();
+            if (!dragging) return;
+            dragging = false;
+
+            if (moved && marker.dataset.dragMm !== undefined) {
+              const targetMm = Number(marker.dataset.dragMm);
+              tabStopsMm = tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; });
+              if (!tabStopsMm.some(function (v) { return Math.abs(v - targetMm) <= 2; })) {
+                tabStopsMm.push(targetMm);
+                tabStopsMm.sort(function (a, b) { return a - b; });
+              }
+              renderStops();
+              persistLocalAutosave();
+            } else {
+              tabStopsMm = tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 1.5; });
+              renderStops();
+              persistLocalAutosave();
+            }
+          };
+
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
         });
+
         ruler.appendChild(marker);
       });
     };
 
     if (ruler.dataset.bound !== "true") {
       ruler.dataset.bound = "true";
+      ruler.addEventListener("mousemove", function (ev) {
+        showGuideAtClientX(ev.clientX);
+      });
+      ruler.addEventListener("mouseleave", hideGuide);
       ruler.addEventListener("click", function (ev) {
         const rect = ruler.getBoundingClientRect();
         if (!rect.width) return;
@@ -792,28 +973,9 @@
 
     const sizeCmd = editor.commands && editor.commands.get ? editor.commands.get("fontSize") : null;
     const activeSize = sizeCmd && sizeCmd.value ? String(sizeCmd.value).trim() : "";
-    const activeSizeLabel = activeSize ? activeSize.replace(/pt$/i, " pt") : "Default (12 pt)";
-
     const sizeBtn = host.querySelector(".ck-font-size-dropdown > .ck-dropdown__button");
     if (sizeBtn) {
-      const labelEl = sizeBtn.querySelector(".ck-button__label");
-      if (labelEl) labelEl.textContent = activeSizeLabel;
-      sizeBtn.setAttribute("title", "Ukuran Huruf: " + activeSizeLabel);
       sizeBtn.classList.toggle("is-size-active", Boolean(activeSize));
-    }
-
-    const fontCmd = editor.commands && editor.commands.get ? editor.commands.get("fontFamily") : null;
-    const activeFont = fontCmd && fontCmd.value ? String(fontCmd.value).trim() : "";
-    const matchedFont = FONT_FAMILY_OPTIONS.find(function (f) {
-      return f.model.toLowerCase() === activeFont.toLowerCase();
-    });
-    const activeFontLabel = matchedFont ? matchedFont.label : (activeFont ? activeFont.split(",")[0].replace(/['"]/g, "") : "Font");
-
-    const fontBtn = host.querySelector(".ck-font-family-dropdown > .ck-dropdown__button");
-    if (fontBtn) {
-      const labelEl = fontBtn.querySelector(".ck-button__label");
-      if (labelEl) labelEl.textContent = activeFontLabel;
-      fontBtn.setAttribute("title", "Jenis Huruf: " + activeFontLabel);
     }
   }
 
@@ -910,14 +1072,10 @@
       TableCellProperties ? "tableCellProperties" : null
     ].filter(Boolean);
 
-    const listItems = ListProperties
-      ? ["bulletedList", "numberedList"]
-      : ["bulletedList", "numberedList"];
-
     const toolbarItems = [
       "undo", "redo", "|",
       "heading", "|",
-      "fontFamily", "fontSize", "|",
+      "fontFamily", "fontSize", "lineSpacing", "|",
       "bold", "italic", "underline", "strikethrough",
       Superscript ? "superscript" : null,
       Subscript ? "subscript" : null,
@@ -926,7 +1084,7 @@
       hasHighlight ? "highlight" : null,
       "removeFormat", "|",
       "alignment", "|",
-      listItems[0], listItems[1], "|",
+      "bulletedList", "numberedList", "|",
       "insertTable"
     ].filter(function (item, idx, arr) {
       if (!item) return false;
@@ -938,6 +1096,7 @@
       licenseKey: "GPL",
       language: "id",
       plugins: plugins,
+      extraPlugins: [],
       toolbar: toolbarItems,
       fontFamily: {
         supportAllValues: true,
@@ -974,17 +1133,22 @@
     }
 
     try {
+      const tempEditor = { ui: { componentFactory: null } };
+      editorConfig.extraPlugins.push(function (editor) {
+        registerBlockAttributes(editor);
+        createLineSpacingToolbarPlugin(editor)();
+      });
+
       ckEditorInstance = await ClassicEditor.create(target, editorConfig);
-      registerModelLineHeight(ckEditorInstance);
 
       ckEditorInstance.keystrokes.set("Tab", function (data, cancel) {
         insertTabIndentation(ckEditorInstance, false);
         cancel();
-      });
+      }, { priority: "high" });
       ckEditorInstance.keystrokes.set("Shift+Tab", function (data, cancel) {
         insertTabIndentation(ckEditorInstance, true);
         cancel();
-      });
+      }, { priority: "high" });
 
       mountToolbarToWorkspaceHost(ckEditorInstance);
       bindTabRuler();
@@ -993,7 +1157,6 @@
       if (pendingEditorHtml) {
         setEditorBodyHtml(pendingEditorHtml);
       }
-      applyLineSpacing(activeLineSpacing);
       updateBodyCounter();
       syncPageBreakGuides();
 
@@ -1525,7 +1688,7 @@
         if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
         applyPaperSize(paperSel?.value || "A4");
         applyEditorFontFamily("Times New Roman, Times, serif");
-        applyLineSpacing((auto && auto.lineSpacing) || document.getElementById("rteLineSpacing")?.value || "1.5");
+        activeLineSpacing = (auto && auto.lineSpacing) || "1.5";
 
         if (auto && auto.savedTime) {
           lastSavedText = "Autosave lokal " + auto.savedTime;
@@ -1534,7 +1697,6 @@
         setEditorBodyHtml(currentDoc.bodyHtml || "");
         applyEditorFontFamily("Times New Roman, Times, serif");
         applyPaperSize(document.getElementById("rtePaperSize")?.value || "A4");
-        applyLineSpacing(document.getElementById("rteLineSpacing")?.value || "1.5");
         lastSavedText = "Siap diedit";
       }
     } catch (e) {
@@ -1860,10 +2022,6 @@
       persistLocalAutosave();
     });
 
-    document.getElementById("rteLineSpacing")?.addEventListener("change", function (e) {
-      applyLineSpacing(e.target.value, { fromUser: true, persist: true });
-    });
-
     const saveBtn = document.getElementById("btnSaveDraft") || document.getElementById("btnSaveDraftNow");
     saveBtn?.addEventListener("click", function () {
       saveDraft({ silent: false });
@@ -1907,7 +2065,6 @@
     });
 
     window.addEventListener("afterprint", function () {
-      applyLineSpacing(activeLineSpacing);
       syncPageBreakGuides();
     });
 
