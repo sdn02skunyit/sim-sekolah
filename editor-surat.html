@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
   <link rel="stylesheet" href="assets/css/persuratan.css">
+  <link rel="stylesheet" href="assets/ckeditor5/ckeditor5.css">
   <style>
     .dash-session-bar .surat-header-avatar {
       width: 38px;
@@ -45,32 +46,23 @@
       overflow: hidden;
     }
 
-    .rte-toolbar {
+    .rte-paper-bar {
       position: sticky;
       top: 0;
       z-index: 20;
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      padding: 10px 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
       background: #ffffff;
       border-bottom: 1px solid #cbd5e1;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #0f172a;
     }
 
-    .rte-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding-right: 8px;
-      border-right: 1px solid #e2e8f0;
-    }
-
-    .rte-group:last-child {
-      border-right: 0;
-      padding-right: 0;
-    }
-
-    .rte-btn,
     .rte-select {
       height: 32px;
       padding: 0 9px;
@@ -81,57 +73,6 @@
       font-family: inherit;
       font-size: 12.5px;
       font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-    }
-
-    .rte-btn:hover,
-    .rte-select:hover {
-      background: #f8fafc;
-      border-color: #94a3b8;
-    }
-
-    .rte-btn.is-active {
-      background: #172554;
-      color: #fde047;
-      border-color: #172554;
-    }
-
-    .rte-btn.is-primary {
-      background: #172554;
-      color: #ffffff;
-      border-color: #172554;
-    }
-
-    .rte-btn.is-gold {
-      background: #eab308;
-      color: #0f172a;
-      border-color: #ca8a04;
-    }
-
-    .rte-color-wrap {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      height: 32px;
-      padding: 0 6px;
-      border: 1px solid #cbd5e1;
-      border-radius: 7px;
-      background: #ffffff;
-      font-size: 11.5px;
-      font-weight: 600;
-      gap: 4px;
-    }
-
-    .rte-color-wrap input[type="color"] {
-      width: 20px;
-      height: 20px;
-      border: 0;
-      padding: 0;
-      background: transparent;
       cursor: pointer;
     }
 
@@ -222,19 +163,39 @@
       text-transform: uppercase;
     }
 
-    .rte-editor-body {
-      min-height: 130mm;
-      outline: none;
+    /* Integrasi CKEditor 5 di dalam kertas surat */
+    .rte-ck-host .ck.ck-editor {
+      width: 100%;
     }
 
-    .rte-editor-body table {
+    .rte-ck-host .ck.ck-toolbar {
+      border-radius: 7px 7px 0 0;
+      border-color: #cbd5e1;
+      background: #f8fafc;
+      font-family: "Plus Jakarta Sans", sans-serif;
+    }
+
+    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
+      min-height: 130mm;
+      border-color: #cbd5e1;
+      border-radius: 0 0 7px 7px;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 12pt;
+      line-height: 1.55;
+      padding: 8px 10px;
+      box-shadow: none;
+    }
+
+    .rte-ck-host .ck-content table {
       width: 100%;
       border-collapse: collapse;
       margin: 10px 0;
     }
 
-    .rte-editor-body th,
-    .rte-editor-body td {
+    .rte-ck-host .ck-content th,
+    .rte-ck-host .ck-content td {
       border: 1px solid #0f172a;
       padding: 6px 8px;
       vertical-align: top;
@@ -341,7 +302,8 @@
       .account-placeholder-box,
       #editorStatusBox,
       #btnFinalizeSurat,
-      .rte-toolbar,
+      .rte-paper-bar,
+      .ck.ck-toolbar,
       .rte-sidebar,
       .rte-footer-meta,
       #portalFooter {
@@ -368,6 +330,11 @@
         padding: 0 !important;
         border: 0 !important;
         box-shadow: none !important;
+      }
+      .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
+        border: 0 !important;
+        padding: 0 !important;
+        min-height: auto !important;
       }
     }
   </style>
@@ -462,65 +429,12 @@
 
           <div class="rte-layout">
             <section class="rte-workspace" aria-label="Area Rich Text Editor">
-              <div class="rte-toolbar" role="toolbar" aria-label="Format Teks Surat">
-                <div class="rte-group">
-                  <button type="button" class="rte-btn" data-cmd="undo" title="Undo (Ctrl+Z)">&#8630;</button>
-                  <button type="button" class="rte-btn" data-cmd="redo" title="Redo (Ctrl+Y)">&#8631;</button>
-                </div>
-
-                <div class="rte-group">
-                  <select id="rteFontName" class="rte-select" title="Jenis Huruf">
-                    <option value="Times New Roman, Times, serif" selected>Times New Roman</option>
-                    <option value="Arial, Helvetica, sans-serif">Arial</option>
-                    <option value="Calibri, sans-serif">Calibri</option>
-                    <option value="Georgia, serif">Georgia</option>
-                  </select>
-                  <select id="rteFontSize" class="rte-select" title="Ukuran Huruf">
-                    <option value="2">10pt</option>
-                    <option value="3" selected>12pt</option>
-                    <option value="4">14pt</option>
-                    <option value="5">18pt</option>
-                  </select>
-                </div>
-
-                <div class="rte-group">
-                  <button type="button" class="rte-btn" data-cmd="bold" title="Tebal (Ctrl+B)"><b>B</b></button>
-                  <button type="button" class="rte-btn" data-cmd="italic" title="Miring (Ctrl+I)"><i>I</i></button>
-                  <button type="button" class="rte-btn" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><u>U</u></button>
-                  <button type="button" class="rte-btn" data-cmd="strikeThrough" title="Coret"><s>S</s></button>
-                </div>
-
-                <div class="rte-group">
-                  <label class="rte-color-wrap" title="Warna Teks">
-                    <span>A</span>
-                    <input type="color" id="rteForeColor" value="#0f172a">
-                  </label>
-                  <label class="rte-color-wrap" title="Warna Stabilo">
-                    <span>HL</span>
-                    <input type="color" id="rteHiliteColor" value="#fef08a">
-                  </label>
-                </div>
-
-                <div class="rte-group">
-                  <button type="button" class="rte-btn" data-cmd="justifyLeft" title="Rata Kiri">Kiri</button>
-                  <button type="button" class="rte-btn" data-cmd="justifyCenter" title="Rata Tengah">Tengah</button>
-                  <button type="button" class="rte-btn" data-cmd="justifyRight" title="Rata Kanan">Kanan</button>
-                  <button type="button" class="rte-btn" data-cmd="justifyFull" title="Rata Kiri-Kanan">Penuh</button>
-                </div>
-
-                <div class="rte-group">
-                  <button type="button" class="rte-btn" data-cmd="insertUnorderedList" title="Daftar Bullet">&bull; List</button>
-                  <button type="button" class="rte-btn" data-cmd="insertOrderedList" title="Daftar Nomor">1. List</button>
-                  <button type="button" class="rte-btn" id="btnInsertTable" title="Sisipkan Tabel">+ Tabel</button>
-                  <button type="button" class="rte-btn" data-cmd="removeFormat" title="Hapus Format">Bersihkan</button>
-                </div>
-
-                <div class="rte-group">
-                  <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
-                    <option value="A4" selected>Kertas A4</option>
-                    <option value="F4">Kertas F4</option>
-                  </select>
-                </div>
+              <div class="rte-paper-bar">
+                <span>Pengaturan Kertas Cetak</span>
+                <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
+                  <option value="A4" selected>Kertas A4</option>
+                  <option value="F4">Kertas F4</option>
+                </select>
               </div>
 
               <div class="rte-canvas-scroll">
@@ -546,13 +460,13 @@
                     <div>Kepada Yth.</div><div>:</div><div id="rteViewTujuan">-</div>
                   </div>
 
-                  <div
-                    id="editorBodyInput"
-                    class="rte-editor-body"
-                    contenteditable="true"
-                    spellcheck="true"
-                    aria-label="Isi surat rich text"
-                  ></div>
+                  <div class="rte-ck-host">
+                    <div
+                      id="editorBodyInput"
+                      class="rte-editor-body"
+                      aria-label="Isi surat rich text"
+                    ></div>
+                  </div>
 
                   <section class="rte-ttd-grid">
                     <div class="rte-ttd-box">
@@ -661,10 +575,12 @@
 
   <div id="portalFooter"></div>
 
+  <script src="assets/ckeditor5/ckeditor5.umd.js"></script>
+  <script src="assets/ckeditor5/translations/id.umd.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/footer.js"></script>
-  <script src="assets/js/editor-surat.js"></script>
+  <script src="js/editor-surat.js"></script>
 </body>
 </html>
