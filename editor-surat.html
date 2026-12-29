@@ -134,47 +134,17 @@
       display: inline-block;
     }
 
-    /* Dropdown Font Family & Font Size: jaga agar label tidak kosong, tidak tertindih, dan tidak terpotong */
+    /* Dropdown Font Family & Font Size: jaga agar label tidak kosong & tidak terpotong */
     .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button {
       min-width: 142px;
       max-width: 205px;
       justify-content: space-between;
-      gap: 4px;
     }
 
     .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button {
       min-width: 82px;
       max-width: 112px;
       justify-content: space-between;
-      gap: 4px;
-    }
-
-    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
-    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      text-align: left;
-    }
-
-    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button[data-rte-label] .ck-button__label,
-    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button[data-rte-label] .ck-button__label {
-      font-size: 0 !important;
-      line-height: 0 !important;
-      max-width: 100%;
-    }
-
-    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button[data-rte-label] .ck-button__label::after,
-    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button[data-rte-label] .ck-button__label::after {
-      content: attr(data-rte-label);
-      display: inline-block;
-      font-size: 12px;
-      line-height: 1.2;
-      font-weight: 600;
-      font-family: "Plus Jakarta Sans", sans-serif;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     /* Tombol Spasi Vertikal: ikon saja tanpa angka/teks di toolbar */
@@ -191,6 +161,14 @@
       justify-content: center;
       width: 18px;
       height: 18px;
+    }
+
+    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
+    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
     }
 
     /* Dropdown Font Size ala MS Word: daftar angka seragam tanpa preview ukuran raksasa */
