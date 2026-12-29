@@ -39,23 +39,25 @@
       }
     }
 
+    /* Gunakan clip (bukan hidden) agar position: sticky pada .rte-paper-bar tetap menempel saat scroll */
     .rte-workspace {
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
       border-radius: 12px;
-      overflow: hidden;
+      overflow: clip;
     }
 
     .rte-paper-bar {
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
       display: flex;
       flex-direction: column;
       gap: 8px;
       padding: 8px 12px;
       background: #ffffff;
       border-bottom: 1px solid #cbd5e1;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
       font-size: 12.5px;
       font-weight: 600;
       color: #0f172a;
@@ -66,6 +68,13 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+    }
+
+    .rte-paper-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
     }
 
@@ -268,7 +277,7 @@
     .rte-ck-host .ck-content p,
     .rte-ck-host .ck-content li {
       font-size: inherit;
-      line-height: 1.55;
+      line-height: var(--rte-line-height, 1.55);
     }
 
     .rte-ck-host .ck-content table {
@@ -516,11 +525,19 @@
             <section class="rte-workspace" aria-label="Area Rich Text Editor">
               <div class="rte-paper-bar">
                 <div class="rte-paper-bar-top">
-                  <span>Pengaturan Kertas Cetak</span>
-                  <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
-                    <option value="A4" selected>Kertas A4</option>
-                    <option value="F4">Kertas F4</option>
-                  </select>
+                  <span>Pengaturan Kertas &amp; Spasi</span>
+                  <div class="rte-paper-controls">
+                    <select id="rteLineSpacing" class="rte-select" title="Spasi Baris">
+                      <option value="1">Spasi 1,0</option>
+                      <option value="1.15">Spasi 1,15</option>
+                      <option value="1.5" selected>Spasi 1,5</option>
+                      <option value="2">Spasi 2,0</option>
+                    </select>
+                    <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
+                      <option value="A4" selected>Kertas A4</option>
+                      <option value="F4">Kertas F4</option>
+                    </select>
+                  </div>
                 </div>
                 <div id="rteToolbarHost" class="rte-toolbar-host" aria-label="Toolbar Editor"></div>
               </div>
