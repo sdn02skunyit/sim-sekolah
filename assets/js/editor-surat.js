@@ -13,11 +13,13 @@
   let isDirty = false;
   let isSyncingDoc = false;
   let isFinalizing = false;
+  let isApplyingEditorData = false;
+  let pendingEditorHtml = "";
+  let ckEditorInstance = null;
   let lastSavedText = "Belum ada perubahan";
   let masterPihakMemoryCache = null;
   let masterPihakLoadingPromise = null;
   let autosaveTimer = null;
-  let lastSavedSelectionRange = null;
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
@@ -313,7 +315,7 @@
         savedTime: formatNowTime(),
         doc: Object.assign({}, currentDoc || {}, payload),
         bodyHtml: getEditorBodyHtml(),
-        fontName: document.getElementById("rteFontName")?.value || "Times New Roman",
+        fontName: "Times New Roman, Times, serif",
         paperSize: document.getElementById("rtePaperSize")?.value || "A4"
       };
       sessionStorage.setItem(getAutosaveKey(), JSON.stringify(snapshot));
@@ -327,6 +329,7 @@
   }
 
   function markDirty() {
+    if (isApplyingEditorData) return;
     isDirty = true;
     renderSaveMeta();
     if (autosaveTimer) clearTimeout(autosaveTimer);
@@ -337,16 +340,142 @@
     return document.getElementById("suratBodyEditor") || document.getElementById("editorBodyInput");
   }
 
-  function getEditorBodyPlainText() {
-    const body = getBodyEditorEl();
-    if (!body) return "";
-    return String(body.innerText || body.textContent || "").trim();
+  function htmlToPlainText(html) {
+    const raw = String(html || "").trim();
+    if (!raw) return "";
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(raw, "text/html");
+      return String(doc.body.textContent || "").replace(/\s+/g, " ").trim();
+    } catch (e) {
+      return raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    }
   }
 
   function getEditorBodyHtml() {
-    const body = getBodyEditorEl();
-    if (!body) return "";
-    return String(body.innerHTML || "");
+    if (ckEditorInstance) {
+      return String(ckEditorInstance.getData() || "");
+    }
+    return String(pendingEditorHtml || "");
+  }
+
+  function getEditorBodyPlainText() {
+    return htmlToPlainText(getEditorBodyHtml());
+  }
+
+  function setEditorBodyHtml(html) {
+    const cleanHtml = String(html || "");
+    pendingEditorHtml = cleanHtml;
+    if (!ckEditorInstance) return;
+
+    const current = String(ckEditorInstance.getData() || "");
+    if (current === cleanHtml) return;
+
+    isApplyingEditorData = true;
+    try {
+      ckEditorInstance.setData(cleanHtml);
+    } finally {
+      isApplyingEditorData = false;
+    }
+  }
+
+  function updateBodyCounter() {
+    const counter = document.getElementById("editorBodyCounter");
+    if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
+  }
+
+  async function initCKEditor5() {
+    const target = getBodyEditorEl();
+    if (!target) return;
+
+    const ck = window.CKEDITOR;
+    if (!ck || !ck.ClassicEditor) {
+      setStatus("CKEditor 5 gagal dimuat dari aset lokal (assets/ckeditor5/ckeditor5.umd.js).", true);
+      return;
+    }
+
+    const {
+      ClassicEditor,
+      Essentials,
+      Paragraph,
+      Heading,
+      Bold,
+      Italic,
+      Underline,
+      Strikethrough,
+      Font,
+      Alignment,
+      List,
+      Table,
+      TableToolbar,
+      Undo,
+      RemoveFormat
+    } = ck;
+
+    const plugins = [
+      Essentials,
+      Paragraph,
+      Heading,
+      Bold,
+      Italic,
+      Underline,
+      Strikethrough,
+      Font,
+      Alignment,
+      List,
+      Table,
+      TableToolbar,
+      Undo,
+      RemoveFormat
+    ].filter(Boolean);
+
+    const toolbar = [
+      "undo", "redo", "|",
+      "heading", "|",
+      "fontFamily", "fontSize", "|",
+      "bold", "italic", "underline", "strikethrough", "removeFormat", "|",
+      "alignment", "|",
+      "bulletedList", "numberedList", "|",
+      "insertTable"
+    ];
+
+    try {
+      ckEditorInstance = await ClassicEditor.create(target, {
+        licenseKey: "GPL",
+        language: "id",
+        plugins: plugins,
+        toolbar: toolbar,
+        fontFamily: {
+          supportAllValues: false,
+          options: [
+            "default",
+            "Times New Roman, Times, serif",
+            "Arial, Helvetica, sans-serif",
+            "Calibri, sans-serif",
+            "Georgia, serif"
+          ]
+        },
+        fontSize: {
+          options: [10, 11, 12, 14, 16, 18],
+          supportAllValues: false
+        },
+        table: {
+          contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"]
+        }
+      });
+
+      if (pendingEditorHtml) {
+        setEditorBodyHtml(pendingEditorHtml);
+      }
+      updateBodyCounter();
+
+      ckEditorInstance.model.document.on("change:data", function () {
+        updateBodyCounter();
+        markDirty();
+      });
+    } catch (err) {
+      setStatus("Gagal menginisialisasi CKEditor 5: " + (err && err.message ? err.message : "unknown error"), true);
+    }
   }
 
   function extractCapsTokens(text) {
@@ -361,35 +490,8 @@
     return caps.map(function (w) { return w.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); }).filter(Boolean);
   }
 
-  function captureEditorSelection() {
-    const body = getBodyEditorEl();
-    if (!body) return;
-    const sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return;
-    const range = sel.getRangeAt(0);
-    if (body.contains(range.commonAncestorContainer)) {
-      lastSavedSelectionRange = range.cloneRange();
-    }
-  }
-
-  function restoreEditorSelection() {
-    const body = getBodyEditorEl();
-    if (!body) return;
-    body.focus();
-    if (!lastSavedSelectionRange) return;
-    try {
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(lastSavedSelectionRange);
-    } catch (e) {}
-  }
-
   function applyEditorFontFamily(fontFamily) {
-    const cleanFont = String(fontFamily || "Times New Roman").trim();
-    const body = getBodyEditorEl();
-    if (body) {
-      body.style.fontFamily = cleanFont;
-    }
+    const cleanFont = String(fontFamily || "Times New Roman, Times, serif").trim();
     const page = document.querySelector(".rte-page");
     if (page) {
       page.style.fontFamily = cleanFont;
@@ -401,6 +503,7 @@
     const page = document.querySelector(".rte-page");
     if (!page) return;
     page.setAttribute("data-paper", size);
+    page.classList.toggle("is-f4", size === "F4" || size === "FOLIO");
     if (size === "F4" || size === "FOLIO") {
       page.style.minHeight = "330mm";
       page.style.width = "215mm";
@@ -411,19 +514,6 @@
       page.style.minHeight = "297mm";
       page.style.width = "210mm";
     }
-  }
-
-  function insertTableIntoEditor() {
-    restoreEditorSelection();
-    const html =
-      "<table border=\"1\" style=\"width:100%;border-collapse:collapse;margin:8px 0;\">" +
-      "<thead><tr><th style=\"padding:6px;\">No</th><th style=\"padding:6px;\">Uraian</th><th style=\"padding:6px;\">Keterangan</th></tr></thead>" +
-      "<tbody><tr><td style=\"padding:6px;\">1</td><td style=\"padding:6px;\">-</td><td style=\"padding:6px;\">-</td></tr></tbody>" +
-      "</table><p><br></p>";
-    document.execCommand("insertHTML", false, html);
-    const counter = document.getElementById("editorBodyCounter");
-    if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
-    markDirty();
   }
 
   function readSessionMasterPihakCache() {
@@ -866,22 +956,23 @@
       const rawAuto = sessionStorage.getItem(getAutosaveKey());
       if (rawAuto) {
         const auto = JSON.parse(rawAuto);
-        if (auto && auto.bodyHtml && getBodyEditorEl()) {
-          getBodyEditorEl().innerHTML = auto.bodyHtml;
+        if (auto && auto.bodyHtml !== undefined) {
+          setEditorBodyHtml(auto.bodyHtml);
+        } else if (currentDoc.bodyHtml) {
+          setEditorBodyHtml(currentDoc.bodyHtml);
         }
-        const fontSel = document.getElementById("rteFontName");
-        if (fontSel && auto && auto.fontName) fontSel.value = auto.fontName;
-        applyEditorFontFamily(fontSel?.value || "Times New Roman");
 
         const paperSel = document.getElementById("rtePaperSize");
         if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
         applyPaperSize(paperSel?.value || "A4");
+        applyEditorFontFamily("Times New Roman, Times, serif");
 
         if (auto && auto.savedTime) {
           lastSavedText = "Autosave lokal " + auto.savedTime;
         }
       } else {
-        applyEditorFontFamily(document.getElementById("rteFontName")?.value || "Times New Roman");
+        setEditorBodyHtml(currentDoc.bodyHtml || "");
+        applyEditorFontFamily("Times New Roman, Times, serif");
         applyPaperSize(document.getElementById("rtePaperSize")?.value || "A4");
         lastSavedText = "Siap diedit";
       }
@@ -889,9 +980,7 @@
       lastSavedText = "Siap diedit";
     }
 
-    const counter = document.getElementById("editorBodyCounter");
-    if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
-
+    updateBodyCounter();
     isDirty = false;
     renderSaveMeta();
   }
@@ -1177,65 +1266,10 @@
       });
     });
 
-    const bodyEditor = getBodyEditorEl();
-    bodyEditor?.addEventListener("input", function () {
-      captureEditorSelection();
-      const counter = document.getElementById("editorBodyCounter");
-      if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
-      markDirty();
-    });
-    bodyEditor?.addEventListener("keyup", captureEditorSelection);
-    bodyEditor?.addEventListener("mouseup", captureEditorSelection);
-
-    document.querySelectorAll("[data-cmd]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const cmd = btn.getAttribute("data-cmd");
-        if (!cmd) return;
-        restoreEditorSelection();
-        document.execCommand(cmd, false, null);
-        captureEditorSelection();
-        markDirty();
-      });
-    });
-
-    document.getElementById("rteFontName")?.addEventListener("change", function (e) {
-      const fontName = e.target.value || "Times New Roman";
-      applyEditorFontFamily(fontName);
-      restoreEditorSelection();
-      document.execCommand("fontName", false, fontName);
-      captureEditorSelection();
-      markDirty();
-    });
-
-    document.getElementById("rteFontSize")?.addEventListener("change", function (e) {
-      const sizePt = String(e.target.value || "12pt").trim();
-      restoreEditorSelection();
-      const map = { "10pt": "2", "11pt": "3", "12pt": "4", "14pt": "5", "16pt": "6" };
-      document.execCommand("fontSize", false, map[sizePt] || "4");
-      captureEditorSelection();
-      markDirty();
-    });
-
-    document.getElementById("rteForeColor")?.addEventListener("input", function (e) {
-      restoreEditorSelection();
-      document.execCommand("foreColor", false, e.target.value);
-      captureEditorSelection();
-      markDirty();
-    });
-
-    document.getElementById("rteHiliteColor")?.addEventListener("input", function (e) {
-      restoreEditorSelection();
-      document.execCommand("hiliteColor", false, e.target.value);
-      captureEditorSelection();
-      markDirty();
-    });
-
     document.getElementById("rtePaperSize")?.addEventListener("change", function (e) {
       applyPaperSize(e.target.value);
       markDirty();
     });
-
-    document.getElementById("btnInsertTable")?.addEventListener("click", insertTableIntoEditor);
 
     const saveBtn = document.getElementById("btnSaveDraft") || document.getElementById("btnSaveDraftNow");
     saveBtn?.addEventListener("click", function () {
@@ -1302,6 +1336,7 @@
 
     setSessionSyncState("Sesi terverifikasi • Editor siap", false);
     bindEditorEvents();
+    await initCKEditor5();
     applyDocToForm(resolveInitialDoc());
     loadMasterPihakTujuan({ forceRefresh: false });
   });
