@@ -12,6 +12,7 @@
     { title: "16 pt", model: "16pt" },
     { title: "18 pt", model: "18pt" }
   ];
+  const LINE_SPACING_OPTIONS = ["1", "1.15", "1.5", "2"];
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
   const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
   const AUTOSAVE_PREFIX = "portal_editor_autosave_v1:";
@@ -329,7 +330,8 @@
         doc: Object.assign({}, currentDoc || {}, payload),
         bodyHtml: getEditorBodyHtml(),
         fontName: "Times New Roman, Times, serif",
-        paperSize: document.getElementById("rtePaperSize")?.value || "A4"
+        paperSize: document.getElementById("rtePaperSize")?.value || "A4",
+        lineSpacing: document.getElementById("rteLineSpacing")?.value || "1.5"
       };
       sessionStorage.setItem(getAutosaveKey(), JSON.stringify(snapshot));
       sessionStorage.setItem("portal_active_surat", JSON.stringify(snapshot.doc));
@@ -395,6 +397,23 @@
   function updateBodyCounter() {
     const counter = document.getElementById("editorBodyCounter");
     if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
+  }
+
+  function applyLineSpacing(spacingValue) {
+    const raw = String(spacingValue || "1.5").trim();
+    const valid = LINE_SPACING_OPTIONS.indexOf(raw) !== -1 ? raw : "1.5";
+    const sel = document.getElementById("rteLineSpacing");
+    if (sel && sel.value !== valid) sel.value = valid;
+
+    const editable = document.querySelector(".rte-ck-host .ck.ck-editor__main > .ck-editor__editable");
+    if (editable) {
+      editable.style.lineHeight = valid;
+    }
+    const content = document.querySelector(".rte-ck-host .ck-content");
+    if (content) {
+      content.style.setProperty("--rte-line-height", valid);
+    }
+    syncPageBreakGuides();
   }
 
   function getPaperPageHeightMm(pageEl) {
@@ -514,6 +533,9 @@
       Superscript,
       Subscript,
       Font,
+      FontColor,
+      FontBackgroundColor,
+      Highlight,
       Alignment,
       List,
       Table,
@@ -533,6 +555,9 @@
       Superscript,
       Subscript,
       Font,
+      FontColor,
+      FontBackgroundColor,
+      Highlight,
       Alignment,
       List,
       Table,
@@ -541,6 +566,10 @@
       RemoveFormat
     ].filter(Boolean);
 
+    const hasColor = Boolean(Font || FontColor);
+    const hasBgColor = Boolean(Font || FontBackgroundColor);
+    const hasHighlight = Boolean(Highlight);
+
     const toolbarItems = [
       "undo", "redo", "|",
       "heading", "|",
@@ -548,6 +577,9 @@
       "bold", "italic", "underline", "strikethrough",
       Superscript ? "superscript" : null,
       Subscript ? "subscript" : null,
+      hasColor ? "fontColor" : null,
+      hasBgColor ? "fontBackgroundColor" : null,
+      hasHighlight ? "highlight" : null,
       "removeFormat", "|",
       "alignment", "|",
       "bulletedList", "numberedList", "|",
@@ -558,36 +590,50 @@
       return true;
     });
 
+    const editorConfig = {
+      licenseKey: "GPL",
+      language: "id",
+      plugins: plugins,
+      toolbar: toolbarItems,
+      fontFamily: {
+        supportAllValues: false,
+        options: [
+          "default",
+          "Times New Roman, Times, serif",
+          "Arial, Helvetica, sans-serif",
+          "Calibri, sans-serif",
+          "Georgia, serif"
+        ]
+      },
+      fontSize: {
+        options: FONT_SIZE_OPTIONS,
+        supportAllValues: true
+      },
+      table: {
+        contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"]
+      }
+    };
+
+    if (hasHighlight) {
+      editorConfig.highlight = {
+        options: [
+          { model: "yellowMarker", class: "marker-yellow", title: "Kuning (Mark)", color: "var(--ck-highlight-marker-yellow)", type: "marker" },
+          { model: "greenMarker", class: "marker-green", title: "Hijau (Mark)", color: "var(--ck-highlight-marker-green)", type: "marker" },
+          { model: "pinkMarker", class: "marker-pink", title: "Merah Muda (Mark)", color: "var(--ck-highlight-marker-pink)", type: "marker" },
+          { model: "blueMarker", class: "marker-blue", title: "Biru (Mark)", color: "var(--ck-highlight-marker-blue)", type: "marker" }
+        ]
+      };
+    }
+
     try {
-      ckEditorInstance = await ClassicEditor.create(target, {
-        licenseKey: "GPL",
-        language: "id",
-        plugins: plugins,
-        toolbar: toolbarItems,
-        fontFamily: {
-          supportAllValues: false,
-          options: [
-            "default",
-            "Times New Roman, Times, serif",
-            "Arial, Helvetica, sans-serif",
-            "Calibri, sans-serif",
-            "Georgia, serif"
-          ]
-        },
-        fontSize: {
-          options: FONT_SIZE_OPTIONS,
-          supportAllValues: true
-        },
-        table: {
-          contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"]
-        }
-      });
+      ckEditorInstance = await ClassicEditor.create(target, editorConfig);
 
       mountToolbarToWorkspaceHost(ckEditorInstance);
 
       if (pendingEditorHtml) {
         setEditorBodyHtml(pendingEditorHtml);
       }
+      applyLineSpacing(document.getElementById("rteLineSpacing")?.value || "1.5");
       updateBodyCounter();
       syncPageBreakGuides();
 
@@ -1114,6 +1160,7 @@
         if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
         applyPaperSize(paperSel?.value || "A4");
         applyEditorFontFamily("Times New Roman, Times, serif");
+        applyLineSpacing((auto && auto.lineSpacing) || document.getElementById("rteLineSpacing")?.value || "1.5");
 
         if (auto && auto.savedTime) {
           lastSavedText = "Autosave lokal " + auto.savedTime;
@@ -1122,6 +1169,7 @@
         setEditorBodyHtml(currentDoc.bodyHtml || "");
         applyEditorFontFamily("Times New Roman, Times, serif");
         applyPaperSize(document.getElementById("rtePaperSize")?.value || "A4");
+        applyLineSpacing(document.getElementById("rteLineSpacing")?.value || "1.5");
         lastSavedText = "Siap diedit";
       }
     } catch (e) {
@@ -1445,6 +1493,11 @@
 
     document.getElementById("rtePaperSize")?.addEventListener("change", function (e) {
       applyPaperSize(e.target.value);
+      markDirty();
+    });
+
+    document.getElementById("rteLineSpacing")?.addEventListener("change", function (e) {
+      applyLineSpacing(e.target.value);
       markDirty();
     });
 
