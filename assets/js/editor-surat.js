@@ -464,19 +464,19 @@
       }
     });
 
-    conversion.for("downcast").attributeToAttribute({
-      model: {
-        name: "lineHeight",
-        values: allowedValues
-      },
-      view: function (modelAttributeValue) {
-        return {
-          key: "style",
-          value: {
-            "line-height": modelAttributeValue
-          }
-        };
-      }
+    conversion.for("downcast").add(function (dispatcher) {
+      dispatcher.on("attribute:lineHeight", function (evt, data, conversionApi) {
+        if (!conversionApi.consumable.consume(data.item, evt.name)) return;
+        const viewWriter = conversionApi.writer;
+        const viewElement = conversionApi.mapper.toViewElement(data.item);
+        if (!viewElement) return;
+        const val = data.attributeNewValue;
+        if (val && allowedValues.indexOf(String(val)) !== -1) {
+          viewWriter.setStyle("line-height", String(val), viewElement);
+        } else {
+          viewWriter.removeStyle("line-height", viewElement);
+        }
+      });
     });
 
     conversion.for("upcast").attributeToAttribute({
@@ -499,18 +499,19 @@
       }
     });
 
-    conversion.for("downcast").attributeToAttribute({
-      model: "tabIndentMm",
-      view: function (mm) {
-        const num = Number(mm) || 0;
-        if (num <= 0) return null;
-        return {
-          key: "style",
-          value: {
-            "margin-left": num + "mm"
-          }
-        };
-      }
+    conversion.for("downcast").add(function (dispatcher) {
+      dispatcher.on("attribute:tabIndentMm", function (evt, data, conversionApi) {
+        if (!conversionApi.consumable.consume(data.item, evt.name)) return;
+        const viewWriter = conversionApi.writer;
+        const viewElement = conversionApi.mapper.toViewElement(data.item);
+        if (!viewElement) return;
+        const num = Number(data.attributeNewValue) || 0;
+        if (num > 0) {
+          viewWriter.setStyle("margin-left", num + "mm", viewElement);
+        } else {
+          viewWriter.removeStyle("margin-left", viewElement);
+        }
+      });
     });
   }
 
@@ -552,6 +553,14 @@
     return vals.every(function (v) { return v === first; }) ? first : "mixed";
   }
 
+  function createLineSpacingIconSvg() {
+    return (
+      '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">' +
+      '<path d="M5 4.5L2.8 6.7h1.6v6.6H2.8L5 15.5l2.2-2.2H5.6V6.7h1.6L5 4.5zM9.5 5.5h8v1.6h-8V5.5zm0 3.7h8v1.6h-8V9.2zm0 3.7h8v1.6h-8v-1.6z" fill="currentColor"/>' +
+      "</svg>"
+    );
+  }
+
   function createLineSpacingToolbarPlugin(editor) {
     return function LineSpacingUIPlugin() {
       const ck = window.CKEDITOR || {};
@@ -567,27 +576,44 @@
       editor.ui.componentFactory.add("lineSpacing", function (locale) {
         const dd = createDropdown(locale);
 
-        const syncLabel = function () {
+        const syncTooltip = function () {
           const selVal = getSelectedBlocksLineSpacing(editor);
           if (selVal === "mixed") {
-            dd.buttonView.label = "Spasi (Campuran)";
+            dd.buttonView.tooltip = "Spasi Baris (Campuran)";
           } else if (selVal) {
-            dd.buttonView.label = "Spasi " + selVal.replace(".", ",");
+            dd.buttonView.tooltip = "Spasi Baris (" + selVal.replace(".", ",") + ")";
           } else {
-            dd.buttonView.label = "Spasi";
+            dd.buttonView.tooltip = "Spasi Baris";
           }
         };
 
         dd.buttonView.set({
-          label: "Spasi",
-          withText: true,
-          tooltip: "Spasi Baris (blok terpilih)"
+          label: "Spasi Baris",
+          withText: false,
+          tooltip: "Spasi Baris"
         });
         dd.buttonView.extendTemplate({
           attributes: {
             class: ["ck-line-spacing-dropdown-btn"]
           }
         });
+
+        // Pasang ikon spasi vertikal saja (tanpa angka/teks di bar)
+        const attachIcon = function () {
+          const el = dd.buttonView.element;
+          if (!el) return;
+          let iconHolder = el.querySelector(".rte-line-spacing-icon");
+          if (!iconHolder) {
+            iconHolder = document.createElement("span");
+            iconHolder.className = "rte-line-spacing-icon ck-icon";
+            iconHolder.innerHTML = createLineSpacingIconSvg();
+            const labelEl = el.querySelector(".ck-button__label");
+            if (labelEl) labelEl.style.display = "none";
+            el.insertBefore(iconHolder, el.firstChild);
+          }
+        };
+
+        dd.buttonView.on("render", attachIcon);
 
         const items = new Collection();
         LINE_SPACING_OPTIONS.forEach(function (opt) {
@@ -605,7 +631,7 @@
         dd.on("execute", function (evt) {
           const spacingVal = evt.source && evt.source.spacingValue ? evt.source.spacingValue : "1.5";
           applyLineSpacingToSelection(editor, spacingVal);
-          syncLabel();
+          syncTooltip();
         });
 
         dd.on("change:isOpen", function () {
@@ -619,9 +645,9 @@
           }
         });
 
-        editor.model.document.selection.on("change:range", syncLabel);
-        editor.model.document.on("change:data", syncLabel);
-        syncLabel();
+        editor.model.document.selection.on("change:range", syncTooltip);
+        editor.model.document.on("change:data", syncTooltip);
+        syncTooltip();
 
         return dd;
       });
@@ -974,6 +1000,26 @@
     }
   }
 
+  function findFontFamilyLabel(modelVal) {
+    const raw = String(modelVal || "").trim();
+    if (!raw || raw === "default") return "Default";
+    const found = FONT_FAMILY_OPTIONS.find(function (f) {
+      return f.model.toLowerCase() === raw.toLowerCase();
+    });
+    if (found) return found.label;
+    return raw.split(",")[0].replace(/^["']|["']$/g, "").trim() || "Default";
+  }
+
+  function findFontSizeLabel(modelVal) {
+    const raw = String(modelVal || "").trim();
+    if (!raw) return "13 pt";
+    const found = FONT_SIZE_OPTIONS.find(function (s) {
+      return s.model.toLowerCase() === raw.toLowerCase();
+    });
+    if (found) return found.title;
+    return raw.replace(/pt$/i, " pt");
+  }
+
   function syncToolbarIndicators(editor) {
     const host = document.getElementById("rteToolbarHost");
     if (!host || !editor) return;
@@ -983,6 +1029,25 @@
     const sizeBtn = host.querySelector(".ck-font-size-dropdown > .ck-dropdown__button");
     if (sizeBtn) {
       sizeBtn.classList.toggle("is-size-active", Boolean(activeSize));
+      const sizeLabel = sizeBtn.querySelector(".ck-button__label");
+      if (sizeLabel) {
+        sizeLabel.textContent = findFontSizeLabel(activeSize);
+      }
+    }
+
+    const familyCmd = editor.commands && editor.commands.get ? editor.commands.get("fontFamily") : null;
+    const activeFamily = familyCmd && familyCmd.value ? String(familyCmd.value).trim() : "default";
+    const familyBtn = host.querySelector(".ck-font-family-dropdown > .ck-dropdown__button");
+    if (familyBtn) {
+      const familyLabel = familyBtn.querySelector(".ck-button__label");
+      if (familyLabel) {
+        familyLabel.textContent = findFontFamilyLabel(activeFamily);
+      }
+    }
+
+    const headingDropdown = host.querySelector(".ck-heading-dropdown");
+    if (headingDropdown) {
+      headingDropdown.classList.add("rte-heading-compact");
     }
   }
 
@@ -1149,14 +1214,14 @@
     try {
       ckEditorInstance = await ClassicEditor.create(target, editorConfig);
 
-      ckEditorInstance.keystrokes.set("Tab", function (data, cancel) {
-        insertTabIndentation(ckEditorInstance, false);
-        cancel();
-      }, { priority: "high" });
-      ckEditorInstance.keystrokes.set("Shift+Tab", function (data, cancel) {
-        insertTabIndentation(ckEditorInstance, true);
-        cancel();
-      }, { priority: "high" });
+      // Tangkap Tab / Shift+Tab langsung di view document agar tidak tertelan browser/CKEditor
+      ckEditorInstance.editing.view.document.on("keydown", function (evt, data) {
+        if (data.keyCode === 9) { // Tab
+          data.preventDefault();
+          evt.stop();
+          insertTabIndentation(ckEditorInstance, Boolean(data.shiftKey));
+        }
+      }, { priority: "highest" });
 
       mountToolbarToWorkspaceHost(ckEditorInstance);
       bindTabRuler();
@@ -1177,6 +1242,10 @@
             syncToolbarIndicators(ckEditorInstance);
           });
         }
+      });
+
+      ckEditorInstance.model.document.selection.on("change:range", function () {
+        syncToolbarIndicators(ckEditorInstance);
       });
 
       ckEditorInstance.ui.on("update", function () {
