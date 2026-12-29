@@ -31,6 +31,7 @@
   let masterPihakLoadingPromise = null;
   let autosaveTimer = null;
   let pageGuideObserver = null;
+  let activeLineSpacing = "1.5";
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
@@ -331,7 +332,7 @@
         bodyHtml: getEditorBodyHtml(),
         fontName: "Times New Roman, Times, serif",
         paperSize: document.getElementById("rtePaperSize")?.value || "A4",
-        lineSpacing: document.getElementById("rteLineSpacing")?.value || "1.5"
+        lineSpacing: activeLineSpacing || document.getElementById("rteLineSpacing")?.value || "1.5"
       };
       sessionStorage.setItem(getAutosaveKey(), JSON.stringify(snapshot));
       sessionStorage.setItem("portal_active_surat", JSON.stringify(snapshot.doc));
@@ -399,21 +400,33 @@
     if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
   }
 
-  function applyLineSpacing(spacingValue) {
-    const raw = String(spacingValue || "1.5").trim();
+  function applyLineSpacing(spacingValue, opts) {
+    const options = opts || {};
+    const raw = String(spacingValue || activeLineSpacing || "1.5").trim();
     const valid = LINE_SPACING_OPTIONS.indexOf(raw) !== -1 ? raw : "1.5";
+    activeLineSpacing = valid;
+
     const sel = document.getElementById("rteLineSpacing");
     if (sel && sel.value !== valid) sel.value = valid;
 
+    const workspace = document.querySelector(".rte-workspace");
+    if (workspace) {
+      workspace.style.setProperty("--rte-line-height", valid);
+    }
+    const page = document.getElementById("rtePage") || document.querySelector(".rte-page");
+    if (page) {
+      page.style.setProperty("--rte-line-height", valid);
+    }
+
     const editable = document.querySelector(".rte-ck-host .ck.ck-editor__main > .ck-editor__editable");
     if (editable) {
-      editable.style.lineHeight = valid;
+      editable.style.setProperty("line-height", valid, "important");
     }
-    const content = document.querySelector(".rte-ck-host .ck-content");
-    if (content) {
-      content.style.setProperty("--rte-line-height", valid);
-    }
+
     syncPageBreakGuides();
+    if (options.persist) {
+      persistLocalAutosave();
+    }
   }
 
   function getPaperPageHeightMm(pageEl) {
@@ -450,13 +463,19 @@
     const pageHeightPx = probe.getBoundingClientRect().height || 1122;
     probe.remove();
 
-    const totalPages = Math.max(1, Math.ceil(totalHeightPx / pageHeightPx));
+    // Kompensasi padding atas/bawah kertas agar garis putus-putus lebih selaras dengan cetak
+    const computed = window.getComputedStyle(page);
+    const padTop = parseFloat(computed.paddingTop) || 0;
+    const padBottom = parseFloat(computed.paddingBottom) || 0;
+    const effectiveHeightPx = Math.max(400, pageHeightPx - Math.min(padTop + padBottom, pageHeightPx * 0.2));
+
+    const totalPages = Math.max(1, Math.ceil(totalHeightPx / effectiveHeightPx));
     layer.textContent = "";
 
     for (let p = 1; p < totalPages; p++) {
       const line = document.createElement("div");
       line.className = "rte-page-break-line";
-      line.style.top = (p * pageHeightPx) + "px";
+      line.style.top = (p * effectiveHeightPx) + "px";
 
       const badge = document.createElement("span");
       badge.className = "rte-page-break-label";
@@ -540,6 +559,8 @@
       List,
       Table,
       TableToolbar,
+      TableProperties,
+      TableCellProperties,
       Undo,
       RemoveFormat
     } = ck;
@@ -562,6 +583,8 @@
       List,
       Table,
       TableToolbar,
+      TableProperties,
+      TableCellProperties,
       Undo,
       RemoveFormat
     ].filter(Boolean);
@@ -569,6 +592,14 @@
     const hasColor = Boolean(Font || FontColor);
     const hasBgColor = Boolean(Font || FontBackgroundColor);
     const hasHighlight = Boolean(Highlight);
+
+    const tableToolbarItems = [
+      "tableColumn",
+      "tableRow",
+      "mergeTableCells",
+      TableProperties ? "tableProperties" : null,
+      TableCellProperties ? "tableCellProperties" : null
+    ].filter(Boolean);
 
     const toolbarItems = [
       "undo", "redo", "|",
@@ -610,7 +641,7 @@
         supportAllValues: true
       },
       table: {
-        contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"]
+        contentToolbar: tableToolbarItems
       }
     };
 
@@ -633,7 +664,7 @@
       if (pendingEditorHtml) {
         setEditorBodyHtml(pendingEditorHtml);
       }
-      applyLineSpacing(document.getElementById("rteLineSpacing")?.value || "1.5");
+      applyLineSpacing(activeLineSpacing);
       updateBodyCounter();
       syncPageBreakGuides();
 
@@ -648,6 +679,10 @@
 
       ckEditorInstance.ui.on("update", function () {
         syncFontSizeIndicator(ckEditorInstance);
+        const editable = document.querySelector(".rte-ck-host .ck.ck-editor__main > .ck-editor__editable");
+        if (editable && activeLineSpacing) {
+          editable.style.setProperty("line-height", activeLineSpacing, "important");
+        }
       });
 
       ckEditorInstance.model.document.on("change:data", function () {
@@ -1493,12 +1528,11 @@
 
     document.getElementById("rtePaperSize")?.addEventListener("change", function (e) {
       applyPaperSize(e.target.value);
-      markDirty();
+      persistLocalAutosave();
     });
 
     document.getElementById("rteLineSpacing")?.addEventListener("change", function (e) {
-      applyLineSpacing(e.target.value);
-      markDirty();
+      applyLineSpacing(e.target.value, { persist: true });
     });
 
     const saveBtn = document.getElementById("btnSaveDraft") || document.getElementById("btnSaveDraftNow");
@@ -1534,7 +1568,18 @@
     });
 
     document.getElementById("btnPrintSurat")?.addEventListener("click", function () {
+      persistLocalAutosave();
       window.print();
+    });
+
+    window.addEventListener("beforeprint", function () {
+      const page = document.getElementById("rtePage");
+      if (page) page.setAttribute("data-print-spacing", activeLineSpacing);
+    });
+
+    window.addEventListener("afterprint", function () {
+      applyLineSpacing(activeLineSpacing);
+      syncPageBreakGuides();
     });
 
     document.getElementById("btnLogout")?.addEventListener("click", function () {
