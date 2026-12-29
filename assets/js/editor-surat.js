@@ -554,10 +554,17 @@
 
   function createLineSpacingToolbarPlugin(editor) {
     return function LineSpacingUIPlugin() {
+      const ck = window.CKEDITOR || {};
+      const createDropdown = ck.createDropdown;
+      const addListToDropdown = ck.addListToDropdown;
+      const ViewModel = ck.ViewModel;
+      const Collection = ck.Collection;
+
+      if (typeof createDropdown !== "function" || typeof addListToDropdown !== "function") {
+        return;
+      }
+
       editor.ui.componentFactory.add("lineSpacing", function (locale) {
-        const dropdown = editor.ui.componentFactory.create("dropdown") ||
-          window.CKEDITOR.createDropdown(locale);
-        const { createDropdown, addListToDropdown, ViewModel, Collection } = window.CKEDITOR;
         const dd = createDropdown(locale);
 
         const syncLabel = function () {
@@ -584,13 +591,13 @@
 
         const items = new Collection();
         LINE_SPACING_OPTIONS.forEach(function (opt) {
-          const model = new ViewModel({
+          const itemModel = new ViewModel({
             label: opt.label,
             withText: true,
             isOn: false
           });
-          model.set("spacingValue", opt.value);
-          items.add({ type: "button", model: model });
+          itemModel.set("spacingValue", opt.value);
+          items.add({ type: "button", model: itemModel });
         });
 
         addListToDropdown(dd, items);
@@ -1072,10 +1079,12 @@
       TableCellProperties ? "tableCellProperties" : null
     ].filter(Boolean);
 
+    const hasLineSpacingDropdown = typeof ck.createDropdown === "function" && typeof ck.addListToDropdown === "function";
+
     const toolbarItems = [
       "undo", "redo", "|",
       "heading", "|",
-      "fontFamily", "fontSize", "lineSpacing", "|",
+      "fontFamily", "fontSize", hasLineSpacingDropdown ? "lineSpacing" : null, "|",
       "bold", "italic", "underline", "strikethrough",
       Superscript ? "superscript" : null,
       Subscript ? "subscript" : null,
@@ -1096,7 +1105,12 @@
       licenseKey: "GPL",
       language: "id",
       plugins: plugins,
-      extraPlugins: [],
+      extraPlugins: [
+        function (editor) {
+          registerBlockAttributes(editor);
+          createLineSpacingToolbarPlugin(editor)();
+        }
+      ],
       toolbar: toolbarItems,
       fontFamily: {
         supportAllValues: true,
@@ -1133,12 +1147,6 @@
     }
 
     try {
-      const tempEditor = { ui: { componentFactory: null } };
-      editorConfig.extraPlugins.push(function (editor) {
-        registerBlockAttributes(editor);
-        createLineSpacingToolbarPlugin(editor)();
-      });
-
       ckEditorInstance = await ClassicEditor.create(target, editorConfig);
 
       ckEditorInstance.keystrokes.set("Tab", function (data, cancel) {
