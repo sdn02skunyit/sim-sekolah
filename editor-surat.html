@@ -39,13 +39,14 @@
       }
     }
 
-    /* Gunakan clip (bukan hidden) agar position: sticky pada .rte-paper-bar tetap menempel saat scroll */
+    /* Gunakan visible agar balloon/grid tabel CKEditor 5 tidak terpotong oleh batas workspace */
     .rte-workspace {
       --rte-line-height: 1.5;
+      position: relative;
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
       border-radius: 12px;
-      overflow: clip;
+      overflow: visible;
     }
 
     .rte-paper-bar {
@@ -57,11 +58,23 @@
       gap: 8px;
       padding: 8px 12px;
       background: #ffffff;
-      border-bottom: 1px solid #cbd5e1;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px 12px 0 0;
       box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
       font-size: 12.5px;
       font-weight: 600;
       color: #0f172a;
+    }
+
+    .rte-paper-bar.is-fixed-follow {
+      border-radius: 0 0 10px 10px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+
+    /* Pastikan grid pemilihan kolom/baris CKEditor 5 tidak tenggelam di balik sidebar metadata */
+    .ck.ck-balloon-panel,
+    .ck-insert-table-dropdown__panel {
+      z-index: 9999 !important;
     }
 
     .rte-paper-bar-top {
