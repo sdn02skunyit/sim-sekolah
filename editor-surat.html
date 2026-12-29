@@ -111,32 +111,49 @@
       font-family: "Plus Jakarta Sans", sans-serif;
     }
 
-    /* Perlebar dropdown Font Family & Font Size agar nama font panjang dan angka aktif tidak terpotong */
+    /* Dropdown Font Family & Font Size: jaga agar label tidak kosong & tidak terpotong */
     .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button {
-      min-width: 175px;
+      min-width: 150px;
       max-width: 220px;
       justify-content: space-between;
     }
 
     .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button {
-      min-width: 112px;
-      max-width: 140px;
+      min-width: 96px;
+      max-width: 132px;
+      justify-content: space-between;
+    }
+
+    .rte-toolbar-host .ck-line-spacing-dropdown-btn {
+      min-width: 108px;
       justify-content: space-between;
     }
 
     .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
-    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
+    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label,
+    .rte-toolbar-host .ck-line-spacing-dropdown-btn .ck-button__label {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       text-align: left;
-      flex: 1;
     }
 
-    .rte-toolbar-host .ck-font-family-dropdown .ck-dropdown__panel .ck-list,
-    .rte-toolbar-host .ck-font-size-dropdown .ck-dropdown__panel .ck-list {
-      max-height: 280px;
+    /* Dropdown Font Size ala MS Word: daftar angka seragam tanpa preview ukuran raksasa */
+    .rte-toolbar-host .ck-font-size-dropdown .ck-dropdown__panel .ck-list,
+    .rte-toolbar-host .ck-font-family-dropdown .ck-dropdown__panel .ck-list {
+      max-height: 260px;
       overflow-y: auto;
+      min-width: 132px;
+    }
+
+    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item button,
+    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item .ck-button__label,
+    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item span {
+      font-size: 12.5px !important;
+      line-height: 1.35 !important;
+      font-weight: 500;
+      font-family: "Plus Jakarta Sans", sans-serif !important;
+      white-space: nowrap;
     }
 
     .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button.is-size-active {
@@ -165,6 +182,66 @@
       cursor: pointer;
     }
 
+    /* Ruler Left Tab Stop di bagian paling atas area workspace (di bawah paper bar) */
+    .rte-tab-ruler {
+      position: relative;
+      height: 22px;
+      margin: 0;
+      padding: 0 20px;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid #94a3b8;
+      background: #e2e8f0;
+      background-image: repeating-linear-gradient(
+        to right,
+        #64748b 0,
+        #64748b 1px,
+        transparent 1px,
+        transparent 18.8976px
+      );
+      cursor: crosshair;
+      user-select: none;
+      z-index: 20;
+    }
+
+    .rte-tab-stop-marker {
+      position: absolute;
+      bottom: 0;
+      transform: translateX(-50%);
+      padding: 0 4px;
+      height: 17px;
+      line-height: 16px;
+      border: 1px solid #1d4ed8;
+      border-radius: 3px 3px 0 0;
+      background: #dbeafe;
+      color: #1e3a8a;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: ew-resize;
+    }
+
+    .rte-tab-stop-marker:hover {
+      background: #fee2e2;
+      border-color: #b91c1c;
+      color: #991b1b;
+    }
+
+    /* Garis bantu vertikal saat ruler disentuh / di-drag */
+    .rte-tab-guide-line {
+      display: none;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      border-left: 1px dashed rgba(29, 78, 216, 0.75);
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .rte-tab-guide-line.is-visible {
+      display: block;
+    }
+
     .rte-canvas-scroll {
       padding: 20px;
       overflow-x: auto;
@@ -191,47 +268,6 @@
     .rte-page.is-f4 {
       width: 215mm;
       min-height: 330mm;
-    }
-
-    /* Custom ruler Left Tab Stop di atas area konten kertas */
-    .rte-tab-ruler {
-      position: relative;
-      height: 20px;
-      margin: 6px 0 12px;
-      border-top: 1px solid #cbd5e1;
-      border-bottom: 1px solid #94a3b8;
-      background: repeating-linear-gradient(
-        to right,
-        #64748b 0,
-        #64748b 1px,
-        transparent 1px,
-        transparent 18.8976px
-      );
-      cursor: crosshair;
-      user-select: none;
-    }
-
-    .rte-tab-stop-marker {
-      position: absolute;
-      bottom: 0;
-      transform: translateX(-50%);
-      padding: 0 4px;
-      height: 16px;
-      line-height: 15px;
-      border: 1px solid #1d4ed8;
-      border-radius: 3px 3px 0 0;
-      background: #dbeafe;
-      color: #1e3a8a;
-      font-family: "Plus Jakarta Sans", sans-serif;
-      font-size: 10px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .rte-tab-stop-marker:hover {
-      background: #fee2e2;
-      border-color: #b91c1c;
-      color: #991b1b;
     }
 
     /* Lapisan garis panduan multi-halaman (hanya di layar) */
@@ -364,7 +400,6 @@
     .rte-ck-host .ck-content li,
     .rte-ck-host .ck-content div {
       font-size: inherit;
-      line-height: var(--rte-line-height, 1.5);
     }
 
     .rte-ck-host .ck-content table {
@@ -498,6 +533,7 @@
       #btnFinalizeSurat,
       .rte-paper-bar,
       .rte-tab-ruler,
+      .rte-tab-guide-line,
       .ck.ck-toolbar,
       .rte-sidebar,
       .rte-footer-meta,
@@ -629,14 +665,8 @@
             <section class="rte-workspace" aria-label="Area Rich Text Editor">
               <div class="rte-paper-bar">
                 <div class="rte-paper-bar-top">
-                  <span>Pengaturan Kertas &amp; Spasi</span>
+                  <span>Pengaturan Kertas</span>
                   <div class="rte-paper-controls">
-                    <select id="rteLineSpacing" class="rte-select" title="Spasi Baris">
-                      <option value="1">Spasi 1,0</option>
-                      <option value="1.15">Spasi 1,15</option>
-                      <option value="1.5" selected>Spasi 1,5</option>
-                      <option value="2">Spasi 2,0</option>
-                    </select>
                     <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
                       <option value="A4" selected>Kertas A4</option>
                       <option value="F4">Kertas F4</option>
