@@ -51,9 +51,7 @@
       top: 0;
       z-index: 20;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
       gap: 8px;
       padding: 8px 12px;
       background: #ffffff;
@@ -61,6 +59,33 @@
       font-size: 12.5px;
       font-weight: 600;
       color: #0f172a;
+    }
+
+    .rte-paper-bar-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .rte-toolbar-host {
+      width: 100%;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+    }
+
+    .rte-toolbar-host:empty {
+      display: none;
+    }
+
+    .rte-toolbar-host .ck.ck-toolbar.rte-docked-toolbar {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      font-family: "Plus Jakarta Sans", sans-serif;
     }
 
     .rte-select {
@@ -84,6 +109,7 @@
     }
 
     .rte-page {
+      position: relative;
       width: 210mm;
       min-height: 297mm;
       background: #ffffff;
@@ -93,13 +119,36 @@
       border: 1px solid #e2e8f0;
       font-family: "Times New Roman", Times, serif;
       font-size: 12pt;
-      line-height: 1.55;
+      line-height: 1.5;
       box-sizing: border-box;
     }
 
     .rte-page.is-f4 {
       width: 215mm;
       min-height: 330mm;
+    }
+
+    /* Garis panduan visual batas halaman 1 (hanya di layar) */
+    .rte-page::after {
+      content: "Batas Halaman 1 (A4)";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 297mm;
+      border-top: 1.5px dashed rgba(220, 38, 38, 0.55);
+      color: rgba(185, 28, 28, 0.78);
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      text-align: right;
+      padding: 2px 10px 0;
+      pointer-events: none;
+    }
+
+    .rte-page.is-f4::after {
+      content: "Batas Halaman 1 (F4)";
+      top: 330mm;
     }
 
     .rte-kop {
@@ -163,29 +212,41 @@
       text-transform: uppercase;
     }
 
-    /* Integrasi CKEditor 5 di dalam kertas surat */
+    /* Integrasi CKEditor 5 menyatu dengan kertas surat */
     .rte-ck-host .ck.ck-editor {
       width: 100%;
     }
 
-    .rte-ck-host .ck.ck-toolbar {
-      border-radius: 7px 7px 0 0;
-      border-color: #cbd5e1;
-      background: #f8fafc;
-      font-family: "Plus Jakarta Sans", sans-serif;
+    .rte-workspace.has-docked-toolbar .rte-ck-host .ck.ck-editor__top {
+      display: none;
     }
 
     .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
       min-height: 130mm;
-      border-color: #cbd5e1;
-      border-radius: 0 0 7px 7px;
-      background: #ffffff;
+      border: 1px dashed transparent;
+      border-radius: 6px;
+      background: transparent;
       color: #0f172a;
       font-family: inherit;
       font-size: 12pt;
-      line-height: 1.55;
-      padding: 8px 10px;
+      line-height: 1.5;
+      padding: 6px 8px;
       box-shadow: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable:hover {
+      border-color: rgba(148, 163, 184, 0.55);
+    }
+
+    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable.ck-focused {
+      border-color: rgba(59, 130, 246, 0.45);
+      background: rgba(248, 250, 252, 0.55);
+    }
+
+    .rte-ck-host .ck-content {
+      font-size: 12pt;
+      line-height: 1.5;
     }
 
     .rte-ck-host .ck-content table {
@@ -331,10 +392,14 @@
         border: 0 !important;
         box-shadow: none !important;
       }
+      .rte-page::after {
+        display: none !important;
+      }
       .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
         border: 0 !important;
         padding: 0 !important;
         min-height: auto !important;
+        background: transparent !important;
       }
     }
   </style>
@@ -430,11 +495,14 @@
           <div class="rte-layout">
             <section class="rte-workspace" aria-label="Area Rich Text Editor">
               <div class="rte-paper-bar">
-                <span>Pengaturan Kertas Cetak</span>
-                <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
-                  <option value="A4" selected>Kertas A4</option>
-                  <option value="F4">Kertas F4</option>
-                </select>
+                <div class="rte-paper-bar-top">
+                  <span>Pengaturan Kertas Cetak</span>
+                  <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
+                    <option value="A4" selected>Kertas A4</option>
+                    <option value="F4">Kertas F4</option>
+                  </select>
+                </div>
+                <div id="rteToolbarHost" class="rte-toolbar-host" aria-label="Toolbar Editor"></div>
               </div>
 
               <div class="rte-canvas-scroll">
