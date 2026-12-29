@@ -111,6 +111,34 @@
       font-family: "Plus Jakarta Sans", sans-serif;
     }
 
+    /* Perlebar dropdown Font Family & Font Size agar nama font panjang dan angka aktif tidak terpotong */
+    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button {
+      min-width: 175px;
+      max-width: 220px;
+      justify-content: space-between;
+    }
+
+    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button {
+      min-width: 112px;
+      max-width: 140px;
+      justify-content: space-between;
+    }
+
+    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
+    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
+      flex: 1;
+    }
+
+    .rte-toolbar-host .ck-font-family-dropdown .ck-dropdown__panel .ck-list,
+    .rte-toolbar-host .ck-font-size-dropdown .ck-dropdown__panel .ck-list {
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
     .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button.is-size-active {
       background: #dbeafe;
       color: #1d4ed8;
@@ -163,6 +191,47 @@
     .rte-page.is-f4 {
       width: 215mm;
       min-height: 330mm;
+    }
+
+    /* Custom ruler Left Tab Stop di atas area konten kertas */
+    .rte-tab-ruler {
+      position: relative;
+      height: 20px;
+      margin: 6px 0 12px;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid #94a3b8;
+      background: repeating-linear-gradient(
+        to right,
+        #64748b 0,
+        #64748b 1px,
+        transparent 1px,
+        transparent 18.8976px
+      );
+      cursor: crosshair;
+      user-select: none;
+    }
+
+    .rte-tab-stop-marker {
+      position: absolute;
+      bottom: 0;
+      transform: translateX(-50%);
+      padding: 0 4px;
+      height: 16px;
+      line-height: 15px;
+      border: 1px solid #1d4ed8;
+      border-radius: 3px 3px 0 0;
+      background: #dbeafe;
+      color: #1e3a8a;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .rte-tab-stop-marker:hover {
+      background: #fee2e2;
+      border-color: #b91c1c;
+      color: #991b1b;
     }
 
     /* Lapisan garis panduan multi-halaman (hanya di layar) */
@@ -276,6 +345,8 @@
       line-height: var(--rte-line-height, 1.5);
       padding: 6px 8px;
       box-shadow: none;
+      tab-size: 4;
+      -moz-tab-size: 4;
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
@@ -426,6 +497,7 @@
       #editorStatusBox,
       #btnFinalizeSurat,
       .rte-paper-bar,
+      .rte-tab-ruler,
       .ck.ck-toolbar,
       .rte-sidebar,
       .rte-footer-meta,
