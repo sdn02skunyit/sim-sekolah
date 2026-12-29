@@ -32,6 +32,8 @@
   let autosaveTimer = null;
   let pageGuideObserver = null;
   let activeLineSpacing = "1.5";
+  let stickyRafId = null;
+  let tableResizeCleanup = null;
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
@@ -400,6 +402,10 @@
     if (counter) counter.textContent = getEditorBodyPlainText().length + " karakter";
   }
 
+  /**
+   * Menerapkan spasi baris di dalam model CKEditor 5 agar masuk ke Undo/Redo stack.
+   * Jika tidak ada seleksi di editor, jatuh ke fallback CSS pada dokumen.
+   */
   function applyLineSpacing(spacingValue, opts) {
     const options = opts || {};
     const raw = String(spacingValue || activeLineSpacing || "1.5").trim();
@@ -410,12 +416,28 @@
     if (sel && sel.value !== valid) sel.value = valid;
 
     const workspace = document.querySelector(".rte-workspace");
-    if (workspace) {
-      workspace.style.setProperty("--rte-line-height", valid);
-    }
+    if (workspace) workspace.style.setProperty("--rte-line-height", valid);
     const page = document.getElementById("rtePage") || document.querySelector(".rte-page");
-    if (page) {
-      page.style.setProperty("--rte-line-height", valid);
+    if (page) page.style.setProperty("--rte-line-height", valid);
+
+    if (ckEditorInstance && options.fromUser) {
+      const editor = ckEditorInstance;
+      const model = editor.model;
+      const selection = model.document.selection;
+      const blocks = Array.from(selection.getSelectedBlocks());
+
+      if (blocks.length > 0) {
+        model.change(function (writer) {
+          blocks.forEach(function (block) {
+            if (model.schema.checkAttribute(block, "lineHeight")) {
+              writer.setAttribute("lineHeight", valid, block);
+            }
+          });
+        });
+        syncPageBreakGuides();
+        markDirty();
+        return;
+      }
     }
 
     const editable = document.querySelector(".rte-ck-host .ck.ck-editor__main > .ck-editor__editable");
@@ -429,6 +451,182 @@
     }
   }
 
+  function registerModelLineHeight(editor) {
+    const schema = editor.model.schema;
+    const conversion = editor.conversion;
+
+    ["paragraph", "heading1", "heading2", "heading3", "listItem"].forEach(function (blockName) {
+      if (schema.isRegistered(blockName)) {
+        schema.extend(blockName, {
+          allowAttributes: "lineHeight"
+        });
+      }
+    });
+
+    conversion.for("upcast").attributeToAttribute({
+      view: {
+        name: /^(p|h[1-3]|li)$/,
+        styles: {
+          "line-height": /^(1|1\.15|1\.5|2)$/
+        }
+      },
+      model: {
+        key: "lineHeight",
+        value: function (viewElement) {
+          return viewElement.getStyle("line-height") || "1.5";
+        }
+      }
+    });
+
+    conversion.for("downcast").attributeToAttribute({
+      model: {
+        name: "lineHeight",
+        values: LINE_SPACING_OPTIONS
+      },
+      view: function (modelAttributeValue) {
+        return {
+          key: "style",
+          value: {
+            "line-height": modelAttributeValue
+          }
+        };
+      }
+    });
+  }
+
+  /**
+   * Sinkronisasi bar toolbar agar tetap mengikuti scroll sepanjang multi-halaman
+   * meskipun ada ancestor dengan overflow/transform.
+   */
+  function updateStickyToolbarPosition() {
+    stickyRafId = null;
+    const bar = document.querySelector(".rte-paper-bar");
+    const workspace = document.querySelector(".rte-workspace");
+    if (!bar || !workspace) return;
+
+    const wsRect = workspace.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
+    const topOffset = 8;
+
+    const shouldFix = wsRect.top < topOffset && wsRect.bottom > bar.offsetHeight + 80;
+    if (shouldFix) {
+      const maxTop = wsRect.bottom - bar.offsetHeight;
+      const fixedTop = Math.min(topOffset, maxTop);
+      bar.classList.add("is-fixed-follow");
+      bar.style.position = "fixed";
+      bar.style.top = fixedTop + "px";
+      bar.style.left = wsRect.left + "px";
+      bar.style.width = wsRect.width + "px";
+      bar.style.zIndex = "80";
+      workspace.style.paddingTop = (barRect.height || bar.offsetHeight) + "px";
+    } else {
+      bar.classList.remove("is-fixed-follow");
+      bar.style.position = "sticky";
+      bar.style.top = "0px";
+      bar.style.left = "";
+      bar.style.width = "";
+      bar.style.zIndex = "30";
+      workspace.style.paddingTop = "";
+    }
+  }
+
+  function scheduleStickyToolbarUpdate() {
+    if (stickyRafId !== null) return;
+    stickyRafId = window.requestAnimationFrame(updateStickyToolbarPosition);
+  }
+
+  /**
+   * Fallback drag-to-resize kolom & baris tabel secara real-time di dalam kanvas
+   * jika bundle CKEditor 5 lokal tidak menyertakan TableColumnResize.
+   */
+  function bindRealtimeTableResizeFallback() {
+    if (tableResizeCleanup) {
+      tableResizeCleanup();
+      tableResizeCleanup = null;
+    }
+
+    const host = document.querySelector(".rte-ck-host");
+    if (!host) return;
+
+    let activeDrag = null;
+
+    const onMouseMove = function (e) {
+      const editable = host.querySelector(".ck-editor__editable");
+      if (!editable) return;
+
+      if (activeDrag) {
+        if (activeDrag.type === "col") {
+          const delta = e.clientX - activeDrag.startX;
+          const nextW = Math.max(48, activeDrag.startWidth + delta);
+          activeDrag.cell.style.width = nextW + "px";
+          activeDrag.cell.style.minWidth = nextW + "px";
+        } else if (activeDrag.type === "row") {
+          const delta = e.clientY - activeDrag.startY;
+          const nextH = Math.max(24, activeDrag.startHeight + delta);
+          activeDrag.row.style.height = nextH + "px";
+        }
+        return;
+      }
+
+      const target = e.target && e.target.closest ? e.target.closest("th, td") : null;
+      if (!target) {
+        editable.style.cursor = "";
+        return;
+      }
+      const rect = target.getBoundingClientRect();
+      const nearRight = Math.abs(rect.right - e.clientX) <= 6;
+      const nearBottom = Math.abs(rect.bottom - e.clientY) <= 5;
+
+      if (nearRight) editable.style.cursor = "col-resize";
+      else if (nearBottom) editable.style.cursor = "row-resize";
+      else editable.style.cursor = "";
+    };
+
+    const onMouseDown = function (e) {
+      const target = e.target && e.target.closest ? e.target.closest("th, td") : null;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      const nearRight = Math.abs(rect.right - e.clientX) <= 6;
+      const nearBottom = Math.abs(rect.bottom - e.clientY) <= 5;
+
+      if (nearRight) {
+        e.preventDefault();
+        activeDrag = {
+          type: "col",
+          cell: target,
+          startX: e.clientX,
+          startWidth: rect.width
+        };
+      } else if (nearBottom) {
+        e.preventDefault();
+        const row = target.closest("tr");
+        activeDrag = {
+          type: "row",
+          row: row,
+          startY: e.clientY,
+          startHeight: row ? row.getBoundingClientRect().height : rect.height
+        };
+      }
+    };
+
+    const onMouseUp = function () {
+      if (!activeDrag) return;
+      activeDrag = null;
+      syncPageBreakGuides();
+      markDirty();
+    };
+
+    host.addEventListener("mousemove", onMouseMove);
+    host.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mouseup", onMouseUp);
+
+    tableResizeCleanup = function () {
+      host.removeEventListener("mousemove", onMouseMove);
+      host.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+  }
+
   function getPaperPageHeightMm(pageEl) {
     const paper = String(
       (pageEl && pageEl.getAttribute("data-paper")) ||
@@ -440,6 +638,9 @@
     return 297;
   }
 
+  /**
+   * Kalibrasi garis bantu batas halaman agar lebih selaras dengan hasil cetak @page (15mm atas/bawah).
+   */
   function syncPageBreakGuides() {
     const page = document.getElementById("rtePage") || document.querySelector(".rte-page");
     if (!page) return;
@@ -453,33 +654,34 @@
     }
 
     const pageHeightMm = getPaperPageHeightMm(page);
+    const printableHeightMm = Math.max(180, pageHeightMm - 30); // @page margin 15mm atas + 15mm bawah
     const totalHeightPx = Math.max(page.scrollHeight || 0, page.clientHeight || 0);
 
     const probe = document.createElement("div");
     probe.style.position = "absolute";
     probe.style.visibility = "hidden";
-    probe.style.height = pageHeightMm + "mm";
+    probe.style.height = printableHeightMm + "mm";
     page.appendChild(probe);
-    const pageHeightPx = probe.getBoundingClientRect().height || 1122;
+    const printablePagePx = probe.getBoundingClientRect().height || 980;
     probe.remove();
 
-    // Kompensasi padding atas/bawah kertas agar garis putus-putus lebih selaras dengan cetak
-    const computed = window.getComputedStyle(page);
-    const padTop = parseFloat(computed.paddingTop) || 0;
-    const padBottom = parseFloat(computed.paddingBottom) || 0;
-    const effectiveHeightPx = Math.max(400, pageHeightPx - Math.min(padTop + padBottom, pageHeightPx * 0.2));
+    const kop = page.querySelector(".rte-kop");
+    const headerOffsetPx = kop ? (kop.getBoundingClientRect().height + 16) : 0;
 
-    const totalPages = Math.max(1, Math.ceil(totalHeightPx / effectiveHeightPx));
+    const totalPages = Math.max(1, Math.ceil((totalHeightPx - headerOffsetPx) / printablePagePx));
     layer.textContent = "";
 
     for (let p = 1; p < totalPages; p++) {
+      const yPos = headerOffsetPx + (p * printablePagePx);
+      if (yPos >= totalHeightPx - 24) break;
+
       const line = document.createElement("div");
       line.className = "rte-page-break-line";
-      line.style.top = (p * effectiveHeightPx) + "px";
+      line.style.top = yPos + "px";
 
       const badge = document.createElement("span");
       badge.className = "rte-page-break-label";
-      badge.textContent = "Akhir Halaman " + p + " • Mulai Halaman " + (p + 1);
+      badge.textContent = "Estimasi Cetak Hal. " + p + " → " + (p + 1);
       line.appendChild(badge);
       layer.appendChild(line);
     }
@@ -496,9 +698,7 @@
     const dropdownBtn = host.querySelector(".ck-font-size-dropdown > .ck-dropdown__button");
     if (dropdownBtn) {
       const labelEl = dropdownBtn.querySelector(".ck-button__label");
-      if (labelEl) {
-        labelEl.textContent = activeLabel;
-      }
+      if (labelEl) labelEl.textContent = activeLabel;
       dropdownBtn.setAttribute("title", "Ukuran Huruf: " + activeLabel);
       dropdownBtn.classList.toggle("is-size-active", Boolean(activeVal));
     }
@@ -528,6 +728,7 @@
     if (workspace) workspace.classList.add("has-docked-toolbar");
 
     syncFontSizeIndicator(editor);
+    scheduleStickyToolbarUpdate();
   }
 
   async function initCKEditor5() {
@@ -561,6 +762,7 @@
       TableToolbar,
       TableProperties,
       TableCellProperties,
+      TableColumnResize,
       Undo,
       RemoveFormat
     } = ck;
@@ -585,6 +787,7 @@
       TableToolbar,
       TableProperties,
       TableCellProperties,
+      TableColumnResize,
       Undo,
       RemoveFormat
     ].filter(Boolean);
@@ -658,8 +861,10 @@
 
     try {
       ckEditorInstance = await ClassicEditor.create(target, editorConfig);
+      registerModelLineHeight(ckEditorInstance);
 
       mountToolbarToWorkspaceHost(ckEditorInstance);
+      bindRealtimeTableResizeFallback();
 
       if (pendingEditorHtml) {
         setEditorBodyHtml(pendingEditorHtml);
@@ -679,10 +884,7 @@
 
       ckEditorInstance.ui.on("update", function () {
         syncFontSizeIndicator(ckEditorInstance);
-        const editable = document.querySelector(".rte-ck-host .ck.ck-editor__main > .ck-editor__editable");
-        if (editable && activeLineSpacing) {
-          editable.style.setProperty("line-height", activeLineSpacing, "important");
-        }
+        scheduleStickyToolbarUpdate();
       });
 
       ckEditorInstance.model.document.on("change:data", function () {
@@ -720,9 +922,7 @@
   function applyEditorFontFamily(fontFamily) {
     const cleanFont = String(fontFamily || "Times New Roman, Times, serif").trim();
     const page = document.querySelector(".rte-page");
-    if (page) {
-      page.style.fontFamily = cleanFont;
-    }
+    if (page) page.style.fontFamily = cleanFont;
   }
 
   function applyPaperSize(sizeValue) {
@@ -1439,9 +1639,7 @@
       if (isDirty) return;
       applyDocToForm(merged);
       try { sessionStorage.setItem("portal_active_surat", JSON.stringify(currentDoc)); } catch (e) {}
-    } catch (e) {
-      // Abaikan jika action belum ada di backend; data URL/session tetap dipakai
-    }
+    } catch (e) {}
   }
 
   function bindEditorEvents() {
@@ -1532,7 +1730,7 @@
     });
 
     document.getElementById("rteLineSpacing")?.addEventListener("change", function (e) {
-      applyLineSpacing(e.target.value, { persist: true });
+      applyLineSpacing(e.target.value, { fromUser: true, persist: true });
     });
 
     const saveBtn = document.getElementById("btnSaveDraft") || document.getElementById("btnSaveDraftNow");
@@ -1596,8 +1794,12 @@
     window.addEventListener("resize", function () {
       repositionOpenLists();
       syncPageBreakGuides();
+      scheduleStickyToolbarUpdate();
     });
-    document.addEventListener("scroll", repositionOpenLists, true);
+    document.addEventListener("scroll", function () {
+      repositionOpenLists();
+      scheduleStickyToolbarUpdate();
+    }, true);
   }
 
   function withTimeout(promise, ms) {
@@ -1630,6 +1832,7 @@
     const initialDoc = resolveInitialDoc();
     applyDocToForm(initialDoc);
     initCKEditor5();
+    scheduleStickyToolbarUpdate();
 
     if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
       setSessionSyncState("Memverifikasi sesi...", true);
