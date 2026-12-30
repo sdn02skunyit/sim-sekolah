@@ -452,7 +452,7 @@
     const schema = editor.model.schema;
     const conversion = editor.conversion;
 
-    ["paragraph", "heading1", "heading2", "heading3", "listItem"].forEach(function (blockName) {
+    ["paragraph", "heading1", "heading2", "heading3", "listItem", "tableCell"].forEach(function (blockName) {
       if (schema.isRegistered(blockName)) {
         schema.extend(blockName, {
           allowAttributes: ["lineHeight", "tabIndentMm"]
@@ -462,7 +462,7 @@
 
     conversion.for("upcast").attributeToAttribute({
       view: {
-        name: /^(p|h[1-3]|li)$/,
+        name: /^(p|h[1-3]|li|td|th)$/,
         styles: {
           "line-height": /.+/
         }
@@ -492,7 +492,7 @@
 
     conversion.for("upcast").attributeToAttribute({
       view: {
-        name: /^(p|h[1-3]|li)$/,
+        name: /^(p|h[1-3]|li|td|th)$/,
         styles: {
           "margin-left": /.+/
         }
@@ -711,12 +711,33 @@
     };
   }
 
+  function findDomViewElementForBlock(editor, block) {
+    try {
+      const viewEl = editor.editing.mapper.toViewElement(block);
+      if (!viewEl) return null;
+      return editor.editing.view.domConverter.mapViewToDom(viewEl) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function insertTabIndentation(editor, reverse) {
     if (!editor) return;
-    const blocks = getTargetEditableBlocks(editor, null);
+    let blocks = getTargetEditableBlocks(editor, null);
+
+    // Utamakan blok konten (paragraph/heading/listItem) daripada pembungkus tableCell jika keduanya ada
+    const contentBlocks = blocks.filter(function (b) { return b.name !== "tableCell"; });
+    if (contentBlocks.length) {
+      blocks = contentBlocks;
+    }
     if (!blocks.length) return;
 
-    const sortedStops = tabStopsMm.slice().sort(function (a, b) { return a - b; });
+    const sortedStops = tabStopsMm
+      .map(function (v) { return Number(v); })
+      .filter(function (v) { return Number.isFinite(v) && v > 0; })
+      .sort(function (a, b) { return a - b; });
+
+    const nextValues = new Map();
 
     editor.model.change(function (writer) {
       blocks.forEach(function (block) {
@@ -737,6 +758,8 @@
           }
         }
 
+        nextValues.set(block, nextMm);
+
         if (editor.model.schema.checkAttribute(block, "tabIndentMm")) {
           if (nextMm <= 0) {
             writer.removeAttribute("tabIndentMm", block);
@@ -750,12 +773,21 @@
     editor.editing.view.change(function (viewWriter) {
       blocks.forEach(function (block) {
         const viewEl = editor.editing.mapper.toViewElement(block);
-        if (!viewEl) return;
-        const num = Number(block.getAttribute("tabIndentMm") || 0);
-        if (num > 0) {
-          viewWriter.setStyle("margin-left", num + "mm", viewEl);
-        } else {
-          viewWriter.removeStyle("margin-left", viewEl);
+        const num = Number(nextValues.get(block) || 0);
+        if (viewEl) {
+          if (num > 0) {
+            viewWriter.setStyle("margin-left", num + "mm", viewEl);
+          } else {
+            viewWriter.removeStyle("margin-left", viewEl);
+          }
+        }
+        const domEl = findDomViewElementForBlock(editor, block);
+        if (domEl) {
+          if (num > 0) {
+            domEl.style.marginLeft = num + "mm";
+          } else {
+            domEl.style.marginLeft = "";
+          }
         }
       });
     });
@@ -774,7 +806,7 @@
     let lastHandledAt = 0;
     const handleTab = function (shiftKey) {
       const now = Date.now();
-      if (now - lastHandledAt < 30) return;
+      if (now - lastHandledAt < 40) return;
       lastHandledAt = now;
       insertTabIndentation(editor, Boolean(shiftKey));
     };
@@ -786,11 +818,26 @@
       if (data && typeof data.preventDefault === "function") data.preventDefault();
       if (domEv && typeof domEv.preventDefault === "function") domEv.preventDefault();
       if (domEv && typeof domEv.stopPropagation === "function") domEv.stopPropagation();
+      if (domEv && typeof domEv.stopImmediatePropagation === "function") domEv.stopImmediatePropagation();
       if (evt && typeof evt.stop === "function") evt.stop();
       handleTab(Boolean((data && data.shiftKey) || (domEv && domEv.shiftKey)));
     };
 
     editor.editing.view.document.on("keydown", onViewKeydown, { priority: "highest" });
+
+    // Cegat keystroke Tab pada level KeystrokeHandler CKEditor 5 jika tersedia
+    if (editor.keystrokes && typeof editor.keystrokes.set === "function") {
+      try {
+        editor.keystrokes.set("Tab", function (data, cancel) {
+          if (typeof cancel === "function") cancel();
+          handleTab(false);
+        }, { priority: "highest" });
+        editor.keystrokes.set("Shift+Tab", function (data, cancel) {
+          if (typeof cancel === "function") cancel();
+          handleTab(true);
+        }, { priority: "highest" });
+      } catch (e) {}
+    }
 
     const editableEl = editor.ui && editor.ui.view && editor.ui.view.editable
       ? editor.ui.view.editable.element
@@ -800,6 +847,7 @@
       if (e.key !== "Tab" && e.keyCode !== 9) return;
       e.preventDefault();
       e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
       handleTab(Boolean(e.shiftKey));
     };
 
