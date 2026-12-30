@@ -44,6 +44,8 @@
     { value: "2", label: "Spasi 2,0" }
   ];
   const TAB_STEP_MM = 12.7;
+  const PAGE_MARGIN_LEFT_MM = 20;
+  const PAGE_MARGIN_RIGHT_MM = 20;
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
   const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
   const AUTOSAVE_PREFIX = "portal_editor_autosave_v1:";
@@ -67,6 +69,7 @@
   let tableResizeCleanup = null;
   let tabKeyCleanup = null;
   let tabStopsMm = [];
+  let activeIndentMode = "firstLine"; // "firstLine" | "hanging" | "left"
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
@@ -368,7 +371,8 @@
         fontName: "Times New Roman, Times, serif",
         paperSize: document.getElementById("rtePaperSize")?.value || "A4",
         lineSpacing: activeLineSpacing || "1.5",
-        tabStopsMm: tabStopsMm.slice()
+        tabStopsMm: tabStopsMm.slice(),
+        activeIndentMode: activeIndentMode
       };
       sessionStorage.setItem(getAutosaveKey(), JSON.stringify(snapshot));
       sessionStorage.setItem("portal_active_surat", JSON.stringify(snapshot.doc));
@@ -448,18 +452,89 @@
     return "";
   }
 
+  function parseCssLengthToMm(rawVal) {
+    const raw = String(rawVal || "").trim();
+    if (!raw) return 0;
+    const mmMatch = raw.match(/^(-?[\d.]+)\s*mm$/i);
+    if (mmMatch) return Math.round(parseFloat(mmMatch[1]) * 10) / 10;
+    const pxMatch = raw.match(/^(-?[\d.]+)\s*px$/i);
+    if (pxMatch) return Math.round((parseFloat(pxMatch[1]) / 3.7795) * 10) / 10;
+    return 0;
+  }
+
   function registerBlockAttributes(editor) {
     const schema = editor.model.schema;
     const conversion = editor.conversion;
 
-    ["paragraph", "heading1", "heading2", "heading3", "listItem", "tableCell"].forEach(function (blockName) {
-      if (schema.isRegistered(blockName)) {
-        schema.extend(blockName, {
-          allowAttributes: ["lineHeight", "tabIndentMm"]
+    // Inline tab stop element (model-backed so Undo/Redo tracks it natively)
+    if (!schema.isRegistered("rteTabStop")) {
+      schema.register("rteTabStop", {
+        allowWhere: "$text",
+        isInline: true,
+        isObject: true,
+        allowAttributes: ["tabMm"]
+      });
+    }
+
+    conversion.for("upcast").elementToElement({
+      view: {
+        name: "span",
+        classes: "rte-tab-stop"
+      },
+      model: function (viewElement, conversionApi) {
+        const mm = parseCssLengthToMm(
+          viewElement.getAttribute("data-tab-mm") || viewElement.getStyle("width")
+        );
+        return conversionApi.writer.createElement("rteTabStop", {
+          tabMm: mm > 0 ? mm : TAB_STEP_MM
         });
       }
     });
 
+    conversion.for("editingDowncast").elementToElement({
+      model: "rteTabStop",
+      view: function (modelItem, conversionApi) {
+        const mm = Number(modelItem.getAttribute("tabMm") || TAB_STEP_MM);
+        return conversionApi.writer.createUIElement("span", {
+          class: "rte-tab-stop",
+          "data-tab-mm": String(mm),
+          style: "display:inline-block;width:" + mm + "mm;min-width:" + mm + "mm;"
+        }, function (domDocument) {
+          const domEl = domDocument.createElement("span");
+          domEl.className = "rte-tab-stop-inner";
+          domEl.textContent = "\u00A0";
+          return domEl;
+        });
+      }
+    });
+
+    conversion.for("dataDowncast").elementToElement({
+      model: "rteTabStop",
+      view: function (modelItem, conversionApi) {
+        const mm = Number(modelItem.getAttribute("tabMm") || TAB_STEP_MM);
+        return conversionApi.writer.createEmptyElement("span", {
+          class: "rte-tab-stop",
+          "data-tab-mm": String(mm),
+          style: "display:inline-block;width:" + mm + "mm;"
+        });
+      }
+    });
+
+    ["paragraph", "heading1", "heading2", "heading3", "listItem", "tableCell"].forEach(function (blockName) {
+      if (schema.isRegistered(blockName)) {
+        schema.extend(blockName, {
+          allowAttributes: [
+            "lineHeight",
+            "tabIndentMm",
+            "indentLeftMm",
+            "firstLineIndentMm",
+            "hangingIndentMm"
+          ]
+        });
+      }
+    });
+
+    // lineHeight: 100% model-driven (NO manual viewWriter outside model batch)
     conversion.for("upcast").attributeToAttribute({
       view: {
         name: /^(p|h[1-3]|li|td|th)$/,
@@ -475,21 +550,18 @@
       }
     });
 
-    conversion.for("downcast").add(function (dispatcher) {
-      dispatcher.on("attribute:lineHeight", function (evt, data, conversionApi) {
-        if (!conversionApi.consumable.consume(data.item, evt.name)) return;
-        const viewWriter = conversionApi.writer;
-        const viewElement = conversionApi.mapper.toViewElement(data.item);
-        if (!viewElement) return;
-        const norm = normalizeLineSpacingValue(data.attributeNewValue);
-        if (norm) {
-          viewWriter.setStyle("line-height", norm, viewElement);
-        } else {
-          viewWriter.removeStyle("line-height", viewElement);
-        }
-      }, { priority: "high" });
+    conversion.for("downcast").attributeToAttribute({
+      model: {
+        key: "lineHeight",
+        values: LINE_SPACING_OPTIONS.map(function (o) { return o.value; })
+      },
+      view: function (val) {
+        const norm = normalizeLineSpacingValue(val);
+        return norm ? { key: "style", value: { "line-height": norm } } : null;
+      }
     });
 
+    // Legacy tabIndentMm upcast -> mapped cleanly to indentLeftMm for backward compatibility
     conversion.for("upcast").attributeToAttribute({
       view: {
         name: /^(p|h[1-3]|li|td|th)$/,
@@ -498,31 +570,65 @@
         }
       },
       model: {
-        key: "tabIndentMm",
+        key: "indentLeftMm",
         value: function (viewElement) {
-          const raw = String(viewElement.getStyle("margin-left") || "").trim();
-          const mmMatch = raw.match(/([\d.]+)\s*mm/i);
-          if (mmMatch) return Math.max(0, Math.round(parseFloat(mmMatch[1]) * 10) / 10);
-          const pxMatch = raw.match(/([\d.]+)\s*px/i);
-          if (pxMatch) return Math.max(0, Math.round((parseFloat(pxMatch[1]) / 3.7795) * 10) / 10);
-          return 0;
+          return Math.max(0, parseCssLengthToMm(viewElement.getStyle("margin-left")));
+        }
+      }
+    });
+
+    conversion.for("upcast").attributeToAttribute({
+      view: {
+        name: /^(p|h[1-3]|li|td|th)$/,
+        styles: {
+          "text-indent": /.+/
+        }
+      },
+      model: {
+        key: "firstLineIndentMm",
+        value: function (viewElement) {
+          return parseCssLengthToMm(viewElement.getStyle("text-indent"));
         }
       }
     });
 
     conversion.for("downcast").add(function (dispatcher) {
-      dispatcher.on("attribute:tabIndentMm", function (evt, data, conversionApi) {
+      const syncIndentStyles = function (evt, data, conversionApi) {
         if (!conversionApi.consumable.consume(data.item, evt.name)) return;
-        const viewWriter = conversionApi.writer;
-        const viewElement = conversionApi.mapper.toViewElement(data.item);
+        const block = data.item;
+        const viewElement = conversionApi.mapper.toViewElement(block);
         if (!viewElement) return;
-        const num = Number(data.attributeNewValue) || 0;
-        if (num > 0) {
-          viewWriter.setStyle("margin-left", num + "mm", viewElement);
-        } else {
+        const viewWriter = conversionApi.writer;
+
+        const baseLeft = Number(block.getAttribute("indentLeftMm") || block.getAttribute("tabIndentMm") || 0);
+        const hanging = Number(block.getAttribute("hangingIndentMm") || 0);
+        const firstLine = Number(block.getAttribute("firstLineIndentMm") || 0);
+
+        if (hanging > 0) {
+          const totalLeft = Math.max(0, Math.round((baseLeft + hanging) * 10) / 10);
+          const negIndent = -Math.abs(Math.round(hanging * 10) / 10);
+          viewWriter.setStyle("padding-left", totalLeft + "mm", viewElement);
+          viewWriter.setStyle("text-indent", negIndent + "mm", viewElement);
           viewWriter.removeStyle("margin-left", viewElement);
+        } else {
+          viewWriter.removeStyle("padding-left", viewElement);
+          if (baseLeft > 0) {
+            viewWriter.setStyle("margin-left", baseLeft + "mm", viewElement);
+          } else {
+            viewWriter.removeStyle("margin-left", viewElement);
+          }
+          if (Math.abs(firstLine) > 0.05) {
+            viewWriter.setStyle("text-indent", firstLine + "mm", viewElement);
+          } else {
+            viewWriter.removeStyle("text-indent", viewElement);
+          }
         }
-      }, { priority: "high" });
+      };
+
+      dispatcher.on("attribute:indentLeftMm", syncIndentStyles, { priority: "high" });
+      dispatcher.on("attribute:tabIndentMm", syncIndentStyles, { priority: "high" });
+      dispatcher.on("attribute:firstLineIndentMm", syncIndentStyles, { priority: "high" });
+      dispatcher.on("attribute:hangingIndentMm", syncIndentStyles, { priority: "high" });
     });
   }
 
@@ -572,7 +678,9 @@
     const valid = normalizeLineSpacingValue(spacingValue) || "1.5";
     activeLineSpacing = valid;
 
-    const blocks = getTargetEditableBlocks(editor, null);
+    let blocks = getTargetEditableBlocks(editor, "lineHeight");
+    const contentBlocks = blocks.filter(function (b) { return b.name !== "tableCell"; });
+    if (contentBlocks.length) blocks = contentBlocks;
     if (!blocks.length) return;
 
     editor.model.change(function (writer) {
@@ -583,22 +691,13 @@
       });
     });
 
-    editor.editing.view.change(function (viewWriter) {
-      blocks.forEach(function (block) {
-        const viewEl = editor.editing.mapper.toViewElement(block);
-        if (viewEl) {
-          viewWriter.setStyle("line-height", valid, viewEl);
-        }
-      });
-    });
-
     syncPageBreakGuides();
     markDirty();
   }
 
   function getSelectedBlocksLineSpacing(editor) {
     if (!editor) return activeLineSpacing;
-    const blocks = getTargetEditableBlocks(editor, null);
+    const blocks = getTargetEditableBlocks(editor, "lineHeight");
     if (!blocks.length) return activeLineSpacing;
     const vals = blocks.map(function (b) { return String(b.getAttribute("lineHeight") || ""); });
     const first = vals[0];
@@ -711,85 +810,162 @@
     };
   }
 
-  function findDomViewElementForBlock(editor, block) {
+  function getContentRelativeCursorMm(editor) {
     try {
-      const viewEl = editor.editing.mapper.toViewElement(block);
-      if (!viewEl) return null;
-      return editor.editing.view.domConverter.mapViewToDom(viewEl) || null;
+      const page = document.getElementById("rtePage");
+      if (!page) return 0;
+      const pageRect = page.getBoundingClientRect();
+      const pageWidthMm = parseFloat(page.style.width) || 210;
+      if (!pageRect.width) return 0;
+
+      const domSelection = window.getSelection();
+      if (!domSelection || !domSelection.rangeCount) return 0;
+      const range = domSelection.getRangeAt(0).cloneRange();
+      range.collapse(true);
+      const rect = range.getBoundingClientRect();
+      const x = rect && rect.left ? rect.left : pageRect.left;
+      const fromPageMm = ((x - pageRect.left) / pageRect.width) * pageWidthMm;
+      return Math.max(0, Math.round((fromPageMm - PAGE_MARGIN_LEFT_MM) * 10) / 10);
     } catch (e) {
-      return null;
+      return 0;
     }
+  }
+
+  function getSortedTabStopsMm() {
+    return tabStopsMm
+      .map(function (v) { return Number(v); })
+      .filter(function (v) { return Number.isFinite(v) && v > 0; })
+      .sort(function (a, b) { return a - b; });
+  }
+
+  function isCursorAtBlockStart(editor, block) {
+    const sel = editor.model.document.selection;
+    if (!sel.isCollapsed) return false;
+    const pos = sel.getFirstPosition();
+    if (!pos) return false;
+    const rangeBefore = editor.model.createRange(editor.model.createPositionAt(block, 0), pos);
+    for (const item of rangeBefore.getItems()) {
+      if (item.is("$textProxy") && item.data.trim().length > 0) return false;
+      if (item.name === "rteTabStop") return false;
+    }
+    return true;
+  }
+
+  function setBlockIndentAttributes(editor, blocks, patch) {
+    if (!editor || !blocks || !blocks.length) return;
+    editor.model.change(function (writer) {
+      blocks.forEach(function (block) {
+        Object.keys(patch).forEach(function (attr) {
+          if (!editor.model.schema.checkAttribute(block, attr)) return;
+          const val = patch[attr];
+          if (val === null || val === undefined || (typeof val === "number" && Math.abs(val) < 0.05)) {
+            writer.removeAttribute(attr, block);
+          } else {
+            writer.setAttribute(attr, Math.round(val * 10) / 10, block);
+          }
+        });
+      });
+    });
+    syncPageBreakGuides();
+    markDirty();
   }
 
   function insertTabIndentation(editor, reverse) {
     if (!editor) return;
     let blocks = getTargetEditableBlocks(editor, null);
-
-    // Utamakan blok konten (paragraph/heading/listItem) daripada pembungkus tableCell jika keduanya ada
     const contentBlocks = blocks.filter(function (b) { return b.name !== "tableCell"; });
-    if (contentBlocks.length) {
-      blocks = contentBlocks;
-    }
+    if (contentBlocks.length) blocks = contentBlocks;
     if (!blocks.length) return;
 
-    const sortedStops = tabStopsMm
-      .map(function (v) { return Number(v); })
-      .filter(function (v) { return Number.isFinite(v) && v > 0; })
-      .sort(function (a, b) { return a - b; });
+    const primaryBlock = blocks[0];
+    const sortedStops = getSortedTabStopsMm();
+    const sel = editor.model.document.selection;
 
-    const nextValues = new Map();
+    // 1. Reverse (Shift+Tab): remove nearest inline tab stop before cursor, or step back indent
+    if (reverse) {
+      if (sel.isCollapsed && !isCursorAtBlockStart(editor, primaryBlock)) {
+        const pos = sel.getFirstPosition();
+        const rangeBefore = editor.model.createRange(editor.model.createPositionAt(primaryBlock, 0), pos);
+        let lastTabNode = null;
+        for (const item of rangeBefore.getItems()) {
+          if (item.name === "rteTabStop") lastTabNode = item;
+        }
+        if (lastTabNode) {
+          editor.model.change(function (writer) {
+            writer.remove(lastTabNode);
+          });
+          syncPageBreakGuides();
+          markDirty();
+          return;
+        }
+      }
+
+      editor.model.change(function (writer) {
+        blocks.forEach(function (block) {
+          if (activeIndentMode === "hanging") {
+            const curH = Number(block.getAttribute("hangingIndentMm") || 0);
+            const nextH = Math.max(0, Math.round((curH - TAB_STEP_MM) * 10) / 10);
+            if (nextH <= 0) writer.removeAttribute("hangingIndentMm", block);
+            else writer.setAttribute("hangingIndentMm", nextH, block);
+          } else if (activeIndentMode === "left") {
+            const curL = Number(block.getAttribute("indentLeftMm") || block.getAttribute("tabIndentMm") || 0);
+            const prevL = sortedStops.filter(function (mm) { return mm < curL - 0.5; });
+            const nextL = prevL.length ? prevL[prevL.length - 1] : Math.max(0, Math.round((curL - TAB_STEP_MM) * 10) / 10);
+            writer.removeAttribute("tabIndentMm", block);
+            if (nextL <= 0) writer.removeAttribute("indentLeftMm", block);
+            else writer.setAttribute("indentLeftMm", nextL, block);
+          } else {
+            const curF = Number(block.getAttribute("firstLineIndentMm") || 0);
+            const nextF = Math.max(0, Math.round((curF - TAB_STEP_MM) * 10) / 10);
+            if (nextF <= 0) writer.removeAttribute("firstLineIndentMm", block);
+            else writer.setAttribute("firstLineIndentMm", nextF, block);
+          }
+        });
+      });
+      syncPageBreakGuides();
+      markDirty();
+      return;
+    }
+
+    // 2. Forward Tab at start of paragraph -> First-Line / Hanging / Left indent (MS Word style)
+    if (sel.isCollapsed && isCursorAtBlockStart(editor, primaryBlock) && primaryBlock.name !== "listItem") {
+      editor.model.change(function (writer) {
+        blocks.forEach(function (block) {
+          if (activeIndentMode === "hanging") {
+            const curH = Number(block.getAttribute("hangingIndentMm") || 0);
+            const nextH = sortedStops.find(function (mm) { return mm > curH + 0.5; }) ??
+              Math.round((curH + TAB_STEP_MM) * 10) / 10;
+            writer.setAttribute("hangingIndentMm", nextH, block);
+          } else if (activeIndentMode === "left") {
+            const curL = Number(block.getAttribute("indentLeftMm") || block.getAttribute("tabIndentMm") || 0);
+            const nextL = sortedStops.find(function (mm) { return mm > curL + 0.5; }) ??
+              Math.round((curL + TAB_STEP_MM) * 10) / 10;
+            writer.removeAttribute("tabIndentMm", block);
+            writer.setAttribute("indentLeftMm", nextL, block);
+          } else {
+            const curF = Number(block.getAttribute("firstLineIndentMm") || 0);
+            const nextF = sortedStops.find(function (mm) { return mm > curF + 0.5; }) ??
+              Math.round((curF + TAB_STEP_MM) * 10) / 10;
+            writer.setAttribute("firstLineIndentMm", nextF, block);
+          }
+        });
+      });
+      syncPageBreakGuides();
+      markDirty();
+      return;
+    }
+
+    // 3. Forward Tab mid-line -> insert inline tab stop jumping to next ruler 'L' marker
+    const cursorMm = getContentRelativeCursorMm(editor);
+    const nextStop = sortedStops.find(function (mm) { return mm > cursorMm + 1.2; });
+    const gapMm = nextStop !== undefined
+      ? Math.max(4, Math.round((nextStop - cursorMm) * 10) / 10)
+      : TAB_STEP_MM;
 
     editor.model.change(function (writer) {
-      blocks.forEach(function (block) {
-        const currentMm = Number(block.getAttribute("tabIndentMm") || 0);
-        let nextMm = currentMm;
-
-        if (!reverse) {
-          const nextStop = sortedStops.find(function (mm) { return mm > currentMm + 0.5; });
-          nextMm = nextStop !== undefined
-            ? nextStop
-            : Math.round((currentMm + TAB_STEP_MM) * 10) / 10;
-        } else {
-          const prevStops = sortedStops.filter(function (mm) { return mm < currentMm - 0.5; });
-          if (prevStops.length) {
-            nextMm = prevStops[prevStops.length - 1];
-          } else {
-            nextMm = Math.max(0, Math.round((currentMm - TAB_STEP_MM) * 10) / 10);
-          }
-        }
-
-        nextValues.set(block, nextMm);
-
-        if (editor.model.schema.checkAttribute(block, "tabIndentMm")) {
-          if (nextMm <= 0) {
-            writer.removeAttribute("tabIndentMm", block);
-          } else {
-            writer.setAttribute("tabIndentMm", nextMm, block);
-          }
-        }
-      });
-    });
-
-    editor.editing.view.change(function (viewWriter) {
-      blocks.forEach(function (block) {
-        const viewEl = editor.editing.mapper.toViewElement(block);
-        const num = Number(nextValues.get(block) || 0);
-        if (viewEl) {
-          if (num > 0) {
-            viewWriter.setStyle("margin-left", num + "mm", viewEl);
-          } else {
-            viewWriter.removeStyle("margin-left", viewEl);
-          }
-        }
-        const domEl = findDomViewElementForBlock(editor, block);
-        if (domEl) {
-          if (num > 0) {
-            domEl.style.marginLeft = num + "mm";
-          } else {
-            domEl.style.marginLeft = "";
-          }
-        }
-      });
+      const tabEl = writer.createElement("rteTabStop", { tabMm: gapMm });
+      editor.model.insertContent(tabEl, sel);
+      writer.setSelection(tabEl, "after");
     });
 
     syncPageBreakGuides();
@@ -825,7 +1001,6 @@
 
     editor.editing.view.document.on("keydown", onViewKeydown, { priority: "highest" });
 
-    // Cegat keystroke Tab pada level KeystrokeHandler CKEditor 5 jika tersedia
     if (editor.keystrokes && typeof editor.keystrokes.set === "function") {
       try {
         editor.keystrokes.set("Tab", function (data, cancel) {
@@ -874,6 +1049,18 @@
     return guide;
   }
 
+  function getActiveBlockIndentSummary() {
+    if (!ckEditorInstance) return { left: 0, firstLine: 0, hanging: 0 };
+    const blocks = getTargetEditableBlocks(ckEditorInstance, null);
+    const block = blocks.find(function (b) { return b.name !== "tableCell"; }) || blocks[0];
+    if (!block) return { left: 0, firstLine: 0, hanging: 0 };
+    return {
+      left: Number(block.getAttribute("indentLeftMm") || block.getAttribute("tabIndentMm") || 0),
+      firstLine: Number(block.getAttribute("firstLineIndentMm") || 0),
+      hanging: Number(block.getAttribute("hangingIndentMm") || 0)
+    };
+  }
+
   function bindTabRuler() {
     const workspace = document.querySelector(".rte-workspace");
     const paperBar = document.querySelector(".rte-paper-bar");
@@ -885,7 +1072,7 @@
       ruler = document.createElement("div");
       ruler.id = "rteTabRuler";
       ruler.className = "rte-tab-ruler";
-      ruler.setAttribute("title", "Klik pada penggaris untuk menambah/menghapus Left Tab Stop (mm)");
+      ruler.setAttribute("title", "Klik ruler untuk Left Tab Stop (L). Drag segitiga/kotak untuk Indent.");
       if (paperBar && paperBar.parentNode === workspace) {
         paperBar.insertAdjacentElement("afterend", ruler);
       } else {
@@ -897,22 +1084,153 @@
     const hideGuide = function () {
       guide.classList.remove("is-visible");
     };
-    const showGuideAtClientX = function (clientX) {
+    const showGuideAtMmFromContent = function (contentMm) {
       const pageRect = page.getBoundingClientRect();
+      const pageWidthMm = parseFloat(page.style.width) || 210;
       if (!pageRect.width) return;
-      const x = Math.max(0, Math.min(pageRect.width, clientX - pageRect.left));
+      const clampedMm = Math.max(0, Math.min(pageWidthMm - PAGE_MARGIN_LEFT_MM - PAGE_MARGIN_RIGHT_MM, contentMm));
+      const x = ((PAGE_MARGIN_LEFT_MM + clampedMm) / pageWidthMm) * pageRect.width;
       guide.style.left = x + "px";
       guide.classList.add("is-visible");
     };
 
+    const pageWidthMm = parseFloat(page.style.width) || 210;
+    const contentWidthMm = Math.max(60, pageWidthMm - PAGE_MARGIN_LEFT_MM - PAGE_MARGIN_RIGHT_MM);
+    const toPct = function (contentMm) {
+      return (((PAGE_MARGIN_LEFT_MM + contentMm) / pageWidthMm) * 100) + "%";
+    };
+
     const renderStops = function () {
       ruler.textContent = "";
-      const pageWidthMm = parseFloat(page.style.width) || 210;
+
+      // Mode switcher badge on far left of ruler (cycles First-Line / Hanging / Left Indent)
+      const modeBtn = document.createElement("button");
+      modeBtn.type = "button";
+      modeBtn.className = "rte-indent-mode-btn";
+      const modeLabels = {
+        firstLine: "FL",
+        hanging: "HG",
+        left: "LM"
+      };
+      const modeTitles = {
+        firstLine: "Mode Tab aktif: First-Line Indent (klik untuk ganti)",
+        hanging: "Mode Tab aktif: Hanging Indent (klik untuk ganti)",
+        left: "Mode Tab aktif: Left Margin (klik untuk ganti)"
+      };
+      modeBtn.textContent = modeLabels[activeIndentMode] || "FL";
+      modeBtn.title = modeTitles[activeIndentMode] || modeTitles.firstLine;
+      modeBtn.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        activeIndentMode =
+          activeIndentMode === "firstLine"
+            ? "hanging"
+            : activeIndentMode === "hanging"
+              ? "left"
+              : "firstLine";
+        renderStops();
+        persistLocalAutosave();
+      });
+      ruler.appendChild(modeBtn);
+
+      const indent = getActiveBlockIndentSummary();
+      const firstLinePosMm = indent.hanging > 0
+        ? indent.left
+        : indent.left + indent.firstLine;
+      const hangingPosMm = indent.left + indent.hanging;
+      const leftBoxPosMm = indent.left;
+
+      const attachHandleDrag = function (el, kind) {
+        el.addEventListener("mousedown", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+
+          const onMove = function (moveEv) {
+            const rRect = ruler.getBoundingClientRect();
+            if (!rRect.width) return;
+            const ratio = Math.max(0, Math.min(1, (moveEv.clientX - rRect.left) / rRect.width));
+            const mmFromPage = ratio * pageWidthMm;
+            const nextMm = Math.max(
+              kind === "firstLine" ? -PAGE_MARGIN_LEFT_MM : 0,
+              Math.min(contentWidthMm, Math.round((mmFromPage - PAGE_MARGIN_LEFT_MM) * 2) / 2)
+            );
+            el.style.left = toPct(nextMm);
+            el.dataset.dragMm = String(nextMm);
+            showGuideAtMmFromContent(Math.max(0, nextMm));
+          };
+
+          const onUp = function () {
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+            hideGuide();
+            if (!ckEditorInstance || el.dataset.dragMm === undefined) return;
+            const targetMm = Number(el.dataset.dragMm);
+            let blocks = getTargetEditableBlocks(ckEditorInstance, null);
+            const contentBlocks = blocks.filter(function (b) { return b.name !== "tableCell"; });
+            if (contentBlocks.length) blocks = contentBlocks;
+            if (!blocks.length) return;
+
+            if (kind === "firstLine") {
+              activeIndentMode = "firstLine";
+              setBlockIndentAttributes(ckEditorInstance, blocks, {
+                hangingIndentMm: 0,
+                firstLineIndentMm: targetMm
+              });
+            } else if (kind === "hanging") {
+              activeIndentMode = "hanging";
+              const baseLeft = Number(blocks[0].getAttribute("indentLeftMm") || blocks[0].getAttribute("tabIndentMm") || 0);
+              setBlockIndentAttributes(ckEditorInstance, blocks, {
+                firstLineIndentMm: 0,
+                hangingIndentMm: Math.max(0, targetMm - baseLeft)
+              });
+            } else if (kind === "left") {
+              activeIndentMode = "left";
+              setBlockIndentAttributes(ckEditorInstance, blocks, {
+                tabIndentMm: null,
+                indentLeftMm: Math.max(0, targetMm)
+              });
+            }
+            renderStops();
+          };
+
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
+        });
+      };
+
+      // 1. Segitiga Atas: First-Line Indent
+      const firstLineHandle = document.createElement("button");
+      firstLineHandle.type = "button";
+      firstLineHandle.className = "rte-indent-handle is-first-line" + (activeIndentMode === "firstLine" ? " is-active" : "");
+      firstLineHandle.style.left = toPct(firstLinePosMm);
+      firstLineHandle.title = "First-Line Indent (" + firstLinePosMm + " mm) — drag untuk geser";
+      attachHandleDrag(firstLineHandle, "firstLine");
+      ruler.appendChild(firstLineHandle);
+
+      // 2. Segitiga Bawah: Hanging Indent
+      const hangingHandle = document.createElement("button");
+      hangingHandle.type = "button";
+      hangingHandle.className = "rte-indent-handle is-hanging" + (activeIndentMode === "hanging" ? " is-active" : "");
+      hangingHandle.style.left = toPct(hangingPosMm);
+      hangingHandle.title = "Hanging Indent (" + hangingPosMm + " mm) — drag untuk geser";
+      attachHandleDrag(hangingHandle, "hanging");
+      ruler.appendChild(hangingHandle);
+
+      // 3. Kotak Bawah: Left Indent (Margin Kiri Blok)
+      const leftBoxHandle = document.createElement("button");
+      leftBoxHandle.type = "button";
+      leftBoxHandle.className = "rte-indent-handle is-left-box" + (activeIndentMode === "left" ? " is-active" : "");
+      leftBoxHandle.style.left = toPct(leftBoxPosMm);
+      leftBoxHandle.title = "Left Indent (" + leftBoxPosMm + " mm) — drag untuk geser";
+      attachHandleDrag(leftBoxHandle, "left");
+      ruler.appendChild(leftBoxHandle);
+
+      // Left Tab Stop Markers ('L')
       tabStopsMm.forEach(function (mm) {
         const marker = document.createElement("button");
         marker.type = "button";
         marker.className = "rte-tab-stop-marker";
-        marker.style.left = ((mm / pageWidthMm) * 100) + "%";
+        marker.style.left = toPct(mm);
         marker.title = "Left Tab " + mm + " mm (drag untuk geser, klik untuk hapus)";
         marker.textContent = "L";
 
@@ -930,10 +1248,10 @@
             const rRect = ruler.getBoundingClientRect();
             if (!rRect.width) return;
             const ratio = Math.max(0, Math.min(1, (moveEv.clientX - rRect.left) / rRect.width));
-            const nextMm = Math.round(ratio * pageWidthMm);
-            marker.style.left = ((nextMm / pageWidthMm) * 100) + "%";
+            const nextMm = Math.max(0, Math.min(contentWidthMm, Math.round((ratio * pageWidthMm - PAGE_MARGIN_LEFT_MM) * 2) / 2));
+            marker.style.left = toPct(nextMm);
             marker.dataset.dragMm = String(nextMm);
-            showGuideAtClientX(moveEv.clientX);
+            showGuideAtMmFromContent(nextMm);
           };
 
           const onUp = function () {
@@ -970,15 +1288,19 @@
     if (ruler.dataset.bound !== "true") {
       ruler.dataset.bound = "true";
       ruler.addEventListener("mousemove", function (ev) {
-        showGuideAtClientX(ev.clientX);
+        const rect = ruler.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        const contentMm = ratio * pageWidthMm - PAGE_MARGIN_LEFT_MM;
+        showGuideAtMmFromContent(contentMm);
       });
       ruler.addEventListener("mouseleave", hideGuide);
       ruler.addEventListener("click", function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest("button")) return;
         const rect = ruler.getBoundingClientRect();
         if (!rect.width) return;
-        const pageWidthMm = parseFloat(page.style.width) || 210;
         const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-        const mm = Math.round(ratio * pageWidthMm);
+        const mm = Math.max(0, Math.min(contentWidthMm, Math.round((ratio * pageWidthMm - PAGE_MARGIN_LEFT_MM) * 2) / 2));
         const exists = tabStopsMm.some(function (v) { return Math.abs(v - mm) <= 2; });
         if (!exists) {
           tabStopsMm.push(mm);
@@ -1444,6 +1766,7 @@
 
       ckEditorInstance.model.document.selection.on("change:range", function () {
         syncToolbarIndicators(ckEditorInstance);
+        bindTabRuler();
       });
 
       ckEditorInstance.ui.on("update", function () {
@@ -1455,6 +1778,7 @@
         updateBodyCounter();
         syncToolbarIndicators(ckEditorInstance);
         syncPageBreakGuides();
+        bindTabRuler();
         markDirty();
       });
 
@@ -1958,6 +2282,9 @@
 
         if (auto && Array.isArray(auto.tabStopsMm)) {
           tabStopsMm = auto.tabStopsMm.slice();
+        }
+        if (auto && auto.activeIndentMode) {
+          activeIndentMode = auto.activeIndentMode;
         }
         const paperSel = document.getElementById("rtePaperSize");
         if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
