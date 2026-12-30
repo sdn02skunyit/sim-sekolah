@@ -134,16 +134,16 @@
       display: inline-block;
     }
 
-    /* Dropdown Font Family & Font Size: jaga agar label tidak kosong & tidak terpotong */
+    /* Dropdown Font Family & Font Size: pastikan label selalu terlihat jelas & tidak terpotong */
     .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button {
-      min-width: 142px;
-      max-width: 205px;
+      min-width: 148px;
+      max-width: 215px;
       justify-content: space-between;
     }
 
     .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button {
-      min-width: 82px;
-      max-width: 112px;
+      min-width: 86px;
+      max-width: 118px;
       justify-content: space-between;
     }
 
@@ -165,6 +165,10 @@
 
     .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
     .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
+      display: inline-block !important;
+      width: auto !important;
+      font-size: 12px !important;
+      line-height: 1.2 !important;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -411,7 +415,7 @@
       color: #0f172a;
       font-family: inherit;
       font-size: 13pt;
-      line-height: var(--rte-line-height, 1.5);
+      line-height: inherit;
       padding: 6px 8px;
       box-shadow: none;
       tab-size: 4;
