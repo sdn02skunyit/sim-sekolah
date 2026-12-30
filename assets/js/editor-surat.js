@@ -4,39 +4,6 @@
     { value: "STANDAR", label: "Surat Standar" },
     { value: "JUDUL_TENGAH", label: "Surat Judul Tengah" }
   ];
-  const FONT_SIZE_OPTIONS = [
-    { title: "4 pt", model: "4pt" },
-    { title: "6 pt", model: "6pt" },
-    { title: "8 pt", model: "8pt" },
-    { title: "9 pt", model: "9pt" },
-    { title: "10 pt", model: "10pt" },
-    { title: "11 pt", model: "11pt" },
-    { title: "12 pt", model: "12pt" },
-    { title: "14 pt", model: "14pt" },
-    { title: "16 pt", model: "16pt" },
-    { title: "18 pt", model: "18pt" },
-    { title: "20 pt", model: "20pt" },
-    { title: "24 pt", model: "24pt" },
-    { title: "28 pt", model: "28pt" },
-    { title: "36 pt", model: "36pt" },
-    { title: "48 pt", model: "48pt" },
-    { title: "72 pt", model: "72pt" },
-    { title: "96 pt", model: "96pt" },
-    { title: "120 pt", model: "120pt" },
-    { title: "144 pt", model: "144pt" }
-  ];
-  const FONT_FAMILY_OPTIONS = [
-    { label: "Default", model: "default" },
-    { label: "Times New Roman", model: "Times New Roman, Times, serif" },
-    { label: "Cambria", model: "Cambria, Georgia, serif" },
-    { label: "Bookman Old Style", model: '"Bookman Old Style", "URW Bookman", Georgia, serif' },
-    { label: "Georgia", model: "Georgia, serif" },
-    { label: "Garamond", model: "Garamond, 'Times New Roman', serif" },
-    { label: "Arial", model: "Arial, Helvetica, sans-serif" },
-    { label: "Calibri", model: "Calibri, Arial, sans-serif" },
-    { label: "Trebuchet MS", model: '"Trebuchet MS", Helvetica, sans-serif' },
-    { label: "Courier New", model: '"Courier New", Courier, monospace' }
-  ];
   const LINE_SPACING_OPTIONS = [
     { value: "1", label: "Spasi 1,0" },
     { value: "1.15", label: "Spasi 1,15" },
@@ -44,8 +11,6 @@
     { value: "2", label: "Spasi 2,0" }
   ];
   const TAB_STEP_MM = 12.7;
-  const PAGE_MARGIN_LEFT_MM = 20;
-  const PAGE_MARGIN_RIGHT_MM = 20;
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
   const MASTER_PIHAK_TTL_MS = 5 * 60 * 1000;
   const AUTOSAVE_PREFIX = "portal_editor_autosave_v1:";
@@ -58,7 +23,8 @@
   let isFinalizing = false;
   let isApplyingEditorData = false;
   let pendingEditorHtml = "";
-  let ckEditorInstance = null;
+  let editorAdapter = null;
+  let fallbackEditorCleanup = null;
   let lastSavedText = "Belum ada perubahan";
   let masterPihakMemoryCache = null;
   let masterPihakLoadingPromise = null;
@@ -69,7 +35,6 @@
   let tableResizeCleanup = null;
   let tabKeyCleanup = null;
   let tabStopsMm = [];
-  let activeIndentMode = "firstLine"; // "firstLine" | "hanging" | "left"
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
@@ -371,8 +336,7 @@
         fontName: "Times New Roman, Times, serif",
         paperSize: document.getElementById("rtePaperSize")?.value || "A4",
         lineSpacing: activeLineSpacing || "1.5",
-        tabStopsMm: tabStopsMm.slice(),
-        activeIndentMode: activeIndentMode
+        tabStopsMm: tabStopsMm.slice()
       };
       sessionStorage.setItem(getAutosaveKey(), JSON.stringify(snapshot));
       sessionStorage.setItem("portal_active_surat", JSON.stringify(snapshot.doc));
@@ -409,8 +373,12 @@
   }
 
   function getEditorBodyHtml() {
-    if (ckEditorInstance) {
-      return String(ckEditorInstance.getData() || "");
+    if (editorAdapter && typeof editorAdapter.getHtml === "function") {
+      return String(editorAdapter.getHtml() || "");
+    }
+    const el = getBodyEditorEl();
+    if (el && el.isContentEditable) {
+      return String(el.innerHTML || "");
     }
     return String(pendingEditorHtml || "");
   }
@@ -422,14 +390,19 @@
   function setEditorBodyHtml(html) {
     const cleanHtml = String(html || "");
     pendingEditorHtml = cleanHtml;
-    if (!ckEditorInstance) return;
-
-    const current = String(ckEditorInstance.getData() || "");
-    if (current === cleanHtml) return;
 
     isApplyingEditorData = true;
     try {
-      ckEditorInstance.setData(cleanHtml);
+      if (editorAdapter && typeof editorAdapter.setHtml === "function") {
+        if (String(editorAdapter.getHtml() || "") !== cleanHtml) {
+          editorAdapter.setHtml(cleanHtml);
+        }
+        return;
+      }
+      const el = getBodyEditorEl();
+      if (el && el.innerHTML !== cleanHtml) {
+        el.innerHTML = cleanHtml;
+      }
     } finally {
       isApplyingEditorData = false;
     }
@@ -452,589 +425,88 @@
     return "";
   }
 
-  function parseCssLengthToMm(rawVal) {
-    const raw = String(rawVal || "").trim();
-    if (!raw) return 0;
-    const mmMatch = raw.match(/^(-?[\d.]+)\s*mm$/i);
-    if (mmMatch) return Math.round(parseFloat(mmMatch[1]) * 10) / 10;
-    const pxMatch = raw.match(/^(-?[\d.]+)\s*px$/i);
-    if (pxMatch) return Math.round((parseFloat(pxMatch[1]) / 3.7795) * 10) / 10;
-    return 0;
-  }
-
-  function registerBlockAttributes(editor) {
-    const schema = editor.model.schema;
-    const conversion = editor.conversion;
-
-    // Inline tab stop element (model-backed so Undo/Redo tracks it natively)
-    if (!schema.isRegistered("rteTabStop")) {
-      schema.register("rteTabStop", {
-        allowWhere: "$text",
-        isInline: true,
-        isObject: true,
-        allowAttributes: ["tabMm"]
-      });
-    }
-
-    conversion.for("upcast").elementToElement({
-      view: {
-        name: "span",
-        classes: "rte-tab-stop"
-      },
-      model: function (viewElement, conversionApi) {
-        const mm = parseCssLengthToMm(
-          viewElement.getAttribute("data-tab-mm") || viewElement.getStyle("width")
-        );
-        return conversionApi.writer.createElement("rteTabStop", {
-          tabMm: mm > 0 ? mm : TAB_STEP_MM
-        });
-      }
-    });
-
-    conversion.for("editingDowncast").elementToElement({
-      model: "rteTabStop",
-      view: function (modelItem, conversionApi) {
-        const mm = Number(modelItem.getAttribute("tabMm") || TAB_STEP_MM);
-        return conversionApi.writer.createUIElement("span", {
-          class: "rte-tab-stop",
-          "data-tab-mm": String(mm),
-          style: "display:inline-block;width:" + mm + "mm;min-width:" + mm + "mm;"
-        }, function (domDocument) {
-          const domEl = domDocument.createElement("span");
-          domEl.className = "rte-tab-stop-inner";
-          domEl.textContent = "\u00A0";
-          return domEl;
-        });
-      }
-    });
-
-    conversion.for("dataDowncast").elementToElement({
-      model: "rteTabStop",
-      view: function (modelItem, conversionApi) {
-        const mm = Number(modelItem.getAttribute("tabMm") || TAB_STEP_MM);
-        return conversionApi.writer.createEmptyElement("span", {
-          class: "rte-tab-stop",
-          "data-tab-mm": String(mm),
-          style: "display:inline-block;width:" + mm + "mm;"
-        });
-      }
-    });
-
-    ["paragraph", "heading1", "heading2", "heading3", "listItem", "tableCell"].forEach(function (blockName) {
-      if (schema.isRegistered(blockName)) {
-        schema.extend(blockName, {
-          allowAttributes: [
-            "lineHeight",
-            "tabIndentMm",
-            "indentLeftMm",
-            "firstLineIndentMm",
-            "hangingIndentMm"
-          ]
-        });
-      }
-    });
-
-    // lineHeight: 100% model-driven (NO manual viewWriter outside model batch)
-    conversion.for("upcast").attributeToAttribute({
-      view: {
-        name: /^(p|h[1-3]|li|td|th)$/,
-        styles: {
-          "line-height": /.+/
-        }
-      },
-      model: {
-        key: "lineHeight",
-        value: function (viewElement) {
-          return normalizeLineSpacingValue(viewElement.getStyle("line-height"));
-        }
-      }
-    });
-
-    conversion.for("downcast").attributeToAttribute({
-      model: {
-        key: "lineHeight",
-        values: LINE_SPACING_OPTIONS.map(function (o) { return o.value; })
-      },
-      view: function (val) {
-        const norm = normalizeLineSpacingValue(val);
-        return norm ? { key: "style", value: { "line-height": norm } } : null;
-      }
-    });
-
-    // Legacy tabIndentMm upcast -> mapped cleanly to indentLeftMm for backward compatibility
-    conversion.for("upcast").attributeToAttribute({
-      view: {
-        name: /^(p|h[1-3]|li|td|th)$/,
-        styles: {
-          "margin-left": /.+/
-        }
-      },
-      model: {
-        key: "indentLeftMm",
-        value: function (viewElement) {
-          return Math.max(0, parseCssLengthToMm(viewElement.getStyle("margin-left")));
-        }
-      }
-    });
-
-    conversion.for("upcast").attributeToAttribute({
-      view: {
-        name: /^(p|h[1-3]|li|td|th)$/,
-        styles: {
-          "text-indent": /.+/
-        }
-      },
-      model: {
-        key: "firstLineIndentMm",
-        value: function (viewElement) {
-          return parseCssLengthToMm(viewElement.getStyle("text-indent"));
-        }
-      }
-    });
-
-    conversion.for("downcast").add(function (dispatcher) {
-      const syncIndentStyles = function (evt, data, conversionApi) {
-        if (!conversionApi.consumable.consume(data.item, evt.name)) return;
-        const block = data.item;
-        const viewElement = conversionApi.mapper.toViewElement(block);
-        if (!viewElement) return;
-        const viewWriter = conversionApi.writer;
-
-        const baseLeft = Number(block.getAttribute("indentLeftMm") || block.getAttribute("tabIndentMm") || 0);
-        const hanging = Number(block.getAttribute("hangingIndentMm") || 0);
-        const firstLine = Number(block.getAttribute("firstLineIndentMm") || 0);
-
-        if (hanging > 0) {
-          const totalLeft = Math.max(0, Math.round((baseLeft + hanging) * 10) / 10);
-          const negIndent = -Math.abs(Math.round(hanging * 10) / 10);
-          viewWriter.setStyle("padding-left", totalLeft + "mm", viewElement);
-          viewWriter.setStyle("text-indent", negIndent + "mm", viewElement);
-          viewWriter.removeStyle("margin-left", viewElement);
-        } else {
-          viewWriter.removeStyle("padding-left", viewElement);
-          if (baseLeft > 0) {
-            viewWriter.setStyle("margin-left", baseLeft + "mm", viewElement);
-          } else {
-            viewWriter.removeStyle("margin-left", viewElement);
-          }
-          if (Math.abs(firstLine) > 0.05) {
-            viewWriter.setStyle("text-indent", firstLine + "mm", viewElement);
-          } else {
-            viewWriter.removeStyle("text-indent", viewElement);
-          }
-        }
-      };
-
-      dispatcher.on("attribute:indentLeftMm", syncIndentStyles, { priority: "high" });
-      dispatcher.on("attribute:tabIndentMm", syncIndentStyles, { priority: "high" });
-      dispatcher.on("attribute:firstLineIndentMm", syncIndentStyles, { priority: "high" });
-      dispatcher.on("attribute:hangingIndentMm", syncIndentStyles, { priority: "high" });
-    });
-  }
-
-  function getTargetEditableBlocks(editor, attrName) {
-    const model = editor.model;
-    const blocks = [];
-    const seen = new Set();
-
-    const addBlock = function (candidate) {
-      if (!candidate || seen.has(candidate)) return;
-      if (candidate.is && candidate.is("rootElement")) return;
-      const schemaOk = !attrName || model.schema.checkAttribute(candidate, attrName);
-      if (schemaOk && (candidate.is("element") || candidate.is("documentFragment"))) {
-        seen.add(candidate);
-        blocks.push(candidate);
-      }
-    };
-
-    Array.from(model.document.selection.getSelectedBlocks()).forEach(function (block) {
-      addBlock(block);
-      let anc = block.parent;
-      while (anc && anc !== model.document.getRoot()) {
-        if (anc.name === "listItem" || anc.name === "tableCell") {
-          addBlock(anc);
-        }
-        anc = anc.parent;
-      }
-    });
-
-    if (!blocks.length) {
-      const pos = model.document.selection.getFirstPosition();
-      let cur = pos ? pos.parent : null;
-      while (cur && cur !== model.document.getRoot()) {
-        if (cur.is("element")) {
-          addBlock(cur);
-          break;
-        }
-        cur = cur.parent;
-      }
-    }
-
-    return blocks;
-  }
-
-  function applyLineSpacingToSelection(editor, spacingValue) {
-    if (!editor) return;
+  function applyLineSpacingToSelection(spacingValue) {
     const valid = normalizeLineSpacingValue(spacingValue) || "1.5";
     activeLineSpacing = valid;
 
-    let blocks = getTargetEditableBlocks(editor, "lineHeight");
-    const contentBlocks = blocks.filter(function (b) { return b.name !== "tableCell"; });
-    if (contentBlocks.length) blocks = contentBlocks;
-    if (!blocks.length) return;
-
-    editor.model.change(function (writer) {
-      blocks.forEach(function (block) {
-        if (editor.model.schema.checkAttribute(block, "lineHeight")) {
-          writer.setAttribute("lineHeight", valid, block);
-        }
-      });
-    });
+    if (editorAdapter && typeof editorAdapter.setLineHeight === "function") {
+      editorAdapter.setLineHeight(valid);
+    } else {
+      const page = document.getElementById("rtePage");
+      if (page) page.style.setProperty("--rte-line-height", valid);
+    }
 
     syncPageBreakGuides();
     markDirty();
   }
 
-  function getSelectedBlocksLineSpacing(editor) {
-    if (!editor) return activeLineSpacing;
-    const blocks = getTargetEditableBlocks(editor, "lineHeight");
-    if (!blocks.length) return activeLineSpacing;
-    const vals = blocks.map(function (b) { return String(b.getAttribute("lineHeight") || ""); });
-    const first = vals[0];
-    if (!first) return "";
-    return vals.every(function (v) { return v === first; }) ? first : "mixed";
-  }
-
-  function createLineSpacingIconSvg() {
-    return (
-      '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">' +
-      '<path d="M5 4.5L2.8 6.7h1.6v6.6H2.8L5 15.5l2.2-2.2H5.6V6.7h1.6L5 4.5zM9.5 5.5h8v1.6h-8V5.5zm0 3.7h8v1.6h-8V9.2zm0 3.7h8v1.6h-8v-1.6z" fill="currentColor"/>' +
-      "</svg>"
-    );
-  }
-
-  function createLineSpacingToolbarPlugin(editor) {
-    return function LineSpacingUIPlugin(pluginEditor) {
-      const targetEditor = pluginEditor || editor;
-      const ck = window.CKEDITOR || {};
-      const createDropdown = ck.createDropdown;
-      const addListToDropdown = ck.addListToDropdown;
-      const ViewModel = ck.ViewModel;
-      const Collection = ck.Collection;
-
-      if (typeof createDropdown !== "function" || typeof addListToDropdown !== "function") {
-        return;
-      }
-
-      targetEditor.ui.componentFactory.add("lineSpacing", function (locale) {
-        const dd = createDropdown(locale);
-
-        const syncTooltip = function () {
-          const selVal = getSelectedBlocksLineSpacing(targetEditor);
-          if (selVal === "mixed") {
-            dd.buttonView.tooltip = "Spasi Baris (Campuran)";
-          } else if (selVal) {
-            dd.buttonView.tooltip = "Spasi Baris (" + selVal.replace(".", ",") + ")";
-          } else {
-            dd.buttonView.tooltip = "Spasi Baris";
-          }
-        };
-
-        dd.buttonView.set({
-          label: "Spasi Baris",
-          withText: false,
-          tooltip: "Spasi Baris"
-        });
-        dd.buttonView.extendTemplate({
-          attributes: {
-            class: ["ck-line-spacing-dropdown-btn"]
-          }
-        });
-
-        const attachIcon = function () {
-          const el = dd.buttonView.element;
-          if (!el) return;
-          let iconHolder = el.querySelector(".rte-line-spacing-icon");
-          if (!iconHolder) {
-            iconHolder = document.createElement("span");
-            iconHolder.className = "rte-line-spacing-icon ck-icon";
-            iconHolder.innerHTML = createLineSpacingIconSvg();
-            const labelEl = el.querySelector(".ck-button__label");
-            if (labelEl) labelEl.style.display = "none";
-            el.insertBefore(iconHolder, el.firstChild);
-          }
-        };
-
-        dd.buttonView.on("render", attachIcon);
-
-        const items = new Collection();
-        LINE_SPACING_OPTIONS.forEach(function (opt) {
-          const itemModel = new ViewModel({
-            label: opt.label,
-            withText: true,
-            isOn: false
-          });
-          itemModel.set("spacingValue", opt.value);
-          items.add({ type: "button", model: itemModel });
-        });
-
-        addListToDropdown(dd, items);
-
-        dd.on("execute", function (evt) {
-          const source = evt && evt.source;
-          const spacingVal =
-            (source && (source.spacingValue || (source.model && source.model.spacingValue))) ||
-            "1.5";
-          applyLineSpacingToSelection(targetEditor, spacingVal);
-          syncTooltip();
-        });
-
-        dd.on("change:isOpen", function () {
-          if (dd.isOpen) {
-            const currentVal = getSelectedBlocksLineSpacing(targetEditor);
-            items.forEach(function (item) {
-              const model = item && item.model ? item.model : item;
-              if (model && model.spacingValue !== undefined) {
-                model.isOn = model.spacingValue === currentVal;
-              }
-            });
-          }
-        });
-
-        targetEditor.model.document.selection.on("change:range", syncTooltip);
-        targetEditor.model.document.on("change:data", syncTooltip);
-        syncTooltip();
-
-        return dd;
-      });
-    };
-  }
-
-  function getContentRelativeCursorMm(editor) {
-    try {
-      const page = document.getElementById("rtePage");
-      if (!page) return 0;
-      const pageRect = page.getBoundingClientRect();
-      const pageWidthMm = parseFloat(page.style.width) || 210;
-      if (!pageRect.width) return 0;
-
-      const domSelection = window.getSelection();
-      if (!domSelection || !domSelection.rangeCount) return 0;
-      const range = domSelection.getRangeAt(0).cloneRange();
-      range.collapse(true);
-      const rect = range.getBoundingClientRect();
-      const x = rect && rect.left ? rect.left : pageRect.left;
-      const fromPageMm = ((x - pageRect.left) / pageRect.width) * pageWidthMm;
-      return Math.max(0, Math.round((fromPageMm - PAGE_MARGIN_LEFT_MM) * 10) / 10);
-    } catch (e) {
-      return 0;
-    }
-  }
-
-  function getSortedTabStopsMm() {
-    return tabStopsMm
+  function getNextTabIndentMm(currentMm, reverse) {
+    const sortedStops = tabStopsMm
       .map(function (v) { return Number(v); })
       .filter(function (v) { return Number.isFinite(v) && v > 0; })
       .sort(function (a, b) { return a - b; });
-  }
 
-  function isCursorAtBlockStart(editor, block) {
-    const sel = editor.model.document.selection;
-    if (!sel.isCollapsed) return false;
-    const pos = sel.getFirstPosition();
-    if (!pos) return false;
-    const rangeBefore = editor.model.createRange(editor.model.createPositionAt(block, 0), pos);
-    for (const item of rangeBefore.getItems()) {
-      if (item.is("$textProxy") && item.data.trim().length > 0) return false;
-      if (item.name === "rteTabStop") return false;
+    if (!reverse) {
+      const nextStop = sortedStops.find(function (mm) { return mm > currentMm + 0.5; });
+      return nextStop !== undefined
+        ? nextStop
+        : Math.round((currentMm + TAB_STEP_MM) * 10) / 10;
     }
-    return true;
+
+    const prevStops = sortedStops.filter(function (mm) { return mm < currentMm - 0.5; });
+    if (prevStops.length) return prevStops[prevStops.length - 1];
+    return Math.max(0, Math.round((currentMm - TAB_STEP_MM) * 10) / 10);
   }
 
-  function setBlockIndentAttributes(editor, blocks, patch) {
-    if (!editor || !blocks || !blocks.length) return;
-    editor.model.change(function (writer) {
-      blocks.forEach(function (block) {
-        Object.keys(patch).forEach(function (attr) {
-          if (!editor.model.schema.checkAttribute(block, attr)) return;
-          const val = patch[attr];
-          if (val === null || val === undefined || (typeof val === "number" && Math.abs(val) < 0.05)) {
-            writer.removeAttribute(attr, block);
-          } else {
-            writer.setAttribute(attr, Math.round(val * 10) / 10, block);
-          }
-        });
-      });
-    });
-    syncPageBreakGuides();
-    markDirty();
-  }
-
-  function insertTabIndentation(editor, reverse) {
-    if (!editor) return;
-    let blocks = getTargetEditableBlocks(editor, null);
-    const contentBlocks = blocks.filter(function (b) { return b.name !== "tableCell"; });
-    if (contentBlocks.length) blocks = contentBlocks;
-    if (!blocks.length) return;
-
-    const primaryBlock = blocks[0];
-    const sortedStops = getSortedTabStopsMm();
-    const sel = editor.model.document.selection;
-
-    // 1. Reverse (Shift+Tab): remove nearest inline tab stop before cursor, or step back indent
-    if (reverse) {
-      if (sel.isCollapsed && !isCursorAtBlockStart(editor, primaryBlock)) {
-        const pos = sel.getFirstPosition();
-        const rangeBefore = editor.model.createRange(editor.model.createPositionAt(primaryBlock, 0), pos);
-        let lastTabNode = null;
-        for (const item of rangeBefore.getItems()) {
-          if (item.name === "rteTabStop") lastTabNode = item;
-        }
-        if (lastTabNode) {
-          editor.model.change(function (writer) {
-            writer.remove(lastTabNode);
-          });
-          syncPageBreakGuides();
-          markDirty();
-          return;
-        }
-      }
-
-      editor.model.change(function (writer) {
-        blocks.forEach(function (block) {
-          if (activeIndentMode === "hanging") {
-            const curH = Number(block.getAttribute("hangingIndentMm") || 0);
-            const nextH = Math.max(0, Math.round((curH - TAB_STEP_MM) * 10) / 10);
-            if (nextH <= 0) writer.removeAttribute("hangingIndentMm", block);
-            else writer.setAttribute("hangingIndentMm", nextH, block);
-          } else if (activeIndentMode === "left") {
-            const curL = Number(block.getAttribute("indentLeftMm") || block.getAttribute("tabIndentMm") || 0);
-            const prevL = sortedStops.filter(function (mm) { return mm < curL - 0.5; });
-            const nextL = prevL.length ? prevL[prevL.length - 1] : Math.max(0, Math.round((curL - TAB_STEP_MM) * 10) / 10);
-            writer.removeAttribute("tabIndentMm", block);
-            if (nextL <= 0) writer.removeAttribute("indentLeftMm", block);
-            else writer.setAttribute("indentLeftMm", nextL, block);
-          } else {
-            const curF = Number(block.getAttribute("firstLineIndentMm") || 0);
-            const nextF = Math.max(0, Math.round((curF - TAB_STEP_MM) * 10) / 10);
-            if (nextF <= 0) writer.removeAttribute("firstLineIndentMm", block);
-            else writer.setAttribute("firstLineIndentMm", nextF, block);
-          }
-        });
-      });
+  function insertTabIndentation(reverse) {
+    if (editorAdapter && typeof editorAdapter.indentByTab === "function") {
+      editorAdapter.indentByTab({ reverse: Boolean(reverse), tabStopsMm: tabStopsMm.slice(), stepMm: TAB_STEP_MM });
       syncPageBreakGuides();
       markDirty();
       return;
     }
 
-    // 2. Forward Tab at start of paragraph -> First-Line / Hanging / Left indent (MS Word style)
-    if (sel.isCollapsed && isCursorAtBlockStart(editor, primaryBlock) && primaryBlock.name !== "listItem") {
-      editor.model.change(function (writer) {
-        blocks.forEach(function (block) {
-          if (activeIndentMode === "hanging") {
-            const curH = Number(block.getAttribute("hangingIndentMm") || 0);
-            const nextH = sortedStops.find(function (mm) { return mm > curH + 0.5; }) ??
-              Math.round((curH + TAB_STEP_MM) * 10) / 10;
-            writer.setAttribute("hangingIndentMm", nextH, block);
-          } else if (activeIndentMode === "left") {
-            const curL = Number(block.getAttribute("indentLeftMm") || block.getAttribute("tabIndentMm") || 0);
-            const nextL = sortedStops.find(function (mm) { return mm > curL + 0.5; }) ??
-              Math.round((curL + TAB_STEP_MM) * 10) / 10;
-            writer.removeAttribute("tabIndentMm", block);
-            writer.setAttribute("indentLeftMm", nextL, block);
-          } else {
-            const curF = Number(block.getAttribute("firstLineIndentMm") || 0);
-            const nextF = sortedStops.find(function (mm) { return mm > curF + 0.5; }) ??
-              Math.round((curF + TAB_STEP_MM) * 10) / 10;
-            writer.setAttribute("firstLineIndentMm", nextF, block);
-          }
-        });
-      });
-      syncPageBreakGuides();
-      markDirty();
-      return;
-    }
+    const sel = window.getSelection();
+    const editorEl = getBodyEditorEl();
+    if (!sel || !sel.rangeCount || !editorEl) return;
 
-    // 3. Forward Tab mid-line -> insert inline tab stop jumping to next ruler 'L' marker
-    const cursorMm = getContentRelativeCursorMm(editor);
-    const nextStop = sortedStops.find(function (mm) { return mm > cursorMm + 1.2; });
-    const gapMm = nextStop !== undefined
-      ? Math.max(4, Math.round((nextStop - cursorMm) * 10) / 10)
-      : TAB_STEP_MM;
+    let block = sel.anchorNode;
+    if (block && block.nodeType === Node.TEXT_NODE) block = block.parentElement;
+    block = block && block.closest ? block.closest("p, h1, h2, h3, li, td, th, div") : null;
+    if (!block || !editorEl.contains(block) || block === editorEl) return;
 
-    editor.model.change(function (writer) {
-      const tabEl = writer.createElement("rteTabStop", { tabMm: gapMm });
-      editor.model.insertContent(tabEl, sel);
-      writer.setSelection(tabEl, "after");
-    });
+    const currentMm = parseFloat(block.dataset.tabIndentMm || block.style.marginLeft) || 0;
+    const nextMm = getNextTabIndentMm(currentMm, Boolean(reverse));
+    block.dataset.tabIndentMm = String(nextMm);
+    block.style.marginLeft = nextMm > 0 ? nextMm + "mm" : "";
 
     syncPageBreakGuides();
     markDirty();
   }
 
-  function bindTabKeyListeners(editor) {
+  function bindTabKeyListeners() {
     if (tabKeyCleanup) {
       tabKeyCleanup();
       tabKeyCleanup = null;
     }
-    if (!editor) return;
+
+    const editorEl = getBodyEditorEl();
+    if (!editorEl) return;
 
     let lastHandledAt = 0;
-    const handleTab = function (shiftKey) {
-      const now = Date.now();
-      if (now - lastHandledAt < 40) return;
-      lastHandledAt = now;
-      insertTabIndentation(editor, Boolean(shiftKey));
-    };
-
-    const onViewKeydown = function (evt, data) {
-      const domEv = data && data.domEvent;
-      const isTab = (data && data.keyCode === 9) || (domEv && domEv.key === "Tab");
-      if (!isTab) return;
-      if (data && typeof data.preventDefault === "function") data.preventDefault();
-      if (domEv && typeof domEv.preventDefault === "function") domEv.preventDefault();
-      if (domEv && typeof domEv.stopPropagation === "function") domEv.stopPropagation();
-      if (domEv && typeof domEv.stopImmediatePropagation === "function") domEv.stopImmediatePropagation();
-      if (evt && typeof evt.stop === "function") evt.stop();
-      handleTab(Boolean((data && data.shiftKey) || (domEv && domEv.shiftKey)));
-    };
-
-    editor.editing.view.document.on("keydown", onViewKeydown, { priority: "highest" });
-
-    if (editor.keystrokes && typeof editor.keystrokes.set === "function") {
-      try {
-        editor.keystrokes.set("Tab", function (data, cancel) {
-          if (typeof cancel === "function") cancel();
-          handleTab(false);
-        }, { priority: "highest" });
-        editor.keystrokes.set("Shift+Tab", function (data, cancel) {
-          if (typeof cancel === "function") cancel();
-          handleTab(true);
-        }, { priority: "highest" });
-      } catch (e) {}
-    }
-
-    const editableEl = editor.ui && editor.ui.view && editor.ui.view.editable
-      ? editor.ui.view.editable.element
-      : null;
-
-    const onDomKeydown = function (e) {
+    const onKeydown = function (e) {
       if (e.key !== "Tab" && e.keyCode !== 9) return;
       e.preventDefault();
       e.stopPropagation();
-      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-      handleTab(Boolean(e.shiftKey));
+      const now = Date.now();
+      if (now - lastHandledAt < 40) return;
+      lastHandledAt = now;
+      insertTabIndentation(Boolean(e.shiftKey));
     };
 
-    if (editableEl) {
-      editableEl.addEventListener("keydown", onDomKeydown, true);
-    }
-
+    editorEl.addEventListener("keydown", onKeydown, true);
     tabKeyCleanup = function () {
-      editor.editing.view.document.off("keydown", onViewKeydown);
-      if (editableEl) {
-        editableEl.removeEventListener("keydown", onDomKeydown, true);
-      }
+      editorEl.removeEventListener("keydown", onKeydown, true);
     };
   }
 
@@ -1049,18 +521,6 @@
     return guide;
   }
 
-  function getActiveBlockIndentSummary() {
-    if (!ckEditorInstance) return { left: 0, firstLine: 0, hanging: 0 };
-    const blocks = getTargetEditableBlocks(ckEditorInstance, null);
-    const block = blocks.find(function (b) { return b.name !== "tableCell"; }) || blocks[0];
-    if (!block) return { left: 0, firstLine: 0, hanging: 0 };
-    return {
-      left: Number(block.getAttribute("indentLeftMm") || block.getAttribute("tabIndentMm") || 0),
-      firstLine: Number(block.getAttribute("firstLineIndentMm") || 0),
-      hanging: Number(block.getAttribute("hangingIndentMm") || 0)
-    };
-  }
-
   function bindTabRuler() {
     const workspace = document.querySelector(".rte-workspace");
     const paperBar = document.querySelector(".rte-paper-bar");
@@ -1072,7 +532,7 @@
       ruler = document.createElement("div");
       ruler.id = "rteTabRuler";
       ruler.className = "rte-tab-ruler";
-      ruler.setAttribute("title", "Klik ruler untuk Left Tab Stop (L). Drag segitiga/kotak untuk Indent.");
+      ruler.setAttribute("title", "Klik pada penggaris untuk menambah/menghapus Left Tab Stop (mm)");
       if (paperBar && paperBar.parentNode === workspace) {
         paperBar.insertAdjacentElement("afterend", ruler);
       } else {
@@ -1084,153 +544,22 @@
     const hideGuide = function () {
       guide.classList.remove("is-visible");
     };
-    const showGuideAtMmFromContent = function (contentMm) {
+    const showGuideAtClientX = function (clientX) {
       const pageRect = page.getBoundingClientRect();
-      const pageWidthMm = parseFloat(page.style.width) || 210;
       if (!pageRect.width) return;
-      const clampedMm = Math.max(0, Math.min(pageWidthMm - PAGE_MARGIN_LEFT_MM - PAGE_MARGIN_RIGHT_MM, contentMm));
-      const x = ((PAGE_MARGIN_LEFT_MM + clampedMm) / pageWidthMm) * pageRect.width;
+      const x = Math.max(0, Math.min(pageRect.width, clientX - pageRect.left));
       guide.style.left = x + "px";
       guide.classList.add("is-visible");
     };
 
-    const pageWidthMm = parseFloat(page.style.width) || 210;
-    const contentWidthMm = Math.max(60, pageWidthMm - PAGE_MARGIN_LEFT_MM - PAGE_MARGIN_RIGHT_MM);
-    const toPct = function (contentMm) {
-      return (((PAGE_MARGIN_LEFT_MM + contentMm) / pageWidthMm) * 100) + "%";
-    };
-
     const renderStops = function () {
       ruler.textContent = "";
-
-      // Mode switcher badge on far left of ruler (cycles First-Line / Hanging / Left Indent)
-      const modeBtn = document.createElement("button");
-      modeBtn.type = "button";
-      modeBtn.className = "rte-indent-mode-btn";
-      const modeLabels = {
-        firstLine: "FL",
-        hanging: "HG",
-        left: "LM"
-      };
-      const modeTitles = {
-        firstLine: "Mode Tab aktif: First-Line Indent (klik untuk ganti)",
-        hanging: "Mode Tab aktif: Hanging Indent (klik untuk ganti)",
-        left: "Mode Tab aktif: Left Margin (klik untuk ganti)"
-      };
-      modeBtn.textContent = modeLabels[activeIndentMode] || "FL";
-      modeBtn.title = modeTitles[activeIndentMode] || modeTitles.firstLine;
-      modeBtn.addEventListener("mousedown", function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        activeIndentMode =
-          activeIndentMode === "firstLine"
-            ? "hanging"
-            : activeIndentMode === "hanging"
-              ? "left"
-              : "firstLine";
-        renderStops();
-        persistLocalAutosave();
-      });
-      ruler.appendChild(modeBtn);
-
-      const indent = getActiveBlockIndentSummary();
-      const firstLinePosMm = indent.hanging > 0
-        ? indent.left
-        : indent.left + indent.firstLine;
-      const hangingPosMm = indent.left + indent.hanging;
-      const leftBoxPosMm = indent.left;
-
-      const attachHandleDrag = function (el, kind) {
-        el.addEventListener("mousedown", function (ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
-
-          const onMove = function (moveEv) {
-            const rRect = ruler.getBoundingClientRect();
-            if (!rRect.width) return;
-            const ratio = Math.max(0, Math.min(1, (moveEv.clientX - rRect.left) / rRect.width));
-            const mmFromPage = ratio * pageWidthMm;
-            const nextMm = Math.max(
-              kind === "firstLine" ? -PAGE_MARGIN_LEFT_MM : 0,
-              Math.min(contentWidthMm, Math.round((mmFromPage - PAGE_MARGIN_LEFT_MM) * 2) / 2)
-            );
-            el.style.left = toPct(nextMm);
-            el.dataset.dragMm = String(nextMm);
-            showGuideAtMmFromContent(Math.max(0, nextMm));
-          };
-
-          const onUp = function () {
-            window.removeEventListener("mousemove", onMove);
-            window.removeEventListener("mouseup", onUp);
-            hideGuide();
-            if (!ckEditorInstance || el.dataset.dragMm === undefined) return;
-            const targetMm = Number(el.dataset.dragMm);
-            let blocks = getTargetEditableBlocks(ckEditorInstance, null);
-            const contentBlocks = blocks.filter(function (b) { return b.name !== "tableCell"; });
-            if (contentBlocks.length) blocks = contentBlocks;
-            if (!blocks.length) return;
-
-            if (kind === "firstLine") {
-              activeIndentMode = "firstLine";
-              setBlockIndentAttributes(ckEditorInstance, blocks, {
-                hangingIndentMm: 0,
-                firstLineIndentMm: targetMm
-              });
-            } else if (kind === "hanging") {
-              activeIndentMode = "hanging";
-              const baseLeft = Number(blocks[0].getAttribute("indentLeftMm") || blocks[0].getAttribute("tabIndentMm") || 0);
-              setBlockIndentAttributes(ckEditorInstance, blocks, {
-                firstLineIndentMm: 0,
-                hangingIndentMm: Math.max(0, targetMm - baseLeft)
-              });
-            } else if (kind === "left") {
-              activeIndentMode = "left";
-              setBlockIndentAttributes(ckEditorInstance, blocks, {
-                tabIndentMm: null,
-                indentLeftMm: Math.max(0, targetMm)
-              });
-            }
-            renderStops();
-          };
-
-          window.addEventListener("mousemove", onMove);
-          window.addEventListener("mouseup", onUp);
-        });
-      };
-
-      // 1. Segitiga Atas: First-Line Indent
-      const firstLineHandle = document.createElement("button");
-      firstLineHandle.type = "button";
-      firstLineHandle.className = "rte-indent-handle is-first-line" + (activeIndentMode === "firstLine" ? " is-active" : "");
-      firstLineHandle.style.left = toPct(firstLinePosMm);
-      firstLineHandle.title = "First-Line Indent (" + firstLinePosMm + " mm) — drag untuk geser";
-      attachHandleDrag(firstLineHandle, "firstLine");
-      ruler.appendChild(firstLineHandle);
-
-      // 2. Segitiga Bawah: Hanging Indent
-      const hangingHandle = document.createElement("button");
-      hangingHandle.type = "button";
-      hangingHandle.className = "rte-indent-handle is-hanging" + (activeIndentMode === "hanging" ? " is-active" : "");
-      hangingHandle.style.left = toPct(hangingPosMm);
-      hangingHandle.title = "Hanging Indent (" + hangingPosMm + " mm) — drag untuk geser";
-      attachHandleDrag(hangingHandle, "hanging");
-      ruler.appendChild(hangingHandle);
-
-      // 3. Kotak Bawah: Left Indent (Margin Kiri Blok)
-      const leftBoxHandle = document.createElement("button");
-      leftBoxHandle.type = "button";
-      leftBoxHandle.className = "rte-indent-handle is-left-box" + (activeIndentMode === "left" ? " is-active" : "");
-      leftBoxHandle.style.left = toPct(leftBoxPosMm);
-      leftBoxHandle.title = "Left Indent (" + leftBoxPosMm + " mm) — drag untuk geser";
-      attachHandleDrag(leftBoxHandle, "left");
-      ruler.appendChild(leftBoxHandle);
-
-      // Left Tab Stop Markers ('L')
+      const pageWidthMm = parseFloat(page.style.width) || 210;
       tabStopsMm.forEach(function (mm) {
         const marker = document.createElement("button");
         marker.type = "button";
         marker.className = "rte-tab-stop-marker";
-        marker.style.left = toPct(mm);
+        marker.style.left = ((mm / pageWidthMm) * 100) + "%";
         marker.title = "Left Tab " + mm + " mm (drag untuk geser, klik untuk hapus)";
         marker.textContent = "L";
 
@@ -1248,10 +577,10 @@
             const rRect = ruler.getBoundingClientRect();
             if (!rRect.width) return;
             const ratio = Math.max(0, Math.min(1, (moveEv.clientX - rRect.left) / rRect.width));
-            const nextMm = Math.max(0, Math.min(contentWidthMm, Math.round((ratio * pageWidthMm - PAGE_MARGIN_LEFT_MM) * 2) / 2));
-            marker.style.left = toPct(nextMm);
+            const nextMm = Math.round(ratio * pageWidthMm);
+            marker.style.left = ((nextMm / pageWidthMm) * 100) + "%";
             marker.dataset.dragMm = String(nextMm);
-            showGuideAtMmFromContent(nextMm);
+            showGuideAtClientX(moveEv.clientX);
           };
 
           const onUp = function () {
@@ -1288,19 +617,15 @@
     if (ruler.dataset.bound !== "true") {
       ruler.dataset.bound = "true";
       ruler.addEventListener("mousemove", function (ev) {
-        const rect = ruler.getBoundingClientRect();
-        if (!rect.width) return;
-        const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-        const contentMm = ratio * pageWidthMm - PAGE_MARGIN_LEFT_MM;
-        showGuideAtMmFromContent(contentMm);
+        showGuideAtClientX(ev.clientX);
       });
       ruler.addEventListener("mouseleave", hideGuide);
       ruler.addEventListener("click", function (ev) {
-        if (ev.target && ev.target.closest && ev.target.closest("button")) return;
         const rect = ruler.getBoundingClientRect();
         if (!rect.width) return;
+        const pageWidthMm = parseFloat(page.style.width) || 210;
         const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-        const mm = Math.max(0, Math.min(contentWidthMm, Math.round((ratio * pageWidthMm - PAGE_MARGIN_LEFT_MM) * 2) / 2));
+        const mm = Math.round(ratio * pageWidthMm);
         const exists = tabStopsMm.some(function (v) { return Math.abs(v - mm) <= 2; });
         if (!exists) {
           tabStopsMm.push(mm);
@@ -1357,13 +682,13 @@
       tableResizeCleanup = null;
     }
 
-    const host = document.querySelector(".rte-ck-host");
+    const host = document.querySelector(".rte-editor-host") || getBodyEditorEl();
     if (!host) return;
 
     let activeDrag = null;
 
     const onMouseMove = function (e) {
-      const editable = host.querySelector(".ck-editor__editable");
+      const editable = getBodyEditorEl();
       if (!editable) return;
 
       if (activeDrag) {
@@ -1486,312 +811,75 @@
     }
   }
 
-  function normalizeFontKey(v) {
-    return String(v || "")
-      .toLowerCase()
-      .replace(/["']/g, "")
-      .replace(/\s*,\s*/g, ",")
-      .trim();
-  }
-
-  function findFontFamilyLabel(modelVal) {
-    const raw = String(modelVal || "").trim();
-    if (!raw || raw === "default") return "Default";
-    const normRaw = normalizeFontKey(raw);
-    const found = FONT_FAMILY_OPTIONS.find(function (f) {
-      return normalizeFontKey(f.model) === normRaw || f.label.toLowerCase() === normRaw;
-    });
-    if (found) return found.label;
-    return raw.split(",")[0].replace(/^["']|["']$/g, "").trim() || "Default";
-  }
-
-  function findFontSizeLabel(modelVal) {
-    const raw = String(modelVal || "").trim();
-    if (!raw) return "13 pt";
-    const found = FONT_SIZE_OPTIONS.find(function (s) {
-      return s.model.toLowerCase() === raw.toLowerCase();
-    });
-    if (found) return found.title;
-    return raw.replace(/pt$/i, " pt");
-  }
-
-  function forceDropdownButtonText(dropdownEl, text) {
-    if (!dropdownEl) return;
-    const btn = dropdownEl.querySelector(":scope > .ck-dropdown__button");
-    if (!btn) return;
-    btn.setAttribute("data-rte-label", text);
-    const labels = btn.querySelectorAll(".ck-button__label");
-    labels.forEach(function (lbl) {
-      if (lbl.textContent !== text) {
-        lbl.textContent = text;
-      }
-    });
-  }
-
-  function getSelectionAttributeFallback(editor, attrName) {
-    try {
-      const sel = editor && editor.model && editor.model.document && editor.model.document.selection;
-      if (!sel) return "";
-      const val = sel.getAttribute(attrName);
-      if (val !== undefined && val !== null && String(val).trim() !== "") {
-        return String(val).trim();
-      }
-      const blocks = Array.from(sel.getSelectedBlocks());
-      if (blocks.length && blocks[0].hasAttribute(attrName)) {
-        return String(blocks[0].getAttribute(attrName) || "").trim();
-      }
-    } catch (e) {}
-    return "";
-  }
-
-  function syncToolbarIndicators(editor) {
-    const host = document.getElementById("rteToolbarHost");
-    if (!host || !editor) return;
-
-    const sizeCmd = editor.commands && editor.commands.get ? editor.commands.get("fontSize") : null;
-    const rawSize = (sizeCmd && sizeCmd.value) || getSelectionAttributeFallback(editor, "fontSize") || "";
-    const activeSize = String(rawSize || "").trim();
-    const sizeDropdown =
-      host.querySelector(".ck-font-size-dropdown") ||
-      host.querySelector('[data-cke-tooltip-text*="Font Size" i], [data-cke-tooltip-text*="Ukuran" i]')?.closest(".ck-dropdown");
-    const sizeBtn = sizeDropdown ? sizeDropdown.querySelector(":scope > .ck-dropdown__button") : null;
-    if (sizeBtn) {
-      sizeBtn.classList.toggle("is-size-active", Boolean(activeSize));
-      forceDropdownButtonText(sizeDropdown, findFontSizeLabel(activeSize));
+  function enableFallbackEditable(target) {
+    if (fallbackEditorCleanup) {
+      fallbackEditorCleanup();
+      fallbackEditorCleanup = null;
+    }
+    target.setAttribute("contenteditable", "true");
+    target.setAttribute("data-tiptap-fallback", "true");
+    if (pendingEditorHtml) {
+      target.innerHTML = pendingEditorHtml;
     }
 
-    const familyCmd = editor.commands && editor.commands.get ? editor.commands.get("fontFamily") : null;
-    const rawFamily = (familyCmd && familyCmd.value) || getSelectionAttributeFallback(editor, "fontFamily") || "default";
-    const activeFamily = String(rawFamily || "default").trim();
-    const familyDropdown =
-      host.querySelector(".ck-font-family-dropdown") ||
-      host.querySelector('[data-cke-tooltip-text*="Font Family" i], [data-cke-tooltip-text*="Jenis Huruf" i]')?.closest(".ck-dropdown");
-    if (familyDropdown) {
-      forceDropdownButtonText(familyDropdown, findFontFamilyLabel(activeFamily));
-    }
+    const onInput = function () {
+      pendingEditorHtml = target.innerHTML;
+      updateBodyCounter();
+      syncPageBreakGuides();
+      markDirty();
+    };
 
-    const headingDropdown = host.querySelector(".ck-heading-dropdown");
-    if (headingDropdown) {
-      headingDropdown.classList.add("rte-heading-compact");
-    }
+    target.addEventListener("input", onInput);
+    fallbackEditorCleanup = function () {
+      target.removeEventListener("input", onInput);
+    };
   }
 
-  function mountToolbarToWorkspaceHost(editor) {
-    const host = document.getElementById("rteToolbarHost");
-    const toolbarEl = editor && editor.ui && editor.ui.view && editor.ui.view.toolbar
-      ? editor.ui.view.toolbar.element
-      : null;
-
-    if (!host || !toolbarEl) return;
-    host.textContent = "";
-    host.appendChild(toolbarEl);
-    toolbarEl.classList.add("rte-docked-toolbar");
-
-    const workspace = document.querySelector(".rte-workspace");
-    if (workspace) workspace.classList.add("has-docked-toolbar");
-
-    syncToolbarIndicators(editor);
-    scheduleStickyToolbarUpdate();
-  }
-
-  async function initCKEditor5() {
+  async function initTiptapEditor() {
     const target = getBodyEditorEl();
     if (!target) return;
 
-    const ck = window.CKEDITOR;
-    if (!ck || !ck.ClassicEditor) {
-      setStatus("CKEditor 5 gagal dimuat dari aset lokal (assets/ckeditor5/ckeditor5.umd.js).", true);
-      return;
-    }
+    const toolbarHost = document.getElementById("rteToolbarHost");
+    const factory = window.PortalTiptapEditor && typeof window.PortalTiptapEditor.mount === "function"
+      ? window.PortalTiptapEditor.mount
+      : null;
 
-    const {
-      ClassicEditor,
-      Essentials,
-      Paragraph,
-      Heading,
-      Bold,
-      Italic,
-      Underline,
-      Strikethrough,
-      Superscript,
-      Subscript,
-      Font,
-      FontColor,
-      FontBackgroundColor,
-      Highlight,
-      Alignment,
-      List,
-      ListProperties,
-      Table,
-      TableToolbar,
-      TableProperties,
-      TableCellProperties,
-      TableColumnResize,
-      Undo,
-      RemoveFormat
-    } = ck;
-
-    const plugins = [
-      Essentials,
-      Paragraph,
-      Heading,
-      Bold,
-      Italic,
-      Underline,
-      Strikethrough,
-      Superscript,
-      Subscript,
-      Font,
-      FontColor,
-      FontBackgroundColor,
-      Highlight,
-      Alignment,
-      List,
-      ListProperties,
-      Table,
-      TableToolbar,
-      TableProperties,
-      TableCellProperties,
-      TableColumnResize,
-      Undo,
-      RemoveFormat
-    ].filter(Boolean);
-
-    const hasColor = Boolean(Font || FontColor);
-    const hasBgColor = Boolean(Font || FontBackgroundColor);
-    const hasHighlight = Boolean(Highlight);
-
-    const tableToolbarItems = [
-      "tableColumn",
-      "tableRow",
-      "mergeTableCells",
-      TableProperties ? "tableProperties" : null,
-      TableCellProperties ? "tableCellProperties" : null
-    ].filter(Boolean);
-
-    const hasLineSpacingDropdown = typeof ck.createDropdown === "function" && typeof ck.addListToDropdown === "function";
-
-    const toolbarItems = [
-      "undo", "redo", "|",
-      "heading", "|",
-      "fontFamily", "fontSize", hasLineSpacingDropdown ? "lineSpacing" : null, "|",
-      "bold", "italic", "underline", "strikethrough",
-      Superscript ? "superscript" : null,
-      Subscript ? "subscript" : null,
-      hasColor ? "fontColor" : null,
-      hasBgColor ? "fontBackgroundColor" : null,
-      hasHighlight ? "highlight" : null,
-      "removeFormat", "|",
-      "alignment", "|",
-      "bulletedList", "numberedList", "|",
-      "insertTable"
-    ].filter(function (item, idx, arr) {
-      if (!item) return false;
-      if (item === "|" && (idx === 0 || arr[idx - 1] === "|")) return false;
-      return true;
-    });
-
-    const editorConfig = {
-      licenseKey: "GPL",
-      language: "id",
-      plugins: plugins,
-      extraPlugins: [
-        function (editor) {
-          registerBlockAttributes(editor);
-          createLineSpacingToolbarPlugin(editor)(editor);
-        }
-      ],
-      toolbar: toolbarItems,
-      fontFamily: {
-        supportAllValues: true,
-        options: FONT_FAMILY_OPTIONS.map(function (f) { return f.model; })
-      },
-      fontSize: {
-        options: FONT_SIZE_OPTIONS,
-        supportAllValues: true
-      },
-      table: {
-        contentToolbar: tableToolbarItems
-      }
-    };
-
-    if (ListProperties) {
-      editorConfig.list = {
-        properties: {
-          styles: true,
-          startIndex: true,
-          reversed: true
-        }
-      };
-    }
-
-    if (hasHighlight) {
-      editorConfig.highlight = {
-        options: [
-          { model: "yellowMarker", class: "marker-yellow", title: "Kuning (Mark)", color: "var(--ck-highlight-marker-yellow)", type: "marker" },
-          { model: "greenMarker", class: "marker-green", title: "Hijau (Mark)", color: "var(--ck-highlight-marker-green)", type: "marker" },
-          { model: "pinkMarker", class: "marker-pink", title: "Merah Muda (Mark)", color: "var(--ck-highlight-marker-pink)", type: "marker" },
-          { model: "blueMarker", class: "marker-blue", title: "Biru (Mark)", color: "var(--ck-highlight-marker-blue)", type: "marker" }
-        ]
-      };
-    }
-
-    try {
-      ckEditorInstance = await ClassicEditor.create(target, editorConfig);
-
-      bindTabKeyListeners(ckEditorInstance);
-      mountToolbarToWorkspaceHost(ckEditorInstance);
-      bindTabRuler();
-      bindRealtimeTableResizeFallback();
-
-      if (pendingEditorHtml) {
-        setEditorBodyHtml(pendingEditorHtml);
-      }
-      updateBodyCounter();
-      syncPageBreakGuides();
-
-      ["fontSize", "fontFamily"].forEach(function (cmdName) {
-        const cmd = ckEditorInstance.commands && ckEditorInstance.commands.get
-          ? ckEditorInstance.commands.get(cmdName)
-          : null;
-        if (cmd) {
-          cmd.on("change:value", function () {
-            syncToolbarIndicators(ckEditorInstance);
-            window.requestAnimationFrame(function () {
-              syncToolbarIndicators(ckEditorInstance);
-            });
-          });
-        }
-      });
-
-      ckEditorInstance.model.document.selection.on("change:range", function () {
-        syncToolbarIndicators(ckEditorInstance);
-        bindTabRuler();
-      });
-
-      ckEditorInstance.ui.on("update", function () {
-        syncToolbarIndicators(ckEditorInstance);
-        scheduleStickyToolbarUpdate();
-      });
-
-      ckEditorInstance.model.document.on("change:data", function () {
-        updateBodyCounter();
-        syncToolbarIndicators(ckEditorInstance);
-        syncPageBreakGuides();
-        bindTabRuler();
-        markDirty();
-      });
-
-      const pageEl = document.getElementById("rtePage");
-      if (pageEl && typeof ResizeObserver === "function") {
-        if (pageGuideObserver) pageGuideObserver.disconnect();
-        pageGuideObserver = new ResizeObserver(function () {
-          syncPageBreakGuides();
+    if (factory) {
+      try {
+        editorAdapter = await factory({
+          element: target,
+          toolbarElement: toolbarHost,
+          initialHtml: pendingEditorHtml || "",
+          lineSpacing: activeLineSpacing || "1.5",
+          onUpdate: function () {
+            updateBodyCounter();
+            syncPageBreakGuides();
+            markDirty();
+          }
         });
-        pageGuideObserver.observe(pageEl);
+      } catch (err) {
+        editorAdapter = null;
+        setStatus("Adapter Tiptap belum siap, pakai mode kanvas sementara: " + (err?.message || "unknown error"), true);
       }
-    } catch (err) {
-      setStatus("Gagal menginisialisasi CKEditor 5: " + (err && err.message ? err.message : "unknown error"), true);
+    }
+
+    if (!editorAdapter) {
+      enableFallbackEditable(target);
+    }
+
+    bindTabKeyListeners();
+    bindTabRuler();
+    bindRealtimeTableResizeFallback();
+    updateBodyCounter();
+    syncPageBreakGuides();
+
+    const pageEl = document.getElementById("rtePage");
+    if (pageEl && typeof ResizeObserver === "function") {
+      if (pageGuideObserver) pageGuideObserver.disconnect();
+      pageGuideObserver = new ResizeObserver(function () {
+        syncPageBreakGuides();
+      });
+      pageGuideObserver.observe(pageEl);
     }
   }
 
@@ -2283,14 +1371,12 @@
         if (auto && Array.isArray(auto.tabStopsMm)) {
           tabStopsMm = auto.tabStopsMm.slice();
         }
-        if (auto && auto.activeIndentMode) {
-          activeIndentMode = auto.activeIndentMode;
-        }
         const paperSel = document.getElementById("rtePaperSize");
         if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
         applyPaperSize(paperSel?.value || "A4");
         applyEditorFontFamily("Times New Roman, Times, serif");
         activeLineSpacing = (auto && auto.lineSpacing) || "1.5";
+        applyLineSpacingToSelection(activeLineSpacing);
 
         if (auto && auto.savedTime) {
           lastSavedText = "Autosave lokal " + auto.savedTime;
@@ -2722,7 +1808,7 @@
     bindEditorEvents();
     const initialDoc = resolveInitialDoc();
     applyDocToForm(initialDoc);
-    initCKEditor5();
+    await initTiptapEditor();
     scheduleStickyToolbarUpdate();
 
     if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
