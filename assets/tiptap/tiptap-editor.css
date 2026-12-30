@@ -1,1 +1,200 @@
+/* Kerangka dasar editor Tiptap untuk kanvas surat (direct-to-repo) */
+.tiptap.ProseMirror,
+.rte-editor-body .ProseMirror,
+.rte-editor-body[contenteditable="true"] {
+  min-height: 130mm;
+  outline: none;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 13pt;
+  line-height: var(--rte-line-height, 1.5);
+  tab-size: 4;
+  -moz-tab-size: 4;
+}
 
+.tiptap.ProseMirror p,
+.tiptap.ProseMirror h1,
+.tiptap.ProseMirror h2,
+.tiptap.ProseMirror h3,
+.tiptap.ProseMirror ul,
+.tiptap.ProseMirror ol,
+.rte-editor-body p,
+.rte-editor-body h1,
+.rte-editor-body h2,
+.rte-editor-body h3,
+.rte-editor-body ul,
+.rte-editor-body ol {
+  margin-top: 0;
+  margin-bottom: 0.35em;
+}
+
+/* Tabel surat ala MS Word */
+.tiptap.ProseMirror table,
+.rte-editor-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  table-layout: fixed;
+}
+
+.tiptap.ProseMirror thead,
+.rte-editor-body thead {
+  display: table-header-group;
+}
+
+.tiptap.ProseMirror tr,
+.rte-editor-body tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.tiptap.ProseMirror th,
+.tiptap.ProseMirror td,
+.rte-editor-body th,
+.rte-editor-body td {
+  border: 1px solid #0f172a;
+  padding: 6px 8px;
+  vertical-align: top;
+  position: relative;
+}
+
+.tiptap.ProseMirror .selectedCell,
+.rte-editor-body .selectedCell {
+  background: #dbeafe;
+}
+
+/* Ruler Left Tab Stop & garis bantu vertikal */
+.rte-tab-ruler {
+  position: relative;
+  height: 22px;
+  margin: 0;
+  padding: 0 20px;
+  border-top: 1px solid #cbd5e1;
+  border-bottom: 1px solid #94a3b8;
+  background: #e2e8f0;
+  background-image: repeating-linear-gradient(
+    to right,
+    #64748b 0,
+    #64748b 1px,
+    transparent 1px,
+    transparent 18.8976px
+  );
+  cursor: crosshair;
+  user-select: none;
+  z-index: 20;
+}
+
+.rte-tab-stop-marker {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  height: 17px;
+  line-height: 16px;
+  border: 1px solid #1d4ed8;
+  border-radius: 3px 3px 0 0;
+  background: #dbeafe;
+  color: #1e3a8a;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: ew-resize;
+}
+
+.rte-tab-stop-marker:hover {
+  background: #fee2e2;
+  border-color: #b91c1c;
+  color: #991b1b;
+}
+
+.rte-tab-guide-line {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed rgba(29, 78, 216, 0.75);
+  pointer-events: none;
+  z-index: 15;
+}
+
+.rte-tab-guide-line.is-visible {
+  display: block;
+}
+
+/* Garis estimasi batas halaman cetak (hanya di layar) */
+.rte-page-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.rte-page-break-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed rgba(220, 38, 38, 0.65);
+}
+
+.rte-page-break-label {
+  position: absolute;
+  right: 8px;
+  top: -18px;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* Toolbar dasar untuk adapter Tiptap */
+.tiptap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.tiptap-toolbar button,
+.tiptap-toolbar select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tiptap-toolbar button.is-active {
+  background: #dbeafe;
+  border-color: #1d4ed8;
+  color: #1e3a8a;
+}
+
+@media print {
+  .rte-tab-ruler,
+  .rte-tab-guide-line,
+  .rte-page-guides,
+  .tiptap-toolbar {
+    display: none !important;
+  }
+
+  .tiptap.ProseMirror,
+  .rte-editor-body .ProseMirror,
+  .rte-editor-body[contenteditable="true"] {
+    border: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    background: transparent !important;
+  }
+}
