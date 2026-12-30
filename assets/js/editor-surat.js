@@ -574,6 +574,7 @@
       });
     });
 
+    // Pastikan gaya langsung terlihat pada DOM view untuk semua pilihan (termasuk listItem)
     editor.editing.view.change(function (viewWriter) {
       blocks.forEach(function (block) {
         const viewEl = editor.editing.mapper.toViewElement(block);
@@ -618,7 +619,6 @@
 
       editor.ui.componentFactory.add("lineSpacing", function (locale) {
         const dd = createDropdown(locale);
-        const labelToValue = new Map();
 
         const syncTooltip = function () {
           const selVal = getSelectedBlocksLineSpacing(editor);
@@ -660,7 +660,6 @@
 
         const items = new Collection();
         LINE_SPACING_OPTIONS.forEach(function (opt) {
-          labelToValue.set(opt.label, opt.value);
           const itemModel = new ViewModel({
             label: opt.label,
             withText: true,
@@ -673,10 +672,7 @@
         addListToDropdown(dd, items);
 
         dd.on("execute", function (evt) {
-          const src = evt && evt.source;
-          const directVal = src && (src.spacingValue || (src.model && src.model.spacingValue));
-          const lbl = src && (src.label || (src.model && src.model.label) || (src.element && src.element.textContent));
-          const spacingVal = normalizeLineSpacingValue(directVal || labelToValue.get(String(lbl || "").trim())) || "1.5";
+          const spacingVal = evt.source && evt.source.spacingValue ? evt.source.spacingValue : "1.5";
           applyLineSpacingToSelection(editor, spacingVal);
           syncTooltip();
         });
@@ -685,10 +681,9 @@
           if (dd.isOpen) {
             const currentVal = getSelectedBlocksLineSpacing(editor);
             items.forEach(function (item) {
-              const m = item && item.model;
-              if (!m) return;
-              const val = m.spacingValue || labelToValue.get(m.label);
-              m.isOn = val === currentVal;
+              if (item && item.model) {
+                item.model.isOn = item.model.spacingValue === currentVal;
+              }
             });
           }
         });
@@ -760,6 +755,18 @@
     }
     if (!editor) return;
 
+    const onViewKeydown = function (evt, data) {
+      const domEv = data && data.domEvent;
+      const isTab = (data && data.keyCode === 9) || (domEv && domEv.key === "Tab");
+      if (!isTab) return;
+      if (data && typeof data.preventDefault === "function") data.preventDefault();
+      if (domEv && typeof domEv.preventDefault === "function") domEv.preventDefault();
+      if (evt && typeof evt.stop === "function") evt.stop();
+      insertTabIndentation(editor, Boolean((data && data.shiftKey) || (domEv && domEv.shiftKey)));
+    };
+
+    editor.editing.view.document.on("keydown", onViewKeydown, { priority: "highest" });
+
     const editableEl = editor.ui && editor.ui.view && editor.ui.view.editable
       ? editor.ui.view.editable.element
       : null;
@@ -768,31 +775,18 @@
       if (e.key !== "Tab" && e.keyCode !== 9) return;
       e.preventDefault();
       e.stopPropagation();
-      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
       insertTabIndentation(editor, Boolean(e.shiftKey));
-    };
-
-    const onViewKeydown = function (evt, data) {
-      const domEv = data && data.domEvent;
-      const isTab = (data && data.keyCode === 9) || (domEv && (domEv.key === "Tab" || domEv.keyCode === 9));
-      if (!isTab) return;
-      if (data && typeof data.preventDefault === "function") data.preventDefault();
-      if (domEv && typeof domEv.preventDefault === "function") domEv.preventDefault();
-      if (evt && typeof evt.stop === "function") evt.stop();
-      insertTabIndentation(editor, Boolean((data && data.shiftKey) || (domEv && domEv.shiftKey)));
     };
 
     if (editableEl) {
       editableEl.addEventListener("keydown", onDomKeydown, true);
-    } else {
-      editor.editing.view.document.on("keydown", onViewKeydown, { priority: "highest" });
     }
 
     tabKeyCleanup = function () {
+      editor.editing.view.document.off("keydown", onViewKeydown);
       if (editableEl) {
         editableEl.removeEventListener("keydown", onDomKeydown, true);
       }
-      editor.editing.view.document.off("keydown", onViewKeydown);
     };
   }
 
@@ -1130,16 +1124,13 @@
     if (!dropdownEl) return;
     const btn = dropdownEl.querySelector(":scope > .ck-dropdown__button");
     if (!btn) return;
-    const clean = String(text || "").trim();
-    if (!clean) return;
-
-    btn.setAttribute("data-rte-label", clean);
-    btn.setAttribute("title", clean);
-
-    const labelEl = btn.querySelector(".ck-button__label");
-    if (labelEl && labelEl.textContent !== clean) {
-      labelEl.textContent = clean;
-    }
+    btn.setAttribute("data-rte-label", text);
+    const labels = btn.querySelectorAll(".ck-button__label");
+    labels.forEach(function (lbl) {
+      if (lbl.textContent !== text) {
+        lbl.textContent = text;
+      }
+    });
   }
 
   function syncToolbarIndicators(editor) {
@@ -1183,9 +1174,6 @@
     if (workspace) workspace.classList.add("has-docked-toolbar");
 
     syncToolbarIndicators(editor);
-    setTimeout(function () {
-      syncToolbarIndicators(editor);
-    }, 0);
     scheduleStickyToolbarUpdate();
   }
 
