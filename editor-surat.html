@@ -623,6 +623,134 @@
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/footer.js"></script>
+
+  <script type="module">
+    import { Editor } from "https://esm.sh/@tiptap/core@2";
+    import StarterKit from "https://esm.sh/@tiptap/starter-kit@2";
+    import Underline from "https://esm.sh/@tiptap/extension-underline@2";
+    import TextAlign from "https://esm.sh/@tiptap/extension-text-align@2";
+    import { Table } from "https://esm.sh/@tiptap/extension-table@2";
+    import TableRow from "https://esm.sh/@tiptap/extension-table-row@2";
+    import TableHeader from "https://esm.sh/@tiptap/extension-table-header@2";
+    import TableCell from "https://esm.sh/@tiptap/extension-table-cell@2";
+
+    const LineHeightExt = StarterKit.configure(); // placeholder jika mau ekstensi khusus
+
+    function renderBasicToolbar(toolbarEl, editor) {
+      if (!toolbarEl) return;
+      toolbarEl.innerHTML = "";
+      toolbarEl.className = "rte-toolbar-host tiptap-toolbar";
+
+      const addBtn = (label, onClick, isActiveFn) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          onClick();
+          syncActive();
+        });
+        toolbarEl.appendChild(btn);
+        return { btn, isActiveFn };
+      };
+
+      const controls = [
+        addBtn("Undo", () => editor.chain().focus().undo().run()),
+        addBtn("Redo", () => editor.chain().focus().redo().run()),
+        addBtn("B", () => editor.chain().focus().toggleBold().run(), () => editor.isActive("bold")),
+        addBtn("I", () => editor.chain().focus().toggleItalic().run(), () => editor.isActive("italic")),
+        addBtn("U", () => editor.chain().focus().toggleUnderline().run(), () => editor.isActive("underline")),
+        addBtn("Rata Kiri", () => editor.chain().focus().setTextAlign("left").run(), () => editor.isActive({ textAlign: "left" })),
+        addBtn("Tengah", () => editor.chain().focus().setTextAlign("center").run(), () => editor.isActive({ textAlign: "center" })),
+        addBtn("Rata Kanan", () => editor.chain().focus().setTextAlign("right").run(), () => editor.isActive({ textAlign: "right" })),
+        addBtn("Bullet", () => editor.chain().focus().toggleBulletList().run(), () => editor.isActive("bulletList")),
+        addBtn("Number", () => editor.chain().focus().toggleOrderedList().run(), () => editor.isActive("orderedList")),
+        addBtn("Tabel", () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())
+      ];
+
+      const syncActive = () => {
+        controls.forEach(({ btn, isActiveFn }) => {
+          if (!isActiveFn) return;
+          btn.classList.toggle("is-active", Boolean(isActiveFn()));
+        });
+      };
+
+      editor.on("selectionUpdate", syncActive);
+      editor.on("transaction", syncActive);
+      syncActive();
+    }
+
+    window.PortalTiptapEditor = {
+      async mount({ element, toolbarElement, initialHtml, lineSpacing, onUpdate }) {
+        const editor = new Editor({
+          element,
+          content: initialHtml || "<p></p>",
+          extensions: [
+            StarterKit,
+            Underline,
+            TextAlign.configure({ types: ["heading", "paragraph"] }),
+            Table.configure({ resizable: true }),
+            TableRow,
+            TableHeader,
+            TableCell
+          ],
+          onUpdate: () => {
+            if (typeof onUpdate === "function") onUpdate();
+          }
+        });
+
+        const page = document.getElementById("rtePage");
+        if (page && lineSpacing) {
+          page.style.setProperty("--rte-line-height", String(lineSpacing));
+        }
+
+        renderBasicToolbar(toolbarElement, editor);
+
+        return {
+          getHtml: () => editor.getHTML(),
+          setHtml: (html) => editor.commands.setContent(html || "<p></p>", false),
+          setLineHeight: (spacing) => {
+            const targetPage = document.getElementById("rtePage");
+            if (targetPage) targetPage.style.setProperty("--rte-line-height", String(spacing));
+          },
+          indentByTab: ({ reverse = false, tabStopsMm = [], stepMm = 12.7 } = {}) => {
+            const { state, view } = editor;
+            const { $from } = state.selection;
+            const depth = $from.depth;
+            if (depth < 1) return;
+            const pos = $from.before(depth);
+            const node = state.doc.nodeAt(pos);
+            if (!node) return;
+
+            const currentStyle = String(node.attrs?.style || "");
+            const match = currentStyle.match(/margin-left:\s*([\d.]+)mm/i);
+            const currentMm = match ? parseFloat(match[1]) : 0;
+            const sorted = tabStopsMm.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+
+            let nextMm = currentMm;
+            if (!reverse) {
+              const nextStop = sorted.find((mm) => mm > currentMm + 0.5);
+              nextMm = nextStop !== undefined ? nextStop : Math.round((currentMm + stepMm) * 10) / 10;
+            } else {
+              const prevStops = sorted.filter((mm) => mm < currentMm - 0.5);
+              nextMm = prevStops.length ? prevStops[prevStops.length - 1] : Math.max(0, Math.round((currentMm - stepMm) * 10) / 10);
+            }
+
+            const cleanedStyle = currentStyle.replace(/margin-left:\s*[^;]+;?/gi, "").trim();
+            const nextStyle = nextMm > 0
+              ? `${cleanedStyle}${cleanedStyle ? "; " : ""}margin-left: ${nextMm}mm`
+              : cleanedStyle;
+
+            const tr = state.tr.setNodeMarkup(pos, undefined, {
+              ...node.attrs,
+              style: nextStyle || null
+            });
+            view.dispatch(tr);
+          },
+          destroy: () => editor.destroy()
+        };
+      }
+    };
+  </script>
   <script src="assets/js/editor-surat.js"></script>
 </body>
 </html>
