@@ -1,267 +1,88 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Editor Surat • Portal Administrasi Sekolah</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/ckeditor5/ckeditor5.css" />
-  <link rel="stylesheet" href="assets/portal.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editor Surat - SIM Administrasi Sekolah</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/persuratan.css">
+  <link rel="stylesheet" href="assets/ckeditor5/ckeditor5.css">
   <style>
-    :root {
-      --rte-font-family: "Times New Roman", Times, serif;
-      --rte-line-height: 1.5;
-      --rte-letter-spacing: 0;
+    .dash-session-bar .surat-header-avatar {
+      width: 38px;
+      height: 38px;
+      overflow: hidden;
+      flex: 0 0 38px;
     }
 
-    body.page-surat-editor {
-      background: var(--bg-soft, #eef2f6);
+    .dash-session-bar .surat-header-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
-    .editor-shell {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 18px 20px 36px;
-    }
-
-    .editor-topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: #ffffff;
-      border: 1px solid #d9e2ec;
-      border-radius: 14px;
-      padding: 14px 18px;
-      margin-bottom: 16px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-    }
-
-    .editor-topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .editor-topbar-title {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      color: #0f172a;
-      line-height: 1.25;
-    }
-
-    .editor-topbar-sub {
-      margin: 3px 0 0;
-      font-size: 12.5px;
-      color: #475569;
-    }
-
-    .editor-topbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .editor-grid {
+    .rte-layout {
       display: grid;
-      grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
-      gap: 18px;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 16px;
       align-items: start;
     }
 
-    @media (max-width: 1080px) {
-      .editor-grid {
+    @media (max-width: 1024px) {
+      .rte-layout {
         grid-template-columns: 1fr;
       }
     }
 
-    .editor-panel {
-      background: #ffffff;
-      border: 1px solid #d9e2ec;
-      border-radius: 14px;
-      padding: 16px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-    }
-
-    .editor-panel-title {
-      margin: 0 0 12px;
-      font-size: 14px;
-      font-weight: 700;
-      color: #0f172a;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .meta-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .meta-field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .meta-field.full {
-      grid-column: 1 / -1;
-    }
-
-    .meta-field label {
-      font-size: 12px;
-      font-weight: 600;
-      color: #334155;
-    }
-
-    .meta-field input,
-    .meta-field select,
-    .meta-field textarea {
-      width: 100%;
-      box-sizing: border-box;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-      font-family: inherit;
-      color: #0f172a;
-      background: #fff;
-    }
-
-    .meta-field input:focus,
-    .meta-field select:focus,
-    .meta-field textarea:focus {
-      outline: none;
-      border-color: #1d4ed8;
-      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
-    }
-
-    .meta-section-box {
-      margin-top: 12px;
-      padding: 12px;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      background: #f8fafc;
-    }
-
-    .meta-section-title {
-      margin: 0 0 8px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #1e293b;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .doc-status-card {
-      margin-top: 14px;
+    /* Gunakan visible agar balloon/grid tabel CKEditor 5 tidak terpotong oleh batas workspace */
+    .rte-workspace {
+      --rte-line-height: 1.5;
+      position: relative;
+      background: #f1f5f9;
       border: 1px solid #cbd5e1;
       border-radius: 12px;
-      background: #f8fafc;
-      padding: 12px;
-    }
-
-    .doc-status-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 12.5px;
-      padding: 4px 0;
-      border-bottom: 1px dashed #e2e8f0;
-    }
-
-    .doc-status-row:last-child {
-      border-bottom: none;
-    }
-
-    .doc-status-label {
-      color: #475569;
-      font-weight: 600;
-    }
-
-    .doc-status-val {
-      color: #0f172a;
-      font-weight: 600;
-      text-align: right;
-      word-break: break-word;
-    }
-
-    .doc-actions-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .btn-mini {
-      border: 1px solid #cbd5e1;
-      background: #fff;
-      color: #0f172a;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .btn-mini:hover {
-      background: #f1f5f9;
-    }
-
-    .btn-mini.primary {
-      background: #1d4ed8;
-      border-color: #1d4ed8;
-      color: #fff;
-    }
-
-    .btn-mini.primary:hover {
-      background: #1e40af;
-    }
-
-    .btn-mini.is-disabled {
-      opacity: 0.55;
-      pointer-events: none;
-    }
-
-    .rte-workspace {
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-      position: relative;
       overflow: visible;
     }
 
     .rte-paper-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px 12px 0 0;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .rte-paper-bar.is-fixed-follow {
+      border-radius: 0 0 10px 10px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+
+    /* Pastikan grid pemilihan kolom/baris CKEditor 5 tidak tenggelam di balik sidebar metadata */
+    .ck.ck-balloon-panel,
+    .ck-insert-table-dropdown__panel {
+      z-index: 9999 !important;
+    }
+
+    .rte-paper-bar-top {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      border-radius: 12px 12px 0 0;
-      padding: 8px 12px;
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      box-sizing: border-box;
-    }
-
-    .rte-paper-bar.is-fixed-follow {
-      border-radius: 0 0 12px 12px;
-      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      gap: 8px;
     }
 
     .rte-paper-controls {
@@ -269,310 +90,232 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      font-size: 12px;
-      color: #334155;
     }
 
-    .rte-paper-controls select {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 12px;
-      background: #fff;
-      color: #0f172a;
-    }
-
-    .rte-toolbar-dock {
+    .rte-toolbar-host {
       width: 100%;
-      background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
-      padding-top: 6px;
-      overflow: visible;
-    }
-
-    .rte-toolbar-dock .ck.ck-toolbar {
-      border: 1px solid #cbd5e1 !important;
-      border-radius: 8px !important;
-      background: #ffffff !important;
-      box-shadow: none !important;
-    }
-
-    .rte-toolbar-dock .ck.ck-toolbar__items {
-      flex-wrap: wrap !important;
-    }
-
-    .rte-toolbar-dock .ck.ck-dropdown .ck-dropdown__panel {
-      z-index: 9999 !important;
-    }
-
-    .rte-toolbar-dock .ck-font-family-dropdown > .ck-dropdown__button,
-    .rte-toolbar-dock .ck-font-size-dropdown > .ck-dropdown__button {
-      min-width: 112px;
-      justify-content: space-between;
-      gap: 6px;
-      padding-left: 8px;
-      padding-right: 6px;
-      display: inline-flex;
+      min-height: 38px;
+      display: flex;
       align-items: center;
     }
 
-    .rte-toolbar-dock .ck-font-size-dropdown > .ck-dropdown__button {
-      min-width: 82px;
+    .rte-toolbar-host:empty {
+      display: none;
     }
 
-    .rte-toolbar-dock .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
-    .rte-toolbar-dock .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
-      display: inline-flex !important;
-      align-items: center !important;
-      max-width: 120px;
+    .rte-toolbar-host .ck.ck-toolbar.rte-docked-toolbar {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      font-family: "Plus Jakarta Sans", sans-serif;
+    }
+
+    /* Dropdown Heading / Paragraf: ringkas menjadi ikon saja agar hemat ruang bar */
+    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button {
+      min-width: 48px;
+      width: 48px;
+      padding: 0 6px;
+      justify-content: center;
+    }
+
+    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button .ck-button__label {
+      font-size: 0;
+      width: 0;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 12px;
-      line-height: 1.2;
+      display: inline-block;
     }
 
-    .rte-toolbar-dock .ck-font-family-dropdown > .ck-dropdown__button[data-rte-label]::after,
-    .rte-toolbar-dock .ck-font-size-dropdown > .ck-dropdown__button[data-rte-label]::after {
-      content: none !important;
+    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button .ck-button__label::before {
+      content: "¶";
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-block;
     }
 
-    .rte-line-spacing-icon {
+    /* Dropdown Font Family & Font Size: jaga agar label tidak kosong & tidak terpotong */
+    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button {
+      min-width: 142px;
+      max-width: 205px;
+      justify-content: space-between;
+    }
+
+    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button {
+      min-width: 82px;
+      max-width: 112px;
+      justify-content: space-between;
+    }
+
+    /* Tombol Spasi Vertikal: ikon saja tanpa angka/teks di toolbar */
+    .rte-toolbar-host .ck-line-spacing-dropdown-btn {
+      min-width: 44px;
+      width: 44px;
+      padding: 0 6px;
+      justify-content: center;
+    }
+
+    .rte-toolbar-host .rte-line-spacing-icon {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       width: 18px;
       height: 18px;
-      color: #0f172a;
-      flex: 0 0 auto;
     }
 
+    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
+    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
+    }
+
+    /* Dropdown Font Size ala MS Word: daftar angka seragam tanpa preview ukuran raksasa */
+    .rte-toolbar-host .ck-font-size-dropdown .ck-dropdown__panel .ck-list,
+    .rte-toolbar-host .ck-font-family-dropdown .ck-dropdown__panel .ck-list {
+      max-height: 260px;
+      overflow-y: auto;
+      min-width: 132px;
+    }
+
+    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item button,
+    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item .ck-button__label,
+    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item span {
+      font-size: 12.5px !important;
+      line-height: 1.35 !important;
+      font-weight: 500;
+      font-family: "Plus Jakarta Sans", sans-serif !important;
+      white-space: nowrap;
+    }
+
+    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button.is-size-active {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item button.ck-on {
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 700;
+    }
+
+    .rte-select {
+      height: 32px;
+      padding: 0 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Ruler Left Tab Stop di bagian paling atas area workspace (di bawah paper bar) */
     .rte-tab-ruler {
       position: relative;
       height: 22px;
-      background: repeating-linear-gradient(
+      margin: 0;
+      padding: 0 20px;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid #94a3b8;
+      background: #e2e8f0;
+      background-image: repeating-linear-gradient(
         to right,
-        #e2e8f0 0,
-        #e2e8f0 1px,
-        #f8fafc 1px,
-        #f8fafc 18.89px
+        #64748b 0,
+        #64748b 1px,
+        transparent 1px,
+        transparent 18.8976px
       );
-      border-left: 1px solid #cbd5e1;
-      border-right: 1px solid #cbd5e1;
-      border-bottom: 1px solid #cbd5e1;
-      user-select: none;
       cursor: crosshair;
+      user-select: none;
       z-index: 20;
     }
 
     .rte-tab-stop-marker {
       position: absolute;
-      top: 2px;
+      bottom: 0;
       transform: translateX(-50%);
-      width: 16px;
-      height: 16px;
-      border-radius: 3px;
+      padding: 0 4px;
+      height: 17px;
+      line-height: 16px;
       border: 1px solid #1d4ed8;
+      border-radius: 3px 3px 0 0;
       background: #dbeafe;
       color: #1e3a8a;
+      font-family: "Plus Jakarta Sans", sans-serif;
       font-size: 10px;
-      font-weight: 700;
-      line-height: 14px;
-      text-align: center;
-      padding: 0;
+      font-weight: 800;
       cursor: ew-resize;
     }
 
+    .rte-tab-stop-marker:hover {
+      background: #fee2e2;
+      border-color: #b91c1c;
+      color: #991b1b;
+    }
+
+    /* Garis bantu vertikal saat ruler disentuh / di-drag */
     .rte-tab-guide-line {
+      display: none;
       position: absolute;
       top: 0;
       bottom: 0;
-      width: 1px;
-      border-left: 1px dashed #2563eb;
+      width: 0;
+      border-left: 1px dashed rgba(29, 78, 216, 0.75);
       pointer-events: none;
-      opacity: 0;
-      z-index: 25;
-      transition: opacity 0.12s ease;
+      z-index: 15;
     }
 
     .rte-tab-guide-line.is-visible {
-      opacity: 1;
+      display: block;
     }
 
-    .rte-paper-scroll {
-      background: #cbd5e1;
-      border: 1px solid #cbd5e1;
-      border-top: none;
-      border-radius: 0 0 12px 12px;
-      padding: 22px 16px 32px;
+    .rte-canvas-scroll {
+      padding: 20px;
+      overflow-x: auto;
       display: flex;
       justify-content: center;
-      overflow-x: auto;
     }
 
     .rte-page {
+      --rte-line-height: 1.5;
       position: relative;
       width: 210mm;
       min-height: 297mm;
       background: #ffffff;
       color: #0f172a;
-      font-family: var(--rte-font-family);
-      font-size: 12pt;
-      line-height: var(--rte-line-height);
-      letter-spacing: var(--rte-letter-spacing);
-      padding: 18mm 20mm 20mm 20mm;
-      box-sizing: border-box;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
-    }
-
-    .rte-kop {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      border-bottom: 3px solid #0f172a;
-      padding-bottom: 10px;
-      margin-bottom: 14px;
-    }
-
-    .rte-kop-logo {
-      width: 64px;
-      height: 64px;
-      object-fit: contain;
-      flex: 0 0 auto;
-    }
-
-    .rte-kop-text {
-      flex: 1;
-      text-align: center;
-      line-height: 1.25;
-    }
-
-    .rte-kop-instansi {
-      font-size: 12pt;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
-
-    .rte-kop-sekolah {
-      font-size: 14pt;
-      font-weight: 800;
-      text-transform: uppercase;
-      margin: 2px 0;
-    }
-
-    .rte-kop-alamat {
-      font-size: 9.5pt;
-      color: #334155;
-    }
-
-    .rte-meta-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 14px;
-      font-size: 11.5pt;
-    }
-
-    .rte-meta-table td {
-      padding: 2px 4px;
-      vertical-align: top;
-    }
-
-    .rte-meta-label {
-      width: 110px;
-    }
-
-    .rte-meta-sep {
-      width: 14px;
-      text-align: center;
-    }
-
-    .rte-judul-tengah {
-      text-align: center;
-      margin: 10px 0 16px;
-    }
-
-    .rte-judul-tengah-text {
+      padding: 18mm 20mm;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+      border: 1px solid #e2e8f0;
+      font-family: "Times New Roman", Times, serif;
       font-size: 13pt;
-      font-weight: 700;
-      text-decoration: underline;
-      text-transform: uppercase;
+      line-height: var(--rte-line-height, 1.5);
+      box-sizing: border-box;
     }
 
-    .rte-judul-tengah-nomor {
-      font-size: 11.5pt;
-      margin-top: 3px;
+    .rte-page.is-f4 {
+      width: 215mm;
+      min-height: 330mm;
     }
 
-    .rte-ck-host .ck.ck-editor {
-      border: none !important;
-    }
-
-    .rte-ck-host .ck.ck-editor__top {
-      display: none !important;
-    }
-
-    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
-      border: 1px dashed #cbd5e1 !important;
-      border-radius: 6px !important;
-      min-height: 130mm;
-      padding: 10px 12px !important;
-      background: #ffffff !important;
-      box-shadow: none !important;
-      font-family: inherit;
-      font-size: inherit;
-      line-height: inherit;
-    }
-
-    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable:focus {
-      border-color: #2563eb !important;
-    }
-
-    .rte-ck-host .ck-content table {
-      border-collapse: collapse;
-      width: 100%;
-    }
-
-    .rte-ck-host .ck-content th,
-    .rte-ck-host .ck-content td {
-      border: 1px solid #334155;
-      padding: 4px 6px;
-      vertical-align: top;
-    }
-
-    .rte-ttd-block {
-      margin-top: 26px;
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .rte-ttd-box {
-      width: 250px;
-      text-align: left;
-      font-size: 11.5pt;
-      line-height: 1.35;
-    }
-
-    .rte-ttd-space {
-      height: 64px;
-    }
-
-    .rte-ttd-nama {
-      font-weight: 700;
-      text-decoration: underline;
-    }
-
+    /* Lapisan garis panduan multi-halaman (hanya di layar) */
     .rte-page-guides {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      z-index: 15;
+      z-index: 10;
     }
 
     .rte-page-break-line {
       position: absolute;
       left: 0;
       right: 0;
-      border-top: 1.5px dashed #ef4444;
+      border-top: 1.5px dashed rgba(220, 38, 38, 0.65);
     }
 
     .rte-page-break-label {
@@ -581,410 +324,542 @@
       top: -18px;
       background: #fef2f2;
       color: #b91c1c;
-      border: 1px solid #fecaca;
-      border-radius: 4px;
-      padding: 1px 6px;
+      border: 1px solid rgba(220, 38, 38, 0.35);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-family: "Plus Jakarta Sans", sans-serif;
       font-size: 10px;
-      font-family: Inter, sans-serif;
-      font-weight: 600;
+      font-weight: 700;
+      letter-spacing: 0.2px;
     }
 
-    .status-bar {
-      margin-top: 12px;
+    .rte-kop {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 12.5px;
+      gap: 14px;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 3px double #0f172a;
+    }
+
+    .rte-kop img {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .rte-kop-text {
+      text-align: center;
+      flex: 1;
+    }
+
+    .rte-kop-instansi {
+      font-size: 12.5pt;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    .rte-kop-sekolah {
+      font-size: 16pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .rte-kop-alamat {
+      font-size: 10pt;
       color: #334155;
     }
 
-    .status-msg.is-error {
-      color: #b91c1c;
-      font-weight: 600;
+    .rte-meta-block {
+      display: grid;
+      grid-template-columns: 115px 14px 1fr;
+      gap: 2px 6px;
+      margin-bottom: 14px;
+      font-size: 12pt;
     }
 
-    .save-meta.is-dirty {
-      color: #b45309;
-      font-weight: 600;
+    .rte-judul-tengah {
+      text-align: center;
+      margin: 14px 0 10px;
     }
 
-    .surat-combo-list {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: calc(100% + 4px);
+    .rte-judul-tengah h2 {
       margin: 0;
-      padding: 4px 0;
-      list-style: none;
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
-      max-height: 240px;
-      overflow-y: auto;
-      z-index: 9999;
+      font-size: 14pt;
+      font-weight: 700;
+      text-decoration: underline;
+      text-transform: uppercase;
     }
 
-    .surat-combo-option {
-      padding: 7px 10px;
-      font-size: 12.5px;
-      cursor: pointer;
-      color: #0f172a;
-    }
-
-    .surat-combo-option:hover,
-    .surat-combo-option.is-active {
-      background: #eff6ff;
-      color: #1d4ed8;
-    }
-
-    .surat-combo-sub {
-      display: block;
-      font-size: 11px;
-      color: #64748b;
-    }
-
-    .surat-combo-empty {
-      padding: 8px 10px;
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .surat-select-trigger {
+    /* Integrasi CKEditor 5 menyatu dengan kertas surat */
+    .rte-ck-host .ck.ck-editor {
       width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 10px;
-      background: #fff;
-      color: #0f172a;
-      font-size: 13px;
-      cursor: pointer;
     }
 
-    .hidden {
-      display: none !important;
+    .rte-workspace.has-docked-toolbar .rte-ck-host .ck.ck-editor__top {
+      display: none;
+    }
+
+    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
+      min-height: 130mm;
+      border: 1px dashed transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 13pt;
+      line-height: var(--rte-line-height, 1.5);
+      padding: 6px 8px;
+      box-shadow: none;
+      tab-size: 4;
+      -moz-tab-size: 4;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable:hover {
+      border-color: rgba(148, 163, 184, 0.55);
+    }
+
+    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable.ck-focused {
+      border-color: rgba(59, 130, 246, 0.45);
+      background: rgba(248, 250, 252, 0.55);
+    }
+
+    .rte-ck-host .ck-content,
+    .rte-ck-host .ck-content div {
+      font-size: inherit;
+    }
+
+    .rte-ck-host .ck-content p,
+    .rte-ck-host .ck-content li,
+    .rte-ck-host .ck-content h1,
+    .rte-ck-host .ck-content h2,
+    .rte-ck-host .ck-content h3 {
+      margin-top: 0;
+      margin-bottom: 0.35em;
+    }
+
+    .rte-ck-host .ck-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+    }
+
+    .rte-ck-host .ck-content thead {
+      display: table-header-group;
+    }
+
+    .rte-ck-host .ck-content tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .rte-ck-host .ck-content th,
+    .rte-ck-host .ck-content td {
+      border: 1px solid #0f172a;
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+
+    .rte-ttd-grid {
+      margin-top: 26px;
+      display: flex;
+      justify-content: flex-end;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .rte-ttd-box {
+      width: 240px;
+      text-align: left;
+      font-size: 12pt;
+    }
+
+    .rte-ttd-space {
+      height: 64px;
+    }
+
+    .rte-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .rte-panel {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .rte-panel h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #172554;
+    }
+
+    .rte-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .rte-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .rte-field input,
+    .rte-field textarea,
+    .rte-field select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 12.5px;
+      box-sizing: border-box;
+    }
+
+    .rte-tugas-box {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .rte-footer-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: #ffffff;
+      border-top: 1px solid #cbd5e1;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    .account-btn.is-doc-ready {
+      background: #15803d;
+      border-color: #166534;
+      color: #ffffff;
+    }
+
+    .account-btn.is-final {
+      background: #0f766e;
+      border-color: #115e59;
+      color: #ffffff;
     }
 
     @media print {
-      body.page-surat-editor {
-        background: #fff !important;
+      @page {
+        size: auto;
+        margin: 15mm 16mm;
       }
-      .editor-topbar,
-      .editor-panel:first-child,
+      body {
+        background: #ffffff !important;
+      }
+      .sdn-header,
+      .dash-info-banner,
+      .account-placeholder-box,
+      #editorStatusBox,
+      #btnFinalizeSurat,
       .rte-paper-bar,
       .rte-tab-ruler,
-      .rte-page-guides,
-      .status-bar,
-      .dash-session-bar {
+      .rte-tab-guide-line,
+      .ck.ck-toolbar,
+      .rte-sidebar,
+      .rte-footer-meta,
+      #portalFooter,
+      .rte-page-guides {
         display: none !important;
       }
-      .editor-shell,
-      .editor-grid,
-      .editor-panel,
-      .rte-paper-scroll {
-        padding: 0 !important;
+      .portal-main,
+      .dash-shell,
+      .card-box,
+      .dash-content,
+      .rte-layout,
+      .rte-workspace,
+      .rte-canvas-scroll {
         margin: 0 !important;
-        border: none !important;
+        padding: 0 !important;
+        border: 0 !important;
         box-shadow: none !important;
-        background: #fff !important;
+        background: #ffffff !important;
         display: block !important;
+        overflow: visible !important;
       }
-      .rte-page {
+      .rte-page,
+      .rte-page.is-f4 {
         width: 100% !important;
         min-height: auto !important;
         padding: 0 !important;
+        border: 0 !important;
         box-shadow: none !important;
       }
       .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
-        border: none !important;
+        border: 0 !important;
         padding: 0 !important;
         min-height: auto !important;
+        background: transparent !important;
       }
     }
   </style>
 </head>
-<body class="page-surat-editor">
-  <div class="dash-session-bar">
-    <div class="dash-profile-meta">
-      <div id="editorUserName" class="dash-user-name">Memuat...</div>
-      <div id="editorUserRole" class="dash-user-role">PTK</div>
-    </div>
-    <div class="dash-session-actions">
-      <span id="editorSpinner" class="spinner hidden" aria-hidden="true"></span>
-      <span id="editorSyncText" class="dash-sync-text">Menyiapkan editor...</span>
-      <a href="dashboard.html" class="btn-mini">Dashboard</a>
-      <button id="btnLogout" type="button" class="btn-mini">Keluar</button>
-    </div>
-  </div>
+<body>
+  <main class="portal-main">
+    <div class="dash-shell">
+      <div class="card-box">
+        <header class="sdn-header">
+          <div class="sdn-brand">
+            <img
+              src="assets/img/logo-sdn02.png"
+              alt="Logo SD Negeri 02 Sungai Kunyit"
+              class="sdn-logo"
+            >
+            <div>
+              <div class="sdn-instansi">SD NEGERI 02 SUNGAI KUNYIT</div>
+              <h1 class="sdn-title">Editor Dokumen Surat</h1>
+              <p id="editorSubtitle" class="sdn-subtitle">Memuat identitas dokumen surat...</p>
+            </div>
+          </div>
 
-  <main class="editor-shell">
-    <header class="editor-topbar">
-      <div class="editor-topbar-left">
-        <div>
-          <h1 class="editor-topbar-title">Editor Surat — <span id="editorDocTitle">Draft Baru</span></h1>
-          <p id="editorSubtitle" class="editor-topbar-sub">Surat Keluar • Status: Draft</p>
+          <div class="dash-session-bar">
+            <div class="surat-header-account">
+              <div id="editorUserAvatar" class="surat-header-avatar" aria-hidden="true">
+                <span class="surat-header-avatar-fallback">PT</span>
+              </div>
+              <span class="dash-profile-meta">
+                <span id="editorUserName" class="dash-profile-name">Memuat...</span>
+                <span id="editorUserRole" class="dash-profile-sub">PTK</span>
+              </span>
+            </div>
+            <a href="agenda-surat.html" class="btn-gold-sm">Buku Agenda</a>
+            <a href="dashboard.html" class="btn-gold-sm">Dashboard</a>
+          </div>
+        </header>
+
+        <div class="dash-content">
+          <div class="dash-info-banner">
+            <div class="dash-banner-main">
+              <div class="dash-banner-meta-row">
+                <div class="dash-info-title">
+                  Nomor Surat: <span id="docNoSurat">-</span>
+                </div>
+                <div class="sync-status" id="editorSyncInfo">
+                  <span class="rw-spinner" id="editorSpinner"></span>
+                  <span id="editorSyncText">Memverifikasi sesi...</span>
+                </div>
+              </div>
+              <p id="docMetaSummary" class="dash-banner-quote"></p>
+            </div>
+          </div>
+
+          <div class="account-placeholder-box" style="margin-bottom: 14px;">
+            <strong>Informasi Arsip Dokumen</strong>
+            <ul class="account-info-list">
+              <li>ID Surat: <span id="docIdSurat">-</span></li>
+              <li>Status Surat: <span id="docStatusSurat">Draft</span></li>
+              <li>Nama File: <span id="docNamaFile">-</span></li>
+              <li>Google Docs ID: <span id="docFileId">-</span></li>
+            </ul>
+
+            <div class="account-actions-row" style="margin-top: 10px;">
+              <button type="button" id="btnSaveDraftNow" class="account-btn is-primary">
+                Simpan Draf
+              </button>
+              <button type="button" id="btnFinalizeSurat" class="account-btn is-final">
+                Finalkan
+              </button>
+              <button type="button" id="btnPrintSurat" class="account-btn">
+                Cetak / Simpan PDF
+              </button>
+              <a
+                id="btnOpenGoogleDocs"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="account-btn is-doc-ready hidden"
+              >Docs</a>
+              <button type="button" id="btnCopyNoSurat" class="account-btn">
+                Salin Nomor Surat
+              </button>
+              <button type="button" id="btnCopyNamaFile" class="account-btn">
+                Salin Nama File
+              </button>
+            </div>
+          </div>
+
+          <div id="editorStatusBox" class="avatar-status-box" style="margin-bottom: 14px;">
+            Siap digunakan. Susun isi surat pada kanvas di bawah; draf tersimpan otomatis ke penyimpanan lokal &amp; sesi.
+          </div>
+
+          <div class="rte-layout">
+            <section class="rte-workspace" aria-label="Area Rich Text Editor">
+              <div class="rte-paper-bar">
+                <div class="rte-paper-bar-top">
+                  <span>Pengaturan Kertas</span>
+                  <div class="rte-paper-controls">
+                    <select id="rtePaperSize" class="rte-select" title="Ukuran Kertas">
+                      <option value="A4" selected>Kertas A4</option>
+                      <option value="F4">Kertas F4</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="rteToolbarHost" class="rte-toolbar-host" aria-label="Toolbar Editor"></div>
+              </div>
+
+              <div class="rte-canvas-scroll">
+                <article id="rtePage" class="rte-page">
+                  <header class="rte-kop">
+                    <img src="assets/img/logo-sdn02.png" alt="Logo Instansi">
+                    <div class="rte-kop-text">
+                      <div class="rte-kop-instansi">PEMERINTAH KABUPATEN MEMPAWAH<br>DINAS PENDIDIKAN, PEMUDA, OLAHRAGA DAN PARIWISATA</div>
+                      <div class="rte-kop-sekolah">SD NEGERI 02 SUNGAI KUNYIT</div>
+                      <div class="rte-kop-alamat">Kecamatan Sungai Kunyit, Kabupaten Mempawah, Kalimantan Barat</div>
+                    </div>
+                  </header>
+
+                  <div id="rteJudulTengah" class="rte-judul-tengah hidden">
+                    <h2 id="rteJudulTengahText">SURAT KETERANGAN</h2>
+                    <div id="rteJudulTengahNomor">Nomor: -</div>
+                  </div>
+
+                  <div id="rteMetaStandar" class="rte-meta-block">
+                    <div>Nomor</div><div>:</div><div id="rteViewNomor">-</div>
+                    <div>Tanggal</div><div>:</div><div id="rteViewTanggal">-</div>
+                    <div>Perihal</div><div>:</div><div id="rteViewPerihal">-</div>
+                    <div>Kepada Yth.</div><div>:</div><div id="rteViewTujuan">-</div>
+                  </div>
+
+                  <div class="rte-ck-host">
+                    <div
+                      id="editorBodyInput"
+                      class="rte-editor-body"
+                      aria-label="Isi surat rich text"
+                    ></div>
+                  </div>
+
+                  <section class="rte-ttd-grid">
+                    <div class="rte-ttd-box">
+                      <div><span id="rteViewTempat">Sungai Kunyit</span>, <span id="rteViewTtdTanggal">-</span></div>
+                      <div>Kepala Sekolah,</div>
+                      <div class="rte-ttd-space"></div>
+                      <div><strong id="rteViewKepsek">_______________________</strong></div>
+                      <div>NIP. <span id="rteViewNip">-</span></div>
+                    </div>
+                  </section>
+                </article>
+              </div>
+
+              <div class="rte-footer-meta">
+                <span id="editorBodyCounter">0 karakter</span>
+                <span id="editorLastSaved">Belum tersimpan</span>
+              </div>
+            </section>
+
+            <aside class="rte-sidebar" aria-label="Pengaturan Metadata Surat">
+              <div class="rte-panel">
+                <h3>Metadata &amp; Template</h3>
+
+                <div class="rte-field">
+                  <label for="metaJenisSurat">Jenis Surat</label>
+                  <select id="metaJenisSurat">
+                    <option value="Surat Keluar">Surat Keluar</option>
+                    <option value="Surat Tugas">Surat Tugas</option>
+                    <option value="Surat Keputusan">Surat Keputusan</option>
+                  </select>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaFormatTemplate">Format Layout</label>
+                  <select id="metaFormatTemplate">
+                    <option value="STANDAR">Surat Standar</option>
+                    <option value="JUDUL_TENGAH">Surat Judul Tengah</option>
+                  </select>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaNoSurat">Nomor Surat</label>
+                  <input type="text" id="metaNoSurat" placeholder="421.2/001/SDN02/2026">
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaTanggalSurat">Tanggal Surat</label>
+                  <input type="date" id="metaTanggalSurat">
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaPerihal">Perihal</label>
+                  <textarea id="metaPerihal" rows="2"></textarea>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaJudulSurat">Judul Surat (Judul Tengah)</label>
+                  <input type="text" id="metaJudulSurat" placeholder="SURAT KETERANGAN">
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaTujuan">Tujuan / Kepada Yth.</label>
+                  <textarea id="metaTujuan" rows="2"></textarea>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaTempatSurat">Tempat Penandatanganan</label>
+                  <input type="text" id="metaTempatSurat" placeholder="Sungai Kunyit">
+                </div>
+
+                <div id="metaTugasGroup" class="rte-tugas-box hidden">
+                  <div class="rte-field">
+                    <label for="metaYangDitugaskan">Yang Ditugaskan</label>
+                    <input type="text" id="metaYangDitugaskan">
+                  </div>
+                  <div class="rte-field">
+                    <label for="metaLokasiTugas">Lokasi Tugas</label>
+                    <input type="text" id="metaLokasiTugas">
+                  </div>
+                  <div class="rte-field">
+                    <label for="metaTglBerangkat">Tanggal Berangkat</label>
+                    <input type="date" id="metaTglBerangkat">
+                  </div>
+                  <div class="rte-field">
+                    <label for="metaTglKembali">Tanggal Kembali</label>
+                    <input type="date" id="metaTglKembali">
+                  </div>
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaKepsek">Nama Kepala Sekolah</label>
+                  <input type="text" id="metaKepsek" placeholder="Nama Kepala Sekolah">
+                </div>
+
+                <div class="rte-field">
+                  <label for="metaNipKepsek">NIP Kepala Sekolah</label>
+                  <input type="text" id="metaNipKepsek" placeholder="-">
+                </div>
+              </div>
+            </aside>
+          </div>
         </div>
       </div>
-      <div class="editor-topbar-actions">
-        <button id="btnSaveDraft" type="button" class="btn-mini">Simpan Draf</button>
-        <button id="btnSyncGoogleDocs" type="button" class="btn-mini primary">Buat / Sinkron Docs</button>
-        <button id="btnFinalizeSurat" type="button" class="btn-mini primary">Finalkan</button>
-        <button id="btnPrintSurat" type="button" class="btn-mini">Cetak / PDF</button>
-      </div>
-    </header>
-
-    <div class="editor-grid">
-      <section class="editor-panel" aria-label="Metadata Surat">
-        <h2 class="editor-panel-title">
-          <span>Metadata &amp; Pengaturan Surat</span>
-          <span id="editorPrefixReadonly" class="badge">Prefix: SKL</span>
-        </h2>
-        <input id="editorPrefixFile" type="hidden" value="SKL" />
-
-        <div class="meta-grid">
-          <div class="meta-field">
-            <label for="editorJenisSuratTrigger">Jenis Surat</label>
-            <div class="surat-select-wrap">
-              <button id="editorJenisSuratTrigger" type="button" class="surat-select-trigger" aria-expanded="false">
-                <span id="editorJenisSuratLabel">Surat Keluar</span>
-                <span>▾</span>
-              </button>
-              <ul id="editorJenisSuratList" class="surat-combo-list hidden" role="listbox"></ul>
-            </div>
-            <select id="editorJenisSurat" class="hidden">
-              <option value="Surat Keluar">Surat Keluar</option>
-              <option value="Surat Tugas">Surat Tugas</option>
-              <option value="Surat Keputusan">Surat Keputusan</option>
-            </select>
-          </div>
-
-          <div class="meta-field">
-            <label for="editorFormatTemplateTrigger">Format Template</label>
-            <div class="surat-select-wrap">
-              <button id="editorFormatTemplateTrigger" type="button" class="surat-select-trigger" aria-expanded="false">
-                <span id="editorFormatTemplateLabel">Surat Standar</span>
-                <span>▾</span>
-              </button>
-              <ul id="editorFormatTemplateList" class="surat-combo-list hidden" role="listbox"></ul>
-            </div>
-            <select id="editorFormatTemplate" class="hidden">
-              <option value="STANDAR">Surat Standar</option>
-              <option value="JUDUL_TENGAH">Surat Judul Tengah</option>
-            </select>
-          </div>
-
-          <div class="meta-field">
-            <label for="editorNoSurat">Nomor Surat</label>
-            <input id="editorNoSurat" type="text" placeholder="Contoh: 421.2/001/SDN02" />
-          </div>
-
-          <div class="meta-field">
-            <label for="editorTanggalSurat">Tanggal Surat</label>
-            <input id="editorTanggalSurat" type="date" />
-          </div>
-
-          <div class="meta-field full">
-            <label for="editorTujuan">Tujuan / Pihak Terkait</label>
-            <input id="editorTujuan" type="text" placeholder="Ketik atau pilih dari master..." />
-          </div>
-
-          <div class="meta-field full">
-            <label for="editorPerihal">Perihal</label>
-            <input id="editorPerihal" type="text" placeholder="Ringkasan perihal surat" />
-          </div>
-
-          <div id="editorFieldJudulSurat" class="meta-field full hidden">
-            <label for="editorJudulSurat">Judul Surat (Judul Tengah / SK)</label>
-            <input id="editorJudulSurat" type="text" placeholder="Contoh: SURAT TUGAS / KEPUTUSAN KEPALA SEKOLAH" />
-          </div>
-
-          <div class="meta-field">
-            <label for="editorTempatSurat">Tempat Terbit</label>
-            <input id="editorTempatSurat" type="text" value="Sungai Kunyit" />
-          </div>
-
-          <div class="meta-field">
-            <label for="editorStatusSurat">Status Surat</label>
-            <select id="editorStatusSurat">
-              <option value="Draft">Draft</option>
-              <option value="Final">Final</option>
-              <option value="Arsip">Arsip</option>
-            </select>
-          </div>
-
-          <div class="meta-field">
-            <label for="metaKepsek">Kepala Sekolah</label>
-            <input id="metaKepsek" type="text" placeholder="Nama Kepala Sekolah" />
-          </div>
-
-          <div class="meta-field">
-            <label for="metaNipKepsek">NIP Kepala Sekolah</label>
-            <input id="metaNipKepsek" type="text" placeholder="NIP" />
-          </div>
-        </div>
-
-        <div id="editorTugasFields" class="meta-section-box hidden">
-          <h3 class="meta-section-title">Detail Surat Tugas</h3>
-          <div class="meta-grid">
-            <div class="meta-field">
-              <label for="editorTanggalBerangkat">Tanggal Berangkat</label>
-              <input id="editorTanggalBerangkat" type="date" />
-            </div>
-            <div class="meta-field">
-              <label for="editorTanggalKembali">Tanggal Kembali</label>
-              <input id="editorTanggalKembali" type="date" />
-            </div>
-            <div class="meta-field full">
-              <label for="editorLokasiTugas">Lokasi Tugas</label>
-              <input id="editorLokasiTugas" type="text" placeholder="Lokasi kegiatan/tugas" />
-            </div>
-            <div class="meta-field full">
-              <label for="editorYangDitugaskan">Yang Ditugaskan</label>
-              <input id="editorYangDitugaskan" type="text" placeholder="Nama pegawai / guru" />
-            </div>
-          </div>
-        </div>
-
-        <div class="doc-status-card">
-          <div class="doc-status-row">
-            <span class="doc-status-label">ID Surat</span>
-            <span id="docIdSurat" class="doc-status-val">-</span>
-          </div>
-          <div class="doc-status-row">
-            <span class="doc-status-label">No. Resmi</span>
-            <span id="docNoSurat" class="doc-status-val">-</span>
-          </div>
-          <div class="doc-status-row">
-            <span class="doc-status-label">Nama File</span>
-            <span id="docNamaFile" class="doc-status-val">-</span>
-          </div>
-          <div class="doc-status-row">
-            <span class="doc-status-label">Status</span>
-            <span id="docStatusSurat" class="doc-status-val">Draft</span>
-          </div>
-          <div class="doc-status-row">
-            <span class="doc-status-label">File ID Docs</span>
-            <span id="docFileId" class="doc-status-val">-</span>
-          </div>
-
-          <div class="doc-actions-row">
-            <button id="btnCopyNoSurat" type="button" class="btn-mini">Salin No.</button>
-            <button id="btnCopyNamaFile" type="button" class="btn-mini">Salin Nama File</button>
-            <a id="btnOpenInGoogleDocs" href="#" target="_blank" rel="noopener noreferrer" class="btn-mini primary is-disabled hidden" aria-disabled="true">Buka di Google Docs</a>
-          </div>
-        </div>
-
-        <div class="status-bar">
-          <span id="editorSaveMeta" class="save-meta">Draft • Belum ada perubahan • Docs: Pending</span>
-          <span id="editorBodyCounter">0 karakter</span>
-        </div>
-        <div class="status-bar">
-          <span id="editorStatusMsg" class="status-msg">Siap digunakan.</span>
-        </div>
-      </section>
-
-      <section class="editor-panel rte-workspace" aria-label="Kanvas Dokumen Surat">
-        <div class="rte-paper-bar">
-          <div class="rte-paper-controls">
-            <label for="rtePaperSize">Ukuran Kertas:</label>
-            <select id="rtePaperSize">
-              <option value="A4">A4 (210 × 297 mm)</option>
-              <option value="F4">F4 / Folio (215 × 330 mm)</option>
-              <option value="LETTER">Letter (216 × 279 mm)</option>
-            </select>
-          </div>
-          <div id="rteToolbarHost" class="rte-toolbar-dock"></div>
-        </div>
-
-        <div class="rte-paper-scroll">
-          <article id="rtePage" class="rte-page" data-paper="A4">
-            <header class="rte-kop">
-              <img class="rte-kop-logo" src="img/logo-sekolah.png" alt="Logo Sekolah" onerror="this.style.display='none'" />
-              <div class="rte-kop-text">
-                <div class="rte-kop-instansi">Pemerintah Kabupaten Mempawah • Dinas Pendidikan</div>
-                <div class="rte-kop-sekolah">SD Negeri 02 Sungai Kunyit</div>
-                <div class="rte-kop-alamat">Kecamatan Sungai Kunyit, Kabupaten Mempawah, Kalimantan Barat</div>
-              </div>
-            </header>
-
-            <div id="rteJudulTengah" class="rte-judul-tengah hidden">
-              <div id="rteJudulTengahText" class="rte-judul-tengah-text">SURAT KEPUTUSAN</div>
-              <div id="rteJudulTengahNomor" class="rte-judul-tengah-nomor">Nomor: -</div>
-            </div>
-
-            <table id="rteMetaStandar" class="rte-meta-table">
-              <tbody>
-                <tr>
-                  <td class="rte-meta-label">Nomor</td>
-                  <td class="rte-meta-sep">:</td>
-                  <td id="rteViewNomor">-</td>
-                </tr>
-                <tr>
-                  <td class="rte-meta-label">Tanggal</td>
-                  <td class="rte-meta-sep">:</td>
-                  <td id="rteViewTanggal">-</td>
-                </tr>
-                <tr>
-                  <td class="rte-meta-label">Lampiran</td>
-                  <td class="rte-meta-sep">:</td>
-                  <td>-</td>
-                </tr>
-                <tr>
-                  <td class="rte-meta-label">Hal</td>
-                  <td class="rte-meta-sep">:</td>
-                  <td id="rteViewPerihal">-</td>
-                </tr>
-                <tr>
-                  <td class="rte-meta-label">Kepada Yth.</td>
-                  <td class="rte-meta-sep">:</td>
-                  <td id="rteViewTujuan">-</td>
-                </tr>
-              </tbody>
-            </table>
-
-            <div id="paperHeaderTengah" class="hidden"></div>
-            <div id="paperHeaderStandar" class="hidden"></div>
-            <div id="paperJudulSurat" class="hidden"></div>
-            <div id="paperNoSuratTengah" class="hidden"></div>
-            <div id="paperNoSuratStandar" class="hidden"></div>
-            <div id="paperTanggalStandar" class="hidden"></div>
-            <div id="paperPerihalStandar" class="hidden"></div>
-            <div id="paperTujuanStandar" class="hidden"></div>
-            <div id="paperTugasMeta" class="hidden">
-              <span id="paperRentangTugas"></span>
-              <span id="paperLokasiTugas"></span>
-              <span id="paperYangDitugaskan"></span>
-            </div>
-            <div id="paperTempatTanggal" class="hidden"></div>
-
-            <div class="rte-ck-host">
-              <div id="suratBodyEditor"></div>
-            </div>
-
-            <footer class="rte-ttd-block">
-              <div class="rte-ttd-box">
-                <div><span id="rteViewTempat">Sungai Kunyit</span>, <span id="rteViewTtdTanggal">-</span></div>
-                <div>Kepala Sekolah,</div>
-                <div class="rte-ttd-space"></div>
-                <div id="rteViewKepsek" class="rte-ttd-nama">_______________________</div>
-                <div>NIP. <span id="rteViewNip">-</span></div>
-              </div>
-            </footer>
-          </article>
-        </div>
-      </section>
     </div>
   </main>
 
+  <div id="portalFooter"></div>
+
   <script src="assets/ckeditor5/ckeditor5.umd.js"></script>
   <script src="assets/ckeditor5/translations/id.umd.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/editor-surat.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/footer.js"></script>
+  <script src="assets/js/editor-surat.js"></script>
 </body>
 </html>
