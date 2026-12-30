@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
   <link rel="stylesheet" href="assets/css/persuratan.css">
-  <link rel="stylesheet" href="assets/ckeditor5/ckeditor5.css">
+  <link rel="stylesheet" href="assets/tiptap/tiptap-editor.css">
   <style>
     .dash-session-bar .surat-header-avatar {
       width: 38px;
@@ -39,7 +39,6 @@
       }
     }
 
-    /* Gunakan visible agar balloon/grid tabel CKEditor 5 tidak terpotong oleh batas workspace */
     .rte-workspace {
       --rte-line-height: 1.5;
       position: relative;
@@ -71,12 +70,6 @@
       box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
     }
 
-    /* Pastikan grid pemilihan kolom/baris CKEditor 5 tidak tenggelam di balik sidebar metadata */
-    .ck.ck-balloon-panel,
-    .ck-insert-table-dropdown__panel {
-      z-index: 9999 !important;
-    }
-
     .rte-paper-bar-top {
       display: flex;
       flex-wrap: wrap;
@@ -96,114 +89,18 @@
       width: 100%;
       min-height: 38px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-    }
-
-    .rte-toolbar-host:empty {
-      display: none;
-    }
-
-    .rte-toolbar-host .ck.ck-toolbar.rte-docked-toolbar {
-      width: 100%;
+      gap: 6px;
+      padding: 6px 8px;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       background: #f8fafc;
       font-family: "Plus Jakarta Sans", sans-serif;
     }
 
-    /* Dropdown Heading / Paragraf: ringkas menjadi ikon saja agar hemat ruang bar */
-    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button {
-      min-width: 48px;
-      width: 48px;
-      padding: 0 6px;
-      justify-content: center;
-    }
-
-    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button .ck-button__label {
-      font-size: 0;
-      width: 0;
-      overflow: hidden;
-      display: inline-block;
-    }
-
-    .rte-toolbar-host .ck-heading-dropdown.rte-heading-compact > .ck-dropdown__button .ck-button__label::before {
-      content: "¶";
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1;
-      display: inline-block;
-    }
-
-    /* Dropdown Font Family & Font Size: pastikan label selalu terlihat jelas & tidak terpotong */
-    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button {
-      min-width: 148px;
-      max-width: 215px;
-      justify-content: space-between;
-    }
-
-    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button {
-      min-width: 86px;
-      max-width: 118px;
-      justify-content: space-between;
-    }
-
-    /* Tombol Spasi Vertikal: ikon saja tanpa angka/teks di toolbar */
-    .rte-toolbar-host .ck-line-spacing-dropdown-btn {
-      min-width: 44px;
-      width: 44px;
-      padding: 0 6px;
-      justify-content: center;
-    }
-
-    .rte-toolbar-host .rte-line-spacing-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 18px;
-      height: 18px;
-    }
-
-    .rte-toolbar-host .ck-font-family-dropdown > .ck-dropdown__button .ck-button__label,
-    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button .ck-button__label {
-      display: inline-block !important;
-      width: auto !important;
-      font-size: 12px !important;
-      line-height: 1.2 !important;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      text-align: left;
-    }
-
-    /* Dropdown Font Size ala MS Word: daftar angka seragam tanpa preview ukuran raksasa */
-    .rte-toolbar-host .ck-font-size-dropdown .ck-dropdown__panel .ck-list,
-    .rte-toolbar-host .ck-font-family-dropdown .ck-dropdown__panel .ck-list {
-      max-height: 260px;
-      overflow-y: auto;
-      min-width: 132px;
-    }
-
-    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item button,
-    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item .ck-button__label,
-    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item span {
-      font-size: 12.5px !important;
-      line-height: 1.35 !important;
-      font-weight: 500;
-      font-family: "Plus Jakarta Sans", sans-serif !important;
-      white-space: nowrap;
-    }
-
-    .rte-toolbar-host .ck-font-size-dropdown > .ck-dropdown__button.is-size-active {
-      background: #dbeafe;
-      color: #1d4ed8;
-      border-radius: 6px;
-      font-weight: 700;
-    }
-
-    .rte-toolbar-host .ck-font-size-dropdown .ck-list__item button.ck-on {
-      background: #eff6ff;
-      color: #1d4ed8;
-      font-weight: 700;
+    .rte-toolbar-host:empty {
+      display: none;
     }
 
     .rte-select {
@@ -217,66 +114,6 @@
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-    }
-
-    /* Ruler Left Tab Stop di bagian paling atas area workspace (di bawah paper bar) */
-    .rte-tab-ruler {
-      position: relative;
-      height: 22px;
-      margin: 0;
-      padding: 0 20px;
-      border-top: 1px solid #cbd5e1;
-      border-bottom: 1px solid #94a3b8;
-      background: #e2e8f0;
-      background-image: repeating-linear-gradient(
-        to right,
-        #64748b 0,
-        #64748b 1px,
-        transparent 1px,
-        transparent 18.8976px
-      );
-      cursor: crosshair;
-      user-select: none;
-      z-index: 20;
-    }
-
-    .rte-tab-stop-marker {
-      position: absolute;
-      bottom: 0;
-      transform: translateX(-50%);
-      padding: 0 4px;
-      height: 17px;
-      line-height: 16px;
-      border: 1px solid #1d4ed8;
-      border-radius: 3px 3px 0 0;
-      background: #dbeafe;
-      color: #1e3a8a;
-      font-family: "Plus Jakarta Sans", sans-serif;
-      font-size: 10px;
-      font-weight: 800;
-      cursor: ew-resize;
-    }
-
-    .rte-tab-stop-marker:hover {
-      background: #fee2e2;
-      border-color: #b91c1c;
-      color: #991b1b;
-    }
-
-    /* Garis bantu vertikal saat ruler disentuh / di-drag */
-    .rte-tab-guide-line {
-      display: none;
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 0;
-      border-left: 1px dashed rgba(29, 78, 216, 0.75);
-      pointer-events: none;
-      z-index: 15;
-    }
-
-    .rte-tab-guide-line.is-visible {
-      display: block;
     }
 
     .rte-canvas-scroll {
@@ -305,36 +142,6 @@
     .rte-page.is-f4 {
       width: 215mm;
       min-height: 330mm;
-    }
-
-    /* Lapisan garis panduan multi-halaman (hanya di layar) */
-    .rte-page-guides {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      z-index: 10;
-    }
-
-    .rte-page-break-line {
-      position: absolute;
-      left: 0;
-      right: 0;
-      border-top: 1.5px dashed rgba(220, 38, 38, 0.65);
-    }
-
-    .rte-page-break-label {
-      position: absolute;
-      right: 8px;
-      top: -18px;
-      background: #fef2f2;
-      color: #b91c1c;
-      border: 1px solid rgba(220, 38, 38, 0.35);
-      border-radius: 999px;
-      padding: 1px 8px;
-      font-family: "Plus Jakarta Sans", sans-serif;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.2px;
     }
 
     .rte-kop {
@@ -398,16 +205,12 @@
       text-transform: uppercase;
     }
 
-    /* Integrasi CKEditor 5 menyatu dengan kertas surat */
-    .rte-ck-host .ck.ck-editor {
+    /* Wadah Tiptap menyatu dengan kanvas kertas surat */
+    .rte-editor-host {
       width: 100%;
     }
 
-    .rte-workspace.has-docked-toolbar .rte-ck-host .ck.ck-editor__top {
-      display: none;
-    }
-
-    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
+    .rte-editor-body {
       min-height: 130mm;
       border: 1px dashed transparent;
       border-radius: 6px;
@@ -417,55 +220,17 @@
       font-size: 13pt;
       line-height: inherit;
       padding: 6px 8px;
-      box-shadow: none;
-      tab-size: 4;
-      -moz-tab-size: 4;
+      box-sizing: border-box;
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
-    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable:hover {
+    .rte-editor-body:hover {
       border-color: rgba(148, 163, 184, 0.55);
     }
 
-    .rte-ck-host .ck.ck-editor__main > .ck-editor__editable.ck-focused {
+    .rte-editor-body:focus-within {
       border-color: rgba(59, 130, 246, 0.45);
       background: rgba(248, 250, 252, 0.55);
-    }
-
-    .rte-ck-host .ck-content,
-    .rte-ck-host .ck-content div {
-      font-size: inherit;
-    }
-
-    .rte-ck-host .ck-content p,
-    .rte-ck-host .ck-content li,
-    .rte-ck-host .ck-content h1,
-    .rte-ck-host .ck-content h2,
-    .rte-ck-host .ck-content h3 {
-      margin-top: 0;
-      margin-bottom: 0.35em;
-    }
-
-    .rte-ck-host .ck-content table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 10px 0;
-    }
-
-    .rte-ck-host .ck-content thead {
-      display: table-header-group;
-    }
-
-    .rte-ck-host .ck-content tr {
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-
-    .rte-ck-host .ck-content th,
-    .rte-ck-host .ck-content td {
-      border: 1px solid #0f172a;
-      padding: 6px 8px;
-      vertical-align: top;
     }
 
     .rte-ttd-grid {
@@ -576,13 +341,9 @@
       #editorStatusBox,
       #btnFinalizeSurat,
       .rte-paper-bar,
-      .rte-tab-ruler,
-      .rte-tab-guide-line,
-      .ck.ck-toolbar,
       .rte-sidebar,
       .rte-footer-meta,
-      #portalFooter,
-      .rte-page-guides {
+      #portalFooter {
         display: none !important;
       }
       .portal-main,
@@ -608,7 +369,7 @@
         border: 0 !important;
         box-shadow: none !important;
       }
-      .rte-ck-host .ck.ck-editor__main > .ck-editor__editable {
+      .rte-editor-body {
         border: 0 !important;
         padding: 0 !important;
         min-height: auto !important;
@@ -743,7 +504,7 @@
                     <div>Kepada Yth.</div><div>:</div><div id="rteViewTujuan">-</div>
                   </div>
 
-                  <div class="rte-ck-host">
+                  <div class="rte-editor-host">
                     <div
                       id="editorBodyInput"
                       class="rte-editor-body"
@@ -858,8 +619,6 @@
 
   <div id="portalFooter"></div>
 
-  <script src="assets/ckeditor5/ckeditor5.umd.js"></script>
-  <script src="assets/ckeditor5/translations/id.umd.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>
