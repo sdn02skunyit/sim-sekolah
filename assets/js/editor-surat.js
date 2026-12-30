@@ -533,7 +533,9 @@
 
     const addBlock = function (candidate) {
       if (!candidate || seen.has(candidate)) return;
-      if (model.schema.checkAttribute(candidate, attrName)) {
+      if (candidate.is && candidate.is("rootElement")) return;
+      const schemaOk = !attrName || model.schema.checkAttribute(candidate, attrName);
+      if (schemaOk && (candidate.is("element") || candidate.is("documentFragment"))) {
         seen.add(candidate);
         blocks.push(candidate);
       }
@@ -543,7 +545,9 @@
       addBlock(block);
       let anc = block.parent;
       while (anc && anc !== model.document.getRoot()) {
-        addBlock(anc);
+        if (anc.name === "listItem" || anc.name === "tableCell") {
+          addBlock(anc);
+        }
         anc = anc.parent;
       }
     });
@@ -552,7 +556,10 @@
       const pos = model.document.selection.getFirstPosition();
       let cur = pos ? pos.parent : null;
       while (cur && cur !== model.document.getRoot()) {
-        addBlock(cur);
+        if (cur.is("element")) {
+          addBlock(cur);
+          break;
+        }
         cur = cur.parent;
       }
     }
@@ -565,16 +572,17 @@
     const valid = normalizeLineSpacingValue(spacingValue) || "1.5";
     activeLineSpacing = valid;
 
-    const blocks = getTargetEditableBlocks(editor, "lineHeight");
+    const blocks = getTargetEditableBlocks(editor, null);
     if (!blocks.length) return;
 
     editor.model.change(function (writer) {
       blocks.forEach(function (block) {
-        writer.setAttribute("lineHeight", valid, block);
+        if (editor.model.schema.checkAttribute(block, "lineHeight")) {
+          writer.setAttribute("lineHeight", valid, block);
+        }
       });
     });
 
-    // Pastikan gaya langsung terlihat pada DOM view untuk semua pilihan (termasuk listItem)
     editor.editing.view.change(function (viewWriter) {
       blocks.forEach(function (block) {
         const viewEl = editor.editing.mapper.toViewElement(block);
@@ -590,10 +598,11 @@
 
   function getSelectedBlocksLineSpacing(editor) {
     if (!editor) return activeLineSpacing;
-    const blocks = getTargetEditableBlocks(editor, "lineHeight");
-    if (!blocks.length) return "";
+    const blocks = getTargetEditableBlocks(editor, null);
+    if (!blocks.length) return activeLineSpacing;
     const vals = blocks.map(function (b) { return String(b.getAttribute("lineHeight") || ""); });
     const first = vals[0];
+    if (!first) return "";
     return vals.every(function (v) { return v === first; }) ? first : "mixed";
   }
 
@@ -606,7 +615,8 @@
   }
 
   function createLineSpacingToolbarPlugin(editor) {
-    return function LineSpacingUIPlugin() {
+    return function LineSpacingUIPlugin(pluginEditor) {
+      const targetEditor = pluginEditor || editor;
       const ck = window.CKEDITOR || {};
       const createDropdown = ck.createDropdown;
       const addListToDropdown = ck.addListToDropdown;
@@ -617,11 +627,11 @@
         return;
       }
 
-      editor.ui.componentFactory.add("lineSpacing", function (locale) {
+      targetEditor.ui.componentFactory.add("lineSpacing", function (locale) {
         const dd = createDropdown(locale);
 
         const syncTooltip = function () {
-          const selVal = getSelectedBlocksLineSpacing(editor);
+          const selVal = getSelectedBlocksLineSpacing(targetEditor);
           if (selVal === "mixed") {
             dd.buttonView.tooltip = "Spasi Baris (Campuran)";
           } else if (selVal) {
@@ -672,24 +682,28 @@
         addListToDropdown(dd, items);
 
         dd.on("execute", function (evt) {
-          const spacingVal = evt.source && evt.source.spacingValue ? evt.source.spacingValue : "1.5";
-          applyLineSpacingToSelection(editor, spacingVal);
+          const source = evt && evt.source;
+          const spacingVal =
+            (source && (source.spacingValue || (source.model && source.model.spacingValue))) ||
+            "1.5";
+          applyLineSpacingToSelection(targetEditor, spacingVal);
           syncTooltip();
         });
 
         dd.on("change:isOpen", function () {
           if (dd.isOpen) {
-            const currentVal = getSelectedBlocksLineSpacing(editor);
+            const currentVal = getSelectedBlocksLineSpacing(targetEditor);
             items.forEach(function (item) {
-              if (item && item.model) {
-                item.model.isOn = item.model.spacingValue === currentVal;
+              const model = item && item.model ? item.model : item;
+              if (model && model.spacingValue !== undefined) {
+                model.isOn = model.spacingValue === currentVal;
               }
             });
           }
         });
 
-        editor.model.document.selection.on("change:range", syncTooltip);
-        editor.model.document.on("change:data", syncTooltip);
+        targetEditor.model.document.selection.on("change:range", syncTooltip);
+        targetEditor.model.document.on("change:data", syncTooltip);
         syncTooltip();
 
         return dd;
@@ -699,7 +713,7 @@
 
   function insertTabIndentation(editor, reverse) {
     if (!editor) return;
-    const blocks = getTargetEditableBlocks(editor, "tabIndentMm");
+    const blocks = getTargetEditableBlocks(editor, null);
     if (!blocks.length) return;
 
     const sortedStops = tabStopsMm.slice().sort(function (a, b) { return a - b; });
@@ -723,10 +737,12 @@
           }
         }
 
-        if (nextMm <= 0) {
-          writer.removeAttribute("tabIndentMm", block);
-        } else {
-          writer.setAttribute("tabIndentMm", nextMm, block);
+        if (editor.model.schema.checkAttribute(block, "tabIndentMm")) {
+          if (nextMm <= 0) {
+            writer.removeAttribute("tabIndentMm", block);
+          } else {
+            writer.setAttribute("tabIndentMm", nextMm, block);
+          }
         }
       });
     });
@@ -755,14 +771,23 @@
     }
     if (!editor) return;
 
+    let lastHandledAt = 0;
+    const handleTab = function (shiftKey) {
+      const now = Date.now();
+      if (now - lastHandledAt < 30) return;
+      lastHandledAt = now;
+      insertTabIndentation(editor, Boolean(shiftKey));
+    };
+
     const onViewKeydown = function (evt, data) {
       const domEv = data && data.domEvent;
       const isTab = (data && data.keyCode === 9) || (domEv && domEv.key === "Tab");
       if (!isTab) return;
       if (data && typeof data.preventDefault === "function") data.preventDefault();
       if (domEv && typeof domEv.preventDefault === "function") domEv.preventDefault();
+      if (domEv && typeof domEv.stopPropagation === "function") domEv.stopPropagation();
       if (evt && typeof evt.stop === "function") evt.stop();
-      insertTabIndentation(editor, Boolean((data && data.shiftKey) || (domEv && domEv.shiftKey)));
+      handleTab(Boolean((data && data.shiftKey) || (domEv && domEv.shiftKey)));
     };
 
     editor.editing.view.document.on("keydown", onViewKeydown, { priority: "highest" });
@@ -775,7 +800,7 @@
       if (e.key !== "Tab" && e.keyCode !== 9) return;
       e.preventDefault();
       e.stopPropagation();
-      insertTabIndentation(editor, Boolean(e.shiftKey));
+      handleTab(Boolean(e.shiftKey));
     };
 
     if (editableEl) {
@@ -1133,13 +1158,32 @@
     });
   }
 
+  function getSelectionAttributeFallback(editor, attrName) {
+    try {
+      const sel = editor && editor.model && editor.model.document && editor.model.document.selection;
+      if (!sel) return "";
+      const val = sel.getAttribute(attrName);
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        return String(val).trim();
+      }
+      const blocks = Array.from(sel.getSelectedBlocks());
+      if (blocks.length && blocks[0].hasAttribute(attrName)) {
+        return String(blocks[0].getAttribute(attrName) || "").trim();
+      }
+    } catch (e) {}
+    return "";
+  }
+
   function syncToolbarIndicators(editor) {
     const host = document.getElementById("rteToolbarHost");
     if (!host || !editor) return;
 
     const sizeCmd = editor.commands && editor.commands.get ? editor.commands.get("fontSize") : null;
-    const activeSize = sizeCmd && sizeCmd.value ? String(sizeCmd.value).trim() : "";
-    const sizeDropdown = host.querySelector(".ck-font-size-dropdown");
+    const rawSize = (sizeCmd && sizeCmd.value) || getSelectionAttributeFallback(editor, "fontSize") || "";
+    const activeSize = String(rawSize || "").trim();
+    const sizeDropdown =
+      host.querySelector(".ck-font-size-dropdown") ||
+      host.querySelector('[data-cke-tooltip-text*="Font Size" i], [data-cke-tooltip-text*="Ukuran" i]')?.closest(".ck-dropdown");
     const sizeBtn = sizeDropdown ? sizeDropdown.querySelector(":scope > .ck-dropdown__button") : null;
     if (sizeBtn) {
       sizeBtn.classList.toggle("is-size-active", Boolean(activeSize));
@@ -1147,8 +1191,11 @@
     }
 
     const familyCmd = editor.commands && editor.commands.get ? editor.commands.get("fontFamily") : null;
-    const activeFamily = familyCmd && familyCmd.value ? String(familyCmd.value).trim() : "default";
-    const familyDropdown = host.querySelector(".ck-font-family-dropdown");
+    const rawFamily = (familyCmd && familyCmd.value) || getSelectionAttributeFallback(editor, "fontFamily") || "default";
+    const activeFamily = String(rawFamily || "default").trim();
+    const familyDropdown =
+      host.querySelector(".ck-font-family-dropdown") ||
+      host.querySelector('[data-cke-tooltip-text*="Font Family" i], [data-cke-tooltip-text*="Jenis Huruf" i]')?.closest(".ck-dropdown");
     if (familyDropdown) {
       forceDropdownButtonText(familyDropdown, findFontFamilyLabel(activeFamily));
     }
@@ -1281,7 +1328,7 @@
       extraPlugins: [
         function (editor) {
           registerBlockAttributes(editor);
-          createLineSpacingToolbarPlugin(editor)();
+          createLineSpacingToolbarPlugin(editor)(editor);
         }
       ],
       toolbar: toolbarItems,
