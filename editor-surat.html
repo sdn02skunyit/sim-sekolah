@@ -695,10 +695,16 @@
       return { marginLeftMm, textIndentMm, firstLineMm, hangingMm };
     }
 
-    function buildStyleWithIndent(currentStyle, { marginLeftMm, textIndentMm }) {
+    function parseLineHeightFromStyle(styleStr) {
+      const m = String(styleStr || "").match(/line-height:\s*([^;]+)/i);
+      return m ? m[1].trim() : "";
+    }
+
+    function buildStyleWithIndent(currentStyle, { marginLeftMm, textIndentMm, lineHeight }) {
       let cleaned = String(currentStyle || "")
         .replace(/margin-left:\s*[^;]+;?/gi, "")
         .replace(/text-indent:\s*[^;]+;?/gi, "")
+        .replace(/line-height:\s*[^;]+;?/gi, "")
         .trim()
         .replace(/;+$/, "");
 
@@ -709,6 +715,9 @@
       }
       if (Number.isFinite(textIndentMm) && Math.abs(textIndentMm) > 0.05) {
         parts.push(`text-indent: ${Math.round(textIndentMm * 10) / 10}mm`);
+      }
+      if (lineHeight) {
+        parts.push(`line-height: ${String(lineHeight).trim()}`);
       }
       return parts.length ? parts.join("; ") : null;
     }
@@ -927,7 +936,8 @@
             defBtn.addEventListener("mousedown", (ev) => ev.preventDefault());
             defBtn.addEventListener("click", () => {
               setVisualColor(defaultHex || "");
-              setVisualColor(""); safeRun(() => onClear());
+              if (defaultHex) safeRun(() => onApply(defaultHex));
+              else safeRun(() => onClear());
               pop.classList.add("hidden");
               safeRun(syncToolbarState);
             });
@@ -997,7 +1007,7 @@
         iconSvg: SVG_ICONS.markerColor,
         title: "Marker Highlight Teks",
         defaultLabel: "Tanpa Marker",
-        defaultHex: "",
+        defaultHex: "#fef08a",
         swatches: WORD_MARKER_COLORS,
         onApply: (hex) => api.setHighlight(hex),
         onClear: () => api.unsetHighlight()
@@ -1030,11 +1040,11 @@
 
       const spacingWrap = document.createElement("div");
       spacingWrap.className = "rte-spacing-control";
-      spacingWrap.title = "Spasi Vertikal";
+      spacingWrap.title = "Spasi Vertikal (Per Paragraf)";
       const spIcon = document.createElement("span");
       spIcon.innerHTML = SVG_ICONS.lineSpacing;
       const spacingSelect = document.createElement("select");
-      spacingSelect.title = "Spasi Vertikal";
+      spacingSelect.title = "Spasi Vertikal (Per Paragraf)";
       LINE_SPACING_PRESETS.forEach((sp) => {
         const opt = document.createElement("option");
         opt.value = sp;
@@ -1376,9 +1386,9 @@
         element.removeAttribute("contenteditable");
         element.removeAttribute("data-tiptap-fallback");
 
-        let currentLineSpacing = String(lineSpacing || "1.5");
+        const defaultLineSpacing = String(lineSpacing || "1.5");
         const page = document.getElementById("rtePage");
-        if (page) page.style.setProperty("--rte-line-height", currentLineSpacing);
+        if (page) page.style.setProperty("--rte-line-height", defaultLineSpacing);
 
         const mods = await loadTiptapModules();
 
@@ -1395,12 +1405,19 @@
             if (onUpdate) onUpdate();
           };
 
+          const getFallbackBlock = () => {
+            const sel = window.getSelection();
+            const anchor = sel?.anchorNode?.nodeType === 1 ? sel.anchorNode : sel?.anchorNode?.parentElement;
+            const blk = anchor?.closest?.("p, h1, h2, h3, h4, h5, h6, li");
+            return blk && element.contains(blk) ? blk : null;
+          };
+
           const fallbackApi = {
             hasUnderline: true,
             hasSuperscript: true,
             hasSubscript: true,
             hasTextAlign: true,
-            getLineSpacing: () => currentLineSpacing,
+            getLineSpacing: () => getFallbackBlock()?.style?.lineHeight || defaultLineSpacing,
             undo: () => exec("undo"),
             redo: () => exec("redo"),
             setFontFamily: (fontCss) => {
@@ -1436,8 +1453,10 @@
               exec(map[align] || "justifyLeft");
             },
             setLineHeight: (spacing) => {
-              currentLineSpacing = String(spacing || "1.5");
-              if (page) page.style.setProperty("--rte-line-height", currentLineSpacing);
+              const blk = getFallbackBlock();
+              if (blk) {
+                blk.style.lineHeight = String(spacing || defaultLineSpacing);
+              }
               if (onUpdate) onUpdate();
             },
             applyBulletStyle: () => exec("insertUnorderedList"),
@@ -1514,8 +1533,7 @@
           Table,
           TableRow,
           TableHeader,
-          TableCell,
-          LineHeight
+          TableCell
         } = mods;
 
         const extensions = [
@@ -1543,7 +1561,6 @@
 
         if (Paragraph) extensions.push(extendBlockWithStyle(Paragraph));
         if (Heading) extensions.push(extendBlockWithStyle(Heading));
-        if (LineHeight) extensions.push(LineHeight.configure({ types: ["paragraph", "heading"], defaultLineHeight: currentLineSpacing }));
 
         if (BulletList) {
           extensions.push(BulletList.extend({
@@ -1660,16 +1677,44 @@
           return mountFallback(err?.message || "new Editor failed");
         }
 
+        const isLineHeightBlock = (node) => Boolean(node && (node.type.name === "paragraph" || node.type.name === "heading"));
+
         const getActiveBlockInfo = () => {
           const { state } = editor;
           const { $from } = state.selection;
           for (let d = $from.depth; d >= 1; d--) {
             const node = $from.node(d);
-            if (node && (node.type.name === "paragraph" || node.type.name === "heading")) {
+            if (isLineHeightBlock(node)) {
               return { node, pos: $from.before(d) };
             }
           }
           return null;
+        };
+
+        const getTargetBlockEntries = () => {
+          const { state } = editor;
+          const { from, to, empty } = state.selection;
+          const entries = [];
+          const seenPos = new Set();
+
+          if (empty) {
+            const active = getActiveBlockInfo();
+            if (active) entries.push(active);
+            return entries;
+          }
+
+          state.doc.nodesBetween(from, to, (node, pos) => {
+            if (isLineHeightBlock(node) && !seenPos.has(pos)) {
+              seenPos.add(pos);
+              entries.push({ node, pos });
+            }
+          });
+
+          if (!entries.length) {
+            const active = getActiveBlockInfo();
+            if (active) entries.push(active);
+          }
+          return entries;
         };
 
         const api = {
@@ -1682,7 +1727,8 @@
           hasTable,
           getLineSpacing: () => {
             const info = safeRun(() => getActiveBlockInfo(), null);
-            return info?.node?.attrs?.lineHeight || currentLineSpacing;
+            const fromStyle = parseLineHeightFromStyle(info?.node?.attrs?.style || "");
+            return fromStyle || defaultLineSpacing;
           },
           undo: () => editor.chain().focus().undo().run(),
           redo: () => editor.chain().focus().redo().run(),
@@ -1720,11 +1766,25 @@
           },
           setAlign: (align) => TextAlign && editor.chain().focus().setTextAlign(align).run(),
           setLineHeight: (spacing) => {
-            currentLineSpacing = String(spacing || "1.5");
-            if (page) page.style.setProperty("--rte-line-height", currentLineSpacing);
-            if (LineHeight && editor.commands?.setLineHeight) {
-              editor.chain().focus().setLineHeight(currentLineSpacing).run();
-            }
+            const nextSpacing = String(spacing || defaultLineSpacing).trim();
+            const entries = getTargetBlockEntries();
+            if (!entries.length) return;
+            const tr = editor.state.tr;
+            entries.forEach(({ node, pos }) => {
+              const currentStyle = node.attrs?.style || "";
+              const metrics = parseIndentMetrics(currentStyle);
+              const nextStyle = buildStyleWithIndent(currentStyle, {
+                marginLeftMm: metrics.marginLeftMm,
+                textIndentMm: metrics.textIndentMm,
+                lineHeight: nextSpacing
+              });
+              tr.setNodeMarkup(pos, undefined, {
+                ...node.attrs,
+                style: nextStyle
+              });
+            });
+            editor.view.dispatch(tr);
+            editor.commands.focus();
           },
           insertTable: (rows, cols) => hasTable && editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run(),
           addRowAfter: () => hasTable && editor.chain().focus().addRowAfter().run(),
@@ -1838,9 +1898,12 @@
             const cleanFirst = Math.max(0, Number(firstLineMm) || 0);
             const cleanHang = Math.max(0, Number(hangingMm) || 0);
             const textIndentMm = cleanHang > 0 ? -cleanHang : (cleanFirst - cleanLeft);
-            const nextStyle = buildStyleWithIndent(info.node.attrs?.style || "", {
+            const currentStyle = info.node.attrs?.style || "";
+            const currentLh = parseLineHeightFromStyle(currentStyle);
+            const nextStyle = buildStyleWithIndent(currentStyle, {
               marginLeftMm: cleanLeft,
-              textIndentMm
+              textIndentMm,
+              lineHeight: currentLh || undefined
             });
             const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
               ...info.node.attrs,
@@ -1872,7 +1935,9 @@
             }
             const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return false;
-            const metrics = parseIndentMetrics(info.node.attrs?.style || "");
+            const currentStyle = info.node.attrs?.style || "";
+            const metrics = parseIndentMetrics(currentStyle);
+            const currentLh = parseLineHeightFromStyle(currentStyle);
             const currentMm = metrics.marginLeftMm;
             const sorted = tabStopsMm.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
 
@@ -1885,9 +1950,10 @@
               nextMm = prevStops.length ? prevStops[prevStops.length - 1] : Math.max(0, Math.round((currentMm - stepMm) * 10) / 10);
             }
 
-            const nextStyle = buildStyleWithIndent(info.node.attrs?.style || "", {
+            const nextStyle = buildStyleWithIndent(currentStyle, {
               marginLeftMm: nextMm,
-              textIndentMm: metrics.textIndentMm
+              textIndentMm: metrics.textIndentMm,
+              lineHeight: currentLh || undefined
             });
             const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
               ...info.node.attrs,
@@ -1915,12 +1981,15 @@
             const { state } = editor;
             const { $from, empty } = state.selection;
             if (!empty || $from.parentOffset !== 0) return false;
-            const metrics = parseIndentMetrics(info.node.attrs?.style || "");
+            const currentStyle = info.node.attrs?.style || "";
+            const metrics = parseIndentMetrics(currentStyle);
+            const currentLh = parseLineHeightFromStyle(currentStyle);
             if (metrics.marginLeftMm > 0.5 || Math.abs(metrics.textIndentMm) > 0.5) {
               const nextLeft = Math.max(0, Math.round((metrics.marginLeftMm - 12.7) * 10) / 10);
-              const nextStyle = buildStyleWithIndent(info.node.attrs?.style || "", {
+              const nextStyle = buildStyleWithIndent(currentStyle, {
                 marginLeftMm: nextLeft,
-                textIndentMm: 0
+                textIndentMm: 0,
+                lineHeight: currentLh || undefined
               });
               const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
                 ...info.node.attrs,
