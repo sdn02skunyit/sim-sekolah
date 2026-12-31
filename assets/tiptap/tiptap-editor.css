@@ -93,6 +93,8 @@
 .tiptap.ProseMirror ul[data-list-style="dash"] > li::before,
 .rte-editor-body ul[data-list-style="dash"] > li::before {
   content: "–";
+  position: relative;
+  top: -0.14em;
   font-weight: 700;
 }
 
