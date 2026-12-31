@@ -519,15 +519,37 @@
     const editorEl = getBodyEditorEl();
     if (!editorEl) return;
 
-    let lastHandledAt = 0;
+    let lastTabAt = 0;
+    let lastBsAt = 0;
     const onKeydown = function (e) {
-      if (e.key !== "Tab" && e.keyCode !== 9) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const now = Date.now();
-      if (now - lastHandledAt < 40) return;
-      lastHandledAt = now;
-      insertTabIndentation(Boolean(e.shiftKey));
+      if (e.key === "Tab" || e.keyCode === 9) {
+        e.preventDefault();
+        e.stopPropagation();
+        const now = Date.now();
+        if (now - lastTabAt < 40) return;
+        lastTabAt = now;
+        insertTabIndentation(Boolean(e.shiftKey));
+        return;
+      }
+
+      if ((e.key === "Backspace" || e.keyCode === 8) && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (editorAdapter && typeof editorAdapter.handleBackspaceStep === "function") {
+          const now = Date.now();
+          if (now - lastBsAt < 35) return;
+          const handled = editorAdapter.handleBackspaceStep();
+          if (handled) {
+            e.preventDefault();
+            e.stopPropagation();
+            lastBsAt = now;
+            if (typeof editorAdapter.getSelectionIndentMetrics === "function") {
+              rulerIndentState = editorAdapter.getSelectionIndentMetrics();
+              bindTabRuler();
+            }
+            syncPageBreakGuides();
+            markDirty();
+          }
+        }
+      }
     };
 
     editorEl.addEventListener("keydown", onKeydown, true);
@@ -1582,6 +1604,8 @@
           setEditorBodyHtml(currentDoc.bodyHtml || "");
           applyEditorFontFamily("Times New Roman, Times, serif");
           applyPaperSize(document.getElementById("rtePaperSize")?.value || "A4");
+          activeLineSpacing = normalizeLineSpacingValue(currentDoc.lineSpacing) || "1.5";
+          applyLineSpacingToSelection(activeLineSpacing, { silent: true });
           lastSavedText = "Siap diedit";
         }
       } catch (e) {
@@ -1633,6 +1657,7 @@
       tanggalKembali: jenis === "Surat Tugas" ? String(getFieldEl("metaTglKembali", "editorTanggalKembali")?.value || "").trim() : "",
       lokasiTugas: jenis === "Surat Tugas" ? String(getFieldEl("metaLokasiTugas", "editorLokasiTugas")?.value || "").trim() : "",
       yangDitugaskan: jenis === "Surat Tugas" ? String(getFieldEl("metaYangDitugaskan", "editorYangDitugaskan")?.value || "").trim() : "",
+      lineSpacing: activeLineSpacing,
       bodyPlainText: getEditorBodyPlainText(),
       bodyHtml: getEditorBodyHtml(),
       Diubah_Oleh: actor
@@ -1952,6 +1977,14 @@
 
     window.addEventListener("afterprint", function () {
       syncPageBreakGuides();
+    });
+
+    window.addEventListener("beforeunload", function (e) {
+      if (isDirty) {
+        persistLocalAutosave();
+        e.preventDefault();
+        e.returnValue = "";
+      }
     });
 
     document.getElementById("btnLogout")?.addEventListener("click", function () {
