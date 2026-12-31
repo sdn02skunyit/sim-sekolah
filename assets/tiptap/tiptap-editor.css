@@ -155,12 +155,21 @@
 /* Ruler MS Word: 3-marker indent + Left Tab Stop + garis bantu vertikal */
 .rte-tab-ruler {
   position: relative;
-  height: 28px;
+  height: 30px;
   margin: 0;
-  padding: 0 20px;
+  padding: 0;
   border-top: 1px solid #cbd5e1;
   border-bottom: 1px solid #94a3b8;
   background: #e2e8f0;
+  cursor: crosshair;
+  user-select: none;
+  z-index: 20;
+  overflow: hidden;
+}
+
+.rte-ruler-track {
+  position: relative;
+  height: 100%;
   background-image: repeating-linear-gradient(
     to right,
     #64748b 0,
@@ -168,9 +177,14 @@
     transparent 1px,
     transparent 18.8976px
   );
-  cursor: crosshair;
-  user-select: none;
-  z-index: 20;
+}
+
+.rte-ruler-margin-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(148, 163, 184, 0.28);
+  pointer-events: none;
 }
 
 .rte-indent-handle {
@@ -193,7 +207,7 @@
 }
 
 .rte-indent-handle--hanging {
-  bottom: 8px;
+  bottom: 9px;
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
   border-bottom: 8px solid #0f172a;
@@ -280,7 +294,7 @@
 
 /* Ribbon toolbar bergaya MS Word */
 .tiptap-toolbar.rte-ribbon {
-  display: flex;
+  display: flex !important;
   flex-wrap: wrap;
   align-items: stretch;
   gap: 6px;
