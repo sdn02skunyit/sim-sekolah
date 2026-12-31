@@ -27,7 +27,6 @@
   let pendingEditorHtml = "";
   let editorAdapter = null;
   let fallbackEditorCleanup = null;
-  let toolbarGuardObserver = null;
   let lastSavedText = "Belum ada perubahan";
   let masterPihakMemoryCache = null;
   let masterPihakLoadingPromise = null;
@@ -1007,93 +1006,6 @@
     };
   }
 
-  function ensureToolbarPopulated() {
-    const toolbarHost = document.getElementById("rteToolbarHost");
-    const target = getBodyEditorEl();
-    if (!toolbarHost || !target) return;
-    if (toolbarHost.children.length > 0) return;
-
-    toolbarHost.className = "rte-toolbar-host tiptap-toolbar rte-ribbon";
-    const groups = [
-      {
-        title: "Riwayat",
-        items: [
-          { label: "Undo", cmd: "undo" },
-          { label: "Redo", cmd: "redo" }
-        ]
-      },
-      {
-        title: "Format",
-        items: [
-          { label: "B", cmd: "bold" },
-          { label: "I", cmd: "italic" },
-          { label: "U", cmd: "underline" },
-          { label: "S", cmd: "strikeThrough" }
-        ]
-      },
-      {
-        title: "Paragraf",
-        items: [
-          { label: "Kiri", cmd: "justifyLeft" },
-          { label: "Tengah", cmd: "justifyCenter" },
-          { label: "Kanan", cmd: "justifyRight" },
-          { label: "Justify", cmd: "justifyFull" }
-        ]
-      },
-      {
-        title: "Daftar",
-        items: [
-          { label: "Bullet", cmd: "insertUnorderedList" },
-          { label: "Number", cmd: "insertOrderedList" }
-        ]
-      }
-    ];
-
-    groups.forEach(function (g) {
-      const box = document.createElement("div");
-      box.className = "rte-ribbon-group";
-      const lbl = document.createElement("div");
-      lbl.className = "rte-ribbon-group-label";
-      lbl.textContent = g.title;
-      box.appendChild(lbl);
-
-      g.items.forEach(function (it) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = it.label;
-        btn.addEventListener("click", function () {
-          target.focus();
-          try { document.execCommand(it.cmd, false, null); } catch (e) {}
-          updateBodyCounter();
-          syncPageBreakGuides();
-          markDirty();
-        });
-        box.appendChild(btn);
-      });
-
-      toolbarHost.appendChild(box);
-    });
-  }
-
-  function installToolbarWatchdog() {
-    const toolbarHost = document.getElementById("rteToolbarHost");
-    if (!toolbarHost) return;
-
-    if (toolbarGuardObserver) {
-      toolbarGuardObserver.disconnect();
-      toolbarGuardObserver = null;
-    }
-
-    if (typeof MutationObserver === "function") {
-      toolbarGuardObserver = new MutationObserver(function () {
-        if (toolbarHost.children.length === 0) {
-          ensureToolbarPopulated();
-        }
-      });
-      toolbarGuardObserver.observe(toolbarHost, { childList: true });
-    }
-  }
-
   async function initTiptapEditor() {
     const target = getBodyEditorEl();
     if (!target) return;
@@ -1131,10 +1043,6 @@
     if (!editorAdapter) {
       enableFallbackEditable(target);
     }
-
-    ensureToolbarPopulated();
-    installToolbarWatchdog();
-    setTimeout(ensureToolbarPopulated, 1200);
 
     bindTabKeyListeners();
     bindTabRuler();
