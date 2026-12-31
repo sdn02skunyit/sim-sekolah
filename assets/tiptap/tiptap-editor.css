@@ -28,6 +28,88 @@
   margin-bottom: 0.35em;
 }
 
+/* Variasi bullet & numbering ala MS Word */
+.tiptap.ProseMirror ul[data-list-style="disc"],
+.rte-editor-body ul[data-list-style="disc"] {
+  list-style-type: disc;
+}
+
+.tiptap.ProseMirror ul[data-list-style="circle"],
+.rte-editor-body ul[data-list-style="circle"] {
+  list-style-type: circle;
+}
+
+.tiptap.ProseMirror ul[data-list-style="square"],
+.rte-editor-body ul[data-list-style="square"] {
+  list-style-type: square;
+}
+
+.tiptap.ProseMirror ul[data-list-style="dash"],
+.rte-editor-body ul[data-list-style="dash"] {
+  list-style-type: none;
+}
+
+.tiptap.ProseMirror ul[data-list-style="dash"] > li::before,
+.rte-editor-body ul[data-list-style="dash"] > li::before {
+  content: "– ";
+  margin-left: -1.1em;
+  font-weight: 700;
+}
+
+.tiptap.ProseMirror ul[data-list-style="arrow"],
+.rte-editor-body ul[data-list-style="arrow"] {
+  list-style-type: none;
+}
+
+.tiptap.ProseMirror ul[data-list-style="arrow"] > li::before,
+.rte-editor-body ul[data-list-style="arrow"] > li::before {
+  content: "➤ ";
+  margin-left: -1.25em;
+  font-size: 0.8em;
+}
+
+.tiptap.ProseMirror ul[data-list-style="check"],
+.rte-editor-body ul[data-list-style="check"] {
+  list-style-type: none;
+}
+
+.tiptap.ProseMirror ul[data-list-style="check"] > li::before,
+.rte-editor-body ul[data-list-style="check"] > li::before {
+  content: "✓ ";
+  margin-left: -1.2em;
+  font-weight: 700;
+}
+
+.tiptap.ProseMirror ol[data-list-style="decimal"],
+.rte-editor-body ol[data-list-style="decimal"] {
+  list-style-type: decimal;
+}
+
+.tiptap.ProseMirror ol[data-list-style="decimal-paren"],
+.rte-editor-body ol[data-list-style="decimal-paren"] {
+  list-style-type: decimal;
+}
+
+.tiptap.ProseMirror ol[data-list-style="lower-alpha"],
+.rte-editor-body ol[data-list-style="lower-alpha"] {
+  list-style-type: lower-alpha;
+}
+
+.tiptap.ProseMirror ol[data-list-style="upper-alpha"],
+.rte-editor-body ol[data-list-style="upper-alpha"] {
+  list-style-type: upper-alpha;
+}
+
+.tiptap.ProseMirror ol[data-list-style="lower-roman"],
+.rte-editor-body ol[data-list-style="lower-roman"] {
+  list-style-type: lower-roman;
+}
+
+.tiptap.ProseMirror ol[data-list-style="upper-roman"],
+.rte-editor-body ol[data-list-style="upper-roman"] {
+  list-style-type: upper-roman;
+}
+
 /* Tabel surat ala MS Word */
 .tiptap.ProseMirror table,
 .rte-editor-body table {
@@ -58,15 +140,22 @@
   position: relative;
 }
 
+.tiptap.ProseMirror table[data-borderless="true"] th,
+.tiptap.ProseMirror table[data-borderless="true"] td,
+.rte-editor-body table[data-borderless="true"] th,
+.rte-editor-body table[data-borderless="true"] td {
+  border-color: transparent;
+}
+
 .tiptap.ProseMirror .selectedCell,
 .rte-editor-body .selectedCell {
   background: #dbeafe;
 }
 
-/* Ruler Left Tab Stop & garis bantu vertikal */
+/* Ruler MS Word: 3-marker indent + Left Tab Stop + garis bantu vertikal */
 .rte-tab-ruler {
   position: relative;
-  height: 22px;
+  height: 28px;
   margin: 0;
   padding: 0 20px;
   border-top: 1px solid #cbd5e1;
@@ -84,21 +173,58 @@
   z-index: 20;
 }
 
+.rte-indent-handle {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  z-index: 25;
+}
+
+.rte-indent-handle--first {
+  top: 1px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid #0f172a;
+}
+
+.rte-indent-handle--hanging {
+  bottom: 8px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 8px solid #0f172a;
+}
+
+.rte-indent-handle--left {
+  bottom: 1px;
+  width: 12px;
+  height: 7px;
+  transform: translateX(-50%);
+  background: #334155;
+  border: 1px solid #0f172a;
+  border-radius: 1px;
+}
+
 .rte-tab-stop-marker {
   position: absolute;
   bottom: 0;
   transform: translateX(-50%);
   padding: 0 4px;
-  height: 17px;
-  line-height: 16px;
+  height: 15px;
+  line-height: 14px;
   border: 1px solid #1d4ed8;
   border-radius: 3px 3px 0 0;
   background: #dbeafe;
   color: #1e3a8a;
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   cursor: ew-resize;
+  z-index: 22;
 }
 
 .rte-tab-stop-marker:hover {
@@ -152,19 +278,42 @@
   letter-spacing: 0.2px;
 }
 
-/* Toolbar dasar untuk adapter Tiptap */
-.tiptap-toolbar {
+/* Ribbon toolbar bergaya MS Word */
+.tiptap-toolbar.rte-ribbon {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
+  gap: 6px;
   width: 100%;
 }
 
+.rte-ribbon-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.rte-ribbon-group-label {
+  width: 100%;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  line-height: 1;
+  margin-top: 1px;
+}
+
 .tiptap-toolbar button,
-.tiptap-toolbar select {
+.tiptap-toolbar select,
+.tiptap-toolbar input.rte-font-size-input {
   height: 30px;
-  padding: 0 8px;
+  padding: 0 7px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #ffffff;
@@ -172,6 +321,23 @@
   font-family: "Plus Jakarta Sans", sans-serif;
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.tiptap-toolbar input.rte-font-size-input {
+  width: 58px;
+  text-align: center;
+  cursor: text;
+}
+
+.tiptap-toolbar input[type="color"].rte-color-input {
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
   cursor: pointer;
 }
 
@@ -183,6 +349,7 @@
 
 @media print {
   .rte-tab-ruler,
+  .rte-indent-handle,
   .rte-tab-guide-line,
   .rte-page-guides,
   .tiptap-toolbar {
