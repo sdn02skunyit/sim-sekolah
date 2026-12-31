@@ -87,10 +87,10 @@
 
     .rte-toolbar-host {
       width: 100%;
-      min-height: 38px;
+      min-height: 44px;
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: stretch;
       gap: 6px;
       padding: 6px;
       border: 1px solid #cbd5e1;
@@ -100,34 +100,62 @@
       box-sizing: border-box;
     }
 
-    .rte-toolbar-host.rte-ribbon {
-      align-items: stretch !important;
-      gap: 6px !important;
-    }
-
     .rte-toolbar-host .rte-ribbon-group {
-      display: inline-flex !important;
-      flex-wrap: wrap !important;
-      align-items: center !important;
-      gap: 4px !important;
-      padding: 4px 7px !important;
-      border-radius: 8px !important;
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 7px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      border-radius: 8px;
       max-width: 100%;
     }
 
     .rte-toolbar-host .rte-ribbon-group-label {
-      width: 100% !important;
-      margin-top: 0 !important;
-      font-size: 9px !important;
-      opacity: 0.85;
+      width: 100%;
+      margin-top: 0;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #64748b;
+      line-height: 1.1;
     }
 
     .rte-toolbar-host button,
     .rte-toolbar-host select,
     .rte-toolbar-host input.rte-font-size-input {
-      height: 28px !important;
-      padding: 0 7px !important;
-      font-size: 11.5px !important;
+      height: 28px;
+      padding: 0 7px;
+      font-size: 11.5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #0f172a;
+      cursor: pointer;
+      box-sizing: border-box;
+    }
+
+    .rte-toolbar-host button.is-active {
+      background: #1d4ed8;
+      border-color: #1e40af;
+      color: #ffffff;
+    }
+
+    .rte-toolbar-host input.rte-font-size-input {
+      width: 56px;
+      cursor: text;
+    }
+
+    .rte-toolbar-host input.rte-color-input {
+      width: 30px;
+      height: 28px;
+      padding: 1px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      cursor: pointer;
     }
 
     .rte-select {
@@ -725,29 +753,41 @@
       return group;
     }
 
-    function renderRibbonToolbar(toolbarEl, editor, api) {
-      if (!toolbarEl) return;
-      toolbarEl.innerHTML = "";
-      toolbarEl.className = "rte-toolbar-host tiptap-toolbar rte-ribbon";
+    function safeRun(fn, fallback = undefined) {
+      try {
+        return fn();
+      } catch (err) {
+        console.warn("[Tiptap] guard caught:", err);
+        return fallback;
+      }
+    }
 
-      const isTiptap = Boolean(editor && editor.chain);
+    function renderRibbonToolbar(toolbarEl, editor, api) {
+      const host = toolbarEl || document.getElementById("rteToolbarHost");
+      if (!host) return;
+      host.innerHTML = "";
+      host.className = "rte-toolbar-host tiptap-toolbar rte-ribbon";
+
+      const isTiptap = Boolean(editor && editor.chain && !editor.isDestroyed);
       const addBtn = (parent, label, title, onClick, isActiveFn) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.textContent = label;
         btn.title = title || label;
         btn.addEventListener("click", () => {
-          onClick();
-          syncToolbarState();
+          safeRun(onClick);
+          safeRun(syncToolbarState);
         });
         parent.appendChild(btn);
         return { btn, isActiveFn };
       };
 
-      const gHistory = createRibbonGroup("Undo/Redo");
       const activeChecks = [];
+
+      const gHistory = createRibbonGroup("Undo/Redo");
       activeChecks.push(addBtn(gHistory, "↶", "Undo (Ctrl+Z)", () => api.undo()));
       activeChecks.push(addBtn(gHistory, "↷", "Redo (Ctrl+Y)", () => api.redo()));
+      host.appendChild(gHistory);
 
       const gFont = createRibbonGroup("Font");
       const fontSelect = document.createElement("select");
@@ -765,8 +805,8 @@
       });
       fontSelect.addEventListener("change", () => {
         if (fontSelect.value === "__MIXED__") return;
-        api.setFontFamily(fontSelect.value);
-        syncToolbarState();
+        safeRun(() => api.setFontFamily(fontSelect.value));
+        safeRun(syncToolbarState);
       });
       gFont.appendChild(fontSelect);
 
@@ -797,9 +837,9 @@
         const num = parseFloat(raw);
         if (!Number.isFinite(num)) return;
         const clamped = Math.max(4, Math.min(999, num));
-        api.setFontSizePt(clamped);
+        safeRun(() => api.setFontSizePt(clamped));
         sizeInput.value = String(clamped);
-        syncToolbarState();
+        safeRun(syncToolbarState);
       };
 
       sizeSelect.addEventListener("change", () => applySizePt(sizeSelect.value));
@@ -814,10 +854,10 @@
       gFont.appendChild(sizeSelect);
       gFont.appendChild(sizeInput);
 
-      activeChecks.push(addBtn(gFont, "B", "Tebal", () => api.toggleBold(), () => isTiptap && editor.isActive("bold")));
-      activeChecks.push(addBtn(gFont, "I", "Miring", () => api.toggleItalic(), () => isTiptap && editor.isActive("italic")));
-      activeChecks.push(addBtn(gFont, "U", "Garis Bawah", () => api.toggleUnderline(), () => isTiptap && api.hasUnderline && editor.isActive("underline")));
-      activeChecks.push(addBtn(gFont, "S", "Coret", () => api.toggleStrike(), () => isTiptap && editor.isActive("strike")));
+      activeChecks.push(addBtn(gFont, "B", "Tebal", () => api.toggleBold(), () => isTiptap && safeRun(() => editor.isActive("bold"), false)));
+      activeChecks.push(addBtn(gFont, "I", "Miring", () => api.toggleItalic(), () => isTiptap && safeRun(() => editor.isActive("italic"), false)));
+      activeChecks.push(addBtn(gFont, "U", "Garis Bawah", () => api.toggleUnderline(), () => isTiptap && api.hasUnderline && safeRun(() => editor.isActive("underline"), false)));
+      activeChecks.push(addBtn(gFont, "S", "Coret", () => api.toggleStrike(), () => isTiptap && safeRun(() => editor.isActive("strike"), false)));
 
       const textColor = document.createElement("input");
       textColor.type = "color";
@@ -825,8 +865,8 @@
       textColor.title = "Warna Teks";
       textColor.className = "rte-color-input";
       textColor.addEventListener("input", () => {
-        api.setColor(textColor.value);
-        syncToolbarState();
+        safeRun(() => api.setColor(textColor.value));
+        safeRun(syncToolbarState);
       });
       gFont.appendChild(textColor);
       api._textColorEl = textColor;
@@ -837,16 +877,17 @@
       hlColor.title = "Highlight Teks";
       hlColor.className = "rte-color-input";
       hlColor.addEventListener("input", () => {
-        api.toggleHighlight(hlColor.value);
-        syncToolbarState();
+        safeRun(() => api.toggleHighlight(hlColor.value));
+        safeRun(syncToolbarState);
       });
       gFont.appendChild(hlColor);
+      host.appendChild(gFont);
 
       const gPara = createRibbonGroup("Rata");
-      activeChecks.push(addBtn(gPara, "≡L", "Rata Kiri", () => api.setAlign("left"), () => isTiptap && api.hasTextAlign && editor.isActive({ textAlign: "left" })));
-      activeChecks.push(addBtn(gPara, "≡C", "Rata Tengah", () => api.setAlign("center"), () => isTiptap && api.hasTextAlign && editor.isActive({ textAlign: "center" })));
-      activeChecks.push(addBtn(gPara, "≡R", "Rata Kanan", () => api.setAlign("right"), () => isTiptap && api.hasTextAlign && editor.isActive({ textAlign: "right" })));
-      activeChecks.push(addBtn(gPara, "≡J", "Rata Kiri-Kanan", () => api.setAlign("justify"), () => isTiptap && api.hasTextAlign && editor.isActive({ textAlign: "justify" })));
+      activeChecks.push(addBtn(gPara, "≡L", "Rata Kiri", () => api.setAlign("left"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "left" }), false)));
+      activeChecks.push(addBtn(gPara, "≡C", "Rata Tengah", () => api.setAlign("center"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "center" }), false)));
+      activeChecks.push(addBtn(gPara, "≡R", "Rata Kanan", () => api.setAlign("right"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "right" }), false)));
+      activeChecks.push(addBtn(gPara, "≡J", "Rata Kiri-Kanan", () => api.setAlign("justify"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "justify" }), false)));
 
       const spacingSelect = document.createElement("select");
       spacingSelect.title = "Spasi Baris (1.0 - 3.0)";
@@ -856,11 +897,12 @@
         opt.textContent = `Spasi ${sp}`;
         spacingSelect.appendChild(opt);
       });
-      spacingSelect.value = api.getLineSpacing() || "1.5";
+      spacingSelect.value = safeRun(() => api.getLineSpacing(), "1.5") || "1.5";
       spacingSelect.addEventListener("change", () => {
-        api.setLineHeight(spacingSelect.value);
+        safeRun(() => api.setLineHeight(spacingSelect.value));
       });
       gPara.appendChild(spacingSelect);
+      host.appendChild(gPara);
 
       const gList = createRibbonGroup("List & Tabel");
       const bulletSelect = document.createElement("select");
@@ -872,11 +914,11 @@
         bulletSelect.appendChild(opt);
       });
       bulletSelect.addEventListener("change", () => {
-        api.applyBulletStyle(bulletSelect.value);
-        syncToolbarState();
+        safeRun(() => api.applyBulletStyle(bulletSelect.value));
+        safeRun(syncToolbarState);
       });
       gList.appendChild(bulletSelect);
-      activeChecks.push(addBtn(gList, "•", "Toggle Bullet List", () => api.applyBulletStyle(bulletSelect.value), () => isTiptap && editor.isActive("bulletList")));
+      activeChecks.push(addBtn(gList, "•", "Toggle Bullet List", () => api.applyBulletStyle(bulletSelect.value), () => isTiptap && safeRun(() => editor.isActive("bulletList"), false)));
 
       const numberSelect = document.createElement("select");
       numberSelect.title = "Variasi Numbered List";
@@ -887,27 +929,28 @@
         numberSelect.appendChild(opt);
       });
       numberSelect.addEventListener("change", () => {
-        api.applyNumberStyle(numberSelect.value);
-        syncToolbarState();
+        safeRun(() => api.applyNumberStyle(numberSelect.value));
+        safeRun(syncToolbarState);
       });
       gList.appendChild(numberSelect);
-      activeChecks.push(addBtn(gList, "1.", "Toggle Numbered List", () => api.applyNumberStyle(numberSelect.value), () => isTiptap && editor.isActive("orderedList")));
+      activeChecks.push(addBtn(gList, "1.", "Toggle Numbered List", () => api.applyNumberStyle(numberSelect.value), () => isTiptap && safeRun(() => editor.isActive("orderedList"), false)));
 
       addBtn(gList, "⊞", "Sisip Tabel 3x3", () => api.insertTable3x3());
       addBtn(gList, "⊠", "Toggle Borderless Tabel", () => api.toggleTableBorderless());
       addBtn(gList, "✕", "Hapus Format Inline", () => api.clearFormat());
+      host.appendChild(gList);
 
-      const syncToolbarState = () => {
+      function syncToolbarState() {
         activeChecks.forEach(({ btn, isActiveFn }) => {
           if (!isActiveFn) return;
-          btn.classList.toggle("is-active", Boolean(isActiveFn()));
+          btn.classList.toggle("is-active", Boolean(safeRun(isActiveFn, false)));
         });
 
-        const stateInfo = api.getSelectionTypography();
+        const stateInfo = safeRun(() => api.getSelectionTypography(), {}) || {};
         if (stateInfo.fontMixed) {
           fontSelect.value = "__MIXED__";
         } else if (stateInfo.fontFamily) {
-          const matched = FONT_FAMILY_OPTIONS.find((f) => f.value.toLowerCase() === stateInfo.fontFamily.toLowerCase());
+          const matched = FONT_FAMILY_OPTIONS.find((f) => f.value.toLowerCase() === String(stateInfo.fontFamily).toLowerCase());
           fontSelect.value = matched ? matched.value : FONT_FAMILY_OPTIONS[0].value;
         }
 
@@ -921,22 +964,22 @@
         }
 
         if (stateInfo.color && api._textColorEl) api._textColorEl.value = stateInfo.color;
-        spacingSelect.value = api.getLineSpacing() || "1.5";
+        spacingSelect.value = safeRun(() => api.getLineSpacing(), "1.5") || "1.5";
         if (stateInfo.bulletStyle) bulletSelect.value = stateInfo.bulletStyle;
         if (stateInfo.numberStyle) numberSelect.value = stateInfo.numberStyle;
 
-        window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-      };
+        const indentMetrics = safeRun(() => api.getSelectionIndentMetrics(), { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0 });
+        window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: indentMetrics }));
+      }
 
       if (isTiptap) {
-        editor.on("selectionUpdate", syncToolbarState);
-        editor.on("transaction", syncToolbarState);
+        editor.on("selectionUpdate", () => safeRun(syncToolbarState));
+        editor.on("transaction", () => safeRun(syncToolbarState));
       }
-      syncToolbarState();
+      safeRun(syncToolbarState);
     }
 
     async function loadTiptapModules() {
-      // Pintu masuk bundle tunggal/lokal di repo bila sudah tersedia
       if (window.PortalTiptapBundle && typeof window.PortalTiptapBundle.getModules === "function") {
         try {
           const bundled = await window.PortalTiptapBundle.getModules();
@@ -1022,12 +1065,18 @@
     });
 
     window.PortalTiptapEditor = {
-      async mount({ element, toolbarElement, initialHtml, lineSpacing, onUpdate }) {
-        if (element) {
-          element.innerHTML = "";
-          element.removeAttribute("contenteditable");
-          element.removeAttribute("data-tiptap-fallback");
-        }
+      async mount(options = {}) {
+        const element = options.element || document.getElementById("editorBodyInput");
+        const toolbarElement = options.toolbarElement || options.toolbarEl || document.getElementById("rteToolbarHost");
+        const initialHtml = options.initialHtml || "<p></p>";
+        const lineSpacing = options.lineSpacing || "1.5";
+        const onUpdate = options.onUpdate;
+
+        if (!element) return null;
+
+        element.innerHTML = "";
+        element.removeAttribute("contenteditable");
+        element.removeAttribute("data-tiptap-fallback");
 
         let currentLineSpacing = String(lineSpacing || "1.5");
         const page = document.getElementById("rtePage");
@@ -1035,7 +1084,8 @@
 
         const mods = await loadTiptapModules();
 
-        const mountFallback = () => {
+        const mountFallback = (reason = "") => {
+          if (reason) console.warn("[Tiptap] mountFallback:", reason);
           element.setAttribute("contenteditable", "true");
           element.innerHTML = initialHtml || "<p></p>";
           const onInput = () => onUpdate && onUpdate();
@@ -1115,7 +1165,7 @@
           };
         };
 
-        if (!mods) return mountFallback();
+        if (!mods) return mountFallback("mods null");
 
         const {
           Editor,
@@ -1263,8 +1313,7 @@
             }
           });
         } catch (err) {
-          console.warn("[Tiptap] gagal inisialisasi Editor, pakai fallback:", err);
-          return mountFallback();
+          return mountFallback(err?.message || "new Editor failed");
         }
 
         const getActiveBlockInfo = () => {
@@ -1336,8 +1385,8 @@
 
             const fontArr = Array.from(fonts);
             const sizeArr = Array.from(sizes);
-            const bulletStyle = editor.getAttributes("bulletList")?.["data-list-style"] || "disc";
-            const numberStyle = editor.getAttributes("orderedList")?.["data-list-style"] || "decimal";
+            const bulletStyle = safeRun(() => editor.getAttributes("bulletList")?.["data-list-style"], "disc") || "disc";
+            const numberStyle = safeRun(() => editor.getAttributes("orderedList")?.["data-list-style"], "decimal") || "decimal";
 
             return {
               fontFamily: fontArr.length === 1 ? fontArr[0] : "",
@@ -1365,17 +1414,17 @@
           },
           toggleTableBorderless: () => {
             if (!hasTable) return;
-            const current = String(editor.getAttributes("table")?.["data-borderless"] || "false");
+            const current = String(safeRun(() => editor.getAttributes("table")?.["data-borderless"], "false") || "false");
             const next = current === "true" ? "false" : "true";
             editor.chain().focus().updateAttributes("table", { "data-borderless": next }).run();
           },
           getSelectionIndentMetrics: () => {
-            const info = getActiveBlockInfo();
+            const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0 };
             return parseIndentMetrics(info.node.attrs?.style || "");
           },
           setRulerIndent: ({ leftMm = 0, firstLineMm = 0, hangingMm = 0 }) => {
-            const info = getActiveBlockInfo();
+            const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return;
             const cleanLeft = Math.max(0, Number(leftMm) || 0);
             const cleanFirst = Math.max(0, Number(firstLineMm) || 0);
@@ -1396,8 +1445,7 @@
         try {
           renderRibbonToolbar(toolbarElement, editor, api);
         } catch (err) {
-          console.warn("[Tiptap] gagal render ribbon, pakai fallback:", err);
-          return mountFallback();
+          return mountFallback(err?.message || "renderRibbonToolbar failed");
         }
 
         return {
@@ -1411,7 +1459,7 @@
           setRulerIndent: api.setRulerIndent,
           getSelectionIndentMetrics: api.getSelectionIndentMetrics,
           indentByTab: ({ reverse = false, tabStopsMm = [], stepMm = 12.7 } = {}) => {
-            const info = getActiveBlockInfo();
+            const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return;
             const metrics = parseIndentMetrics(info.node.attrs?.style || "");
             const currentMm = metrics.marginLeftMm;
