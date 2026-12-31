@@ -8,7 +8,9 @@
     { value: "1", label: "Spasi 1,0" },
     { value: "1.15", label: "Spasi 1,15" },
     { value: "1.5", label: "Spasi 1,5" },
-    { value: "2", label: "Spasi 2,0" }
+    { value: "2", label: "Spasi 2,0" },
+    { value: "2.5", label: "Spasi 2,5" },
+    { value: "3", label: "Spasi 3,0" }
   ];
   const TAB_STEP_MM = 12.7;
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
@@ -35,6 +37,7 @@
   let tableResizeCleanup = null;
   let tabKeyCleanup = null;
   let tabStopsMm = [];
+  let rulerIndentState = { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0 };
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
@@ -397,9 +400,7 @@
         if (String(editorAdapter.getHtml() || "") !== cleanHtml) {
           editorAdapter.setHtml(cleanHtml);
         }
-        return;
       }
-      // Jangan tulis innerHTML mentah ke #editorBodyInput sebelum Tiptap mount
     } finally {
       isApplyingEditorData = false;
     }
@@ -416,8 +417,10 @@
     if (allowed.indexOf(raw) !== -1) return raw;
     const num = parseFloat(raw);
     if (!Number.isNaN(num)) {
-      const match = allowed.find(function (v) { return Math.abs(parseFloat(v) - num) < 0.02; });
+      const clamped = Math.max(1, Math.min(3, num));
+      const match = allowed.find(function (v) { return Math.abs(parseFloat(v) - clamped) < 0.02; });
       if (match) return match;
+      return String(Math.round(clamped * 100) / 100);
     }
     return "";
   }
@@ -458,6 +461,10 @@
   function insertTabIndentation(reverse) {
     if (editorAdapter && typeof editorAdapter.indentByTab === "function") {
       editorAdapter.indentByTab({ reverse: Boolean(reverse), tabStopsMm: tabStopsMm.slice(), stepMm: TAB_STEP_MM });
+      if (typeof editorAdapter.getSelectionIndentMetrics === "function") {
+        rulerIndentState = editorAdapter.getSelectionIndentMetrics();
+        bindTabRuler();
+      }
       syncPageBreakGuides();
       markDirty();
       return;
@@ -529,7 +536,7 @@
       ruler = document.createElement("div");
       ruler.id = "rteTabRuler";
       ruler.className = "rte-tab-ruler";
-      ruler.setAttribute("title", "Klik pada penggaris untuk menambah/menghapus Left Tab Stop (mm)");
+      ruler.setAttribute("title", "Ruler MS Word: drag 3 segitiga/kotak untuk indent, klik untuk Left Tab Stop");
       if (paperBar && paperBar.parentNode === workspace) {
         paperBar.insertAdjacentElement("afterend", ruler);
       } else {
@@ -549,9 +556,115 @@
       guide.classList.add("is-visible");
     };
 
-    const renderStops = function () {
+    const renderMarkers = function () {
       ruler.textContent = "";
       const pageWidthMm = parseFloat(page.style.width) || 210;
+      const leftMm = Math.max(0, Number(rulerIndentState.marginLeftMm) || 0);
+      const firstMm = Math.max(leftMm, Number(rulerIndentState.firstLineMm) || leftMm);
+      const hangMm = Math.max(leftMm, leftMm + (Number(rulerIndentState.hangingMm) || 0));
+
+      const makeIndentHandle = function (cls, title, mmValue, onDragMm) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "rte-indent-handle " + cls;
+        btn.style.left = ((mmValue / pageWidthMm) * 100) + "%";
+        btn.title = title + " (" + Math.round(mmValue * 10) / 10 + " mm)";
+
+        btn.addEventListener("mousedown", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+
+          const onMove = function (moveEv) {
+            const rRect = ruler.getBoundingClientRect();
+            if (!rRect.width) return;
+            const ratio = Math.max(0, Math.min(1, (moveEv.clientX - rRect.left) / rRect.width));
+            const nextMm = Math.round(ratio * pageWidthMm * 10) / 10;
+            btn.style.left = ((nextMm / pageWidthMm) * 100) + "%";
+            btn.dataset.dragMm = String(nextMm);
+            showGuideAtClientX(moveEv.clientX);
+          };
+
+          const onUp = function () {
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+            hideGuide();
+            if (btn.dataset.dragMm !== undefined) {
+              onDragMm(parseFloat(btn.dataset.dragMm) || 0);
+            }
+          };
+
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
+        });
+
+        ruler.appendChild(btn);
+      };
+
+      makeIndentHandle(
+        "rte-indent-handle--first",
+        "First-Line Indent (segitiga atas)",
+        firstMm,
+        function (nextFirstMm) {
+          const nextFirst = Math.max(leftMm, nextFirstMm);
+          rulerIndentState = {
+            marginLeftMm: leftMm,
+            firstLineMm: nextFirst,
+            hangingMm: 0
+          };
+          if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+            editorAdapter.setRulerIndent({ leftMm: leftMm, firstLineMm: nextFirst, hangingMm: 0 });
+          }
+          renderMarkers();
+          syncPageBreakGuides();
+          markDirty();
+        }
+      );
+
+      makeIndentHandle(
+        "rte-indent-handle--hanging",
+        "Hanging Indent (segitiga bawah)",
+        hangMm,
+        function (nextHangMm) {
+          const hangDelta = Math.max(0, nextHangMm - leftMm);
+          rulerIndentState = {
+            marginLeftMm: leftMm,
+            firstLineMm: leftMm,
+            hangingMm: hangDelta
+          };
+          if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+            editorAdapter.setRulerIndent({ leftMm: leftMm, firstLineMm: leftMm, hangingMm: hangDelta });
+          }
+          renderMarkers();
+          syncPageBreakGuides();
+          markDirty();
+        }
+      );
+
+      makeIndentHandle(
+        "rte-indent-handle--left",
+        "Left / Block Indent (kotak bawah)",
+        leftMm,
+        function (nextLeftMm) {
+          const delta = nextLeftMm - leftMm;
+          const nextFirst = Math.max(nextLeftMm, firstMm + delta);
+          rulerIndentState = {
+            marginLeftMm: nextLeftMm,
+            firstLineMm: nextFirst,
+            hangingMm: rulerIndentState.hangingMm
+          };
+          if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+            editorAdapter.setRulerIndent({
+              leftMm: nextLeftMm,
+              firstLineMm: nextFirst,
+              hangingMm: rulerIndentState.hangingMm
+            });
+          }
+          renderMarkers();
+          syncPageBreakGuides();
+          markDirty();
+        }
+      );
+
       tabStopsMm.forEach(function (mm) {
         const marker = document.createElement("button");
         marker.type = "button";
@@ -594,11 +707,11 @@
                 tabStopsMm.push(targetMm);
                 tabStopsMm.sort(function (a, b) { return a - b; });
               }
-              renderStops();
+              renderMarkers();
               persistLocalAutosave();
             } else {
               tabStopsMm = tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 1.5; });
-              renderStops();
+              renderMarkers();
               persistLocalAutosave();
             }
           };
@@ -628,12 +741,23 @@
           tabStopsMm.push(mm);
           tabStopsMm.sort(function (a, b) { return a - b; });
         }
-        renderStops();
+        renderMarkers();
         persistLocalAutosave();
+      });
+
+      window.addEventListener("portal:tiptap-selection", function (ev) {
+        if (ev && ev.detail) {
+          rulerIndentState = {
+            marginLeftMm: Number(ev.detail.marginLeftMm) || 0,
+            firstLineMm: Number(ev.detail.firstLineMm) || 0,
+            hangingMm: Number(ev.detail.hangingMm) || 0
+          };
+          renderMarkers();
+        }
       });
     }
 
-    renderStops();
+    renderMarkers();
   }
 
   function updateStickyToolbarPosition() {
