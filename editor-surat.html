@@ -205,7 +205,6 @@
       text-transform: uppercase;
     }
 
-    /* Wadah Tiptap menyatu dengan kanvas kertas surat */
     .rte-editor-host {
       width: 100%;
     }
@@ -627,6 +626,7 @@
   <script type="module">
     import { Editor } from "https://esm.sh/@tiptap/core@2";
     import StarterKit from "https://esm.sh/@tiptap/starter-kit@2";
+    import Paragraph from "https://esm.sh/@tiptap/extension-paragraph@2";
     import Underline from "https://esm.sh/@tiptap/extension-underline@2";
     import TextAlign from "https://esm.sh/@tiptap/extension-text-align@2";
     import { Table } from "https://esm.sh/@tiptap/extension-table@2";
@@ -634,7 +634,17 @@
     import TableHeader from "https://esm.sh/@tiptap/extension-table-header@2";
     import TableCell from "https://esm.sh/@tiptap/extension-table-cell@2";
 
-    const LineHeightExt = StarterKit.configure(); // placeholder jika mau ekstensi khusus
+    const ParagraphWithStyle = Paragraph.extend({
+      addAttributes() {
+        return {
+          style: {
+            default: null,
+            parseHTML: (el) => el.getAttribute("style"),
+            renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
+          }
+        };
+      }
+    });
 
     function renderBasicToolbar(toolbarEl, editor) {
       if (!toolbarEl) return;
@@ -679,13 +689,25 @@
       syncActive();
     }
 
+    let resolveReady;
+    window.PortalTiptapEditorReady = new Promise((resolve) => {
+      resolveReady = resolve;
+    });
+
     window.PortalTiptapEditor = {
       async mount({ element, toolbarElement, initialHtml, lineSpacing, onUpdate }) {
+        if (element) {
+          element.innerHTML = "";
+          element.removeAttribute("contenteditable");
+          element.removeAttribute("data-tiptap-fallback");
+        }
+
         const editor = new Editor({
           element,
           content: initialHtml || "<p></p>",
           extensions: [
-            StarterKit,
+            StarterKit.configure({ paragraph: false }),
+            ParagraphWithStyle,
             Underline,
             TextAlign.configure({ types: ["heading", "paragraph"] }),
             Table.configure({ resizable: true }),
@@ -719,7 +741,7 @@
             if (depth < 1) return;
             const pos = $from.before(depth);
             const node = state.doc.nodeAt(pos);
-            if (!node) return;
+            if (!node || !Object.prototype.hasOwnProperty.call(node.attrs || {}, "style")) return;
 
             const currentStyle = String(node.attrs?.style || "");
             const match = currentStyle.match(/margin-left:\s*([\d.]+)mm/i);
@@ -745,11 +767,17 @@
               style: nextStyle || null
             });
             view.dispatch(tr);
+            editor.commands.focus();
           },
           destroy: () => editor.destroy()
         };
       }
     };
+
+    if (typeof resolveReady === "function") {
+      resolveReady(window.PortalTiptapEditor);
+    }
+    window.dispatchEvent(new CustomEvent("portal:tiptap-ready"));
   </script>
   <script src="assets/js/editor-surat.js"></script>
 </body>
