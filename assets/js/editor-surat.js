@@ -525,6 +525,34 @@
     return guide;
   }
 
+  /**
+   * Menghitung geometri kalibrasi ruler agar titik 0 dan lebar 100%
+   * sejajar presisi dengan area ketik aktual (`editorBodyInput`) di dalam `.rte-page`.
+   */
+  function computeRulerCalibration(ruler, page) {
+    const rulerRect = ruler.getBoundingClientRect();
+    const pageRect = page.getBoundingClientRect();
+    const editorEl = getBodyEditorEl();
+    const editorRect = editorEl ? editorEl.getBoundingClientRect() : null;
+
+    const bodyLeft = editorRect && editorRect.width > 40 ? editorRect.left : (pageRect.left + 75.59);
+    const bodyWidth = editorRect && editorRect.width > 40 ? editorRect.width : Math.max(120, pageRect.width - 151.18);
+    const contentWidthMm = Math.max(60, (parseFloat(page.style.width) || 210) - 40);
+
+    const trackLeftPx = bodyLeft - rulerRect.left;
+    const trackWidthPx = bodyWidth;
+
+    return {
+      rulerRect,
+      pageRect,
+      bodyLeft,
+      bodyWidth,
+      contentWidthMm,
+      trackLeftPx,
+      trackWidthPx
+    };
+  }
+
   function bindTabRuler() {
     const workspace = document.querySelector(".rte-workspace");
     const paperBar = document.querySelector(".rte-paper-bar");
@@ -558,16 +586,44 @@
 
     const renderMarkers = function () {
       ruler.textContent = "";
-      const pageWidthMm = parseFloat(page.style.width) || 210;
+      const cal = computeRulerCalibration(ruler, page);
+      const contentWidthMm = cal.contentWidthMm;
+
+      const shadeLeft = document.createElement("div");
+      shadeLeft.className = "rte-ruler-margin-shade";
+      shadeLeft.style.left = "0px";
+      shadeLeft.style.width = Math.max(0, cal.trackLeftPx) + "px";
+      ruler.appendChild(shadeLeft);
+
+      const shadeRight = document.createElement("div");
+      shadeRight.className = "rte-ruler-margin-shade";
+      shadeRight.style.left = Math.max(0, cal.trackLeftPx + cal.trackWidthPx) + "px";
+      shadeRight.style.right = "0px";
+      ruler.appendChild(shadeRight);
+
+      const track = document.createElement("div");
+      track.className = "rte-ruler-track";
+      track.style.position = "absolute";
+      track.style.left = cal.trackLeftPx + "px";
+      track.style.width = cal.trackWidthPx + "px";
+      ruler.appendChild(track);
+
       const leftMm = Math.max(0, Number(rulerIndentState.marginLeftMm) || 0);
       const firstMm = Math.max(leftMm, Number(rulerIndentState.firstLineMm) || leftMm);
       const hangMm = Math.max(leftMm, leftMm + (Number(rulerIndentState.hangingMm) || 0));
+
+      const clientXToContentMm = function (clientX) {
+        const cur = computeRulerCalibration(ruler, page);
+        if (!cur.trackWidthPx) return 0;
+        const ratio = Math.max(0, Math.min(1, (clientX - cur.bodyLeft) / cur.trackWidthPx));
+        return Math.round(ratio * cur.contentWidthMm * 10) / 10;
+      };
 
       const makeIndentHandle = function (cls, title, mmValue, onDragMm) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "rte-indent-handle " + cls;
-        btn.style.left = ((mmValue / pageWidthMm) * 100) + "%";
+        btn.style.left = ((mmValue / contentWidthMm) * 100) + "%";
         btn.title = title + " (" + Math.round(mmValue * 10) / 10 + " mm)";
 
         btn.addEventListener("mousedown", function (ev) {
@@ -575,13 +631,13 @@
           ev.stopPropagation();
 
           const onMove = function (moveEv) {
-            const rRect = ruler.getBoundingClientRect();
-            if (!rRect.width) return;
-            const ratio = Math.max(0, Math.min(1, (moveEv.clientX - rRect.left) / rRect.width));
-            const nextMm = Math.round(ratio * pageWidthMm * 10) / 10;
-            btn.style.left = ((nextMm / pageWidthMm) * 100) + "%";
+            const nextMm = clientXToContentMm(moveEv.clientX);
+            btn.style.left = ((nextMm / contentWidthMm) * 100) + "%";
             btn.dataset.dragMm = String(nextMm);
-            showGuideAtClientX(moveEv.clientX);
+            const cur = computeRulerCalibration(ruler, page);
+            const guideX = cur.bodyLeft - cur.pageRect.left + (nextMm / cur.contentWidthMm) * cur.trackWidthPx;
+            guide.style.left = Math.max(0, Math.min(cur.pageRect.width, guideX)) + "px";
+            guide.classList.add("is-visible");
           };
 
           const onUp = function () {
@@ -597,7 +653,7 @@
           window.addEventListener("mouseup", onUp);
         });
 
-        ruler.appendChild(btn);
+        track.appendChild(btn);
       };
 
       makeIndentHandle(
@@ -669,7 +725,7 @@
         const marker = document.createElement("button");
         marker.type = "button";
         marker.className = "rte-tab-stop-marker";
-        marker.style.left = ((mm / pageWidthMm) * 100) + "%";
+        marker.style.left = ((mm / contentWidthMm) * 100) + "%";
         marker.title = "Left Tab " + mm + " mm (drag untuk geser, klik untuk hapus)";
         marker.textContent = "L";
 
@@ -684,11 +740,8 @@
 
           const onMove = function (moveEv) {
             moved = true;
-            const rRect = ruler.getBoundingClientRect();
-            if (!rRect.width) return;
-            const ratio = Math.max(0, Math.min(1, (moveEv.clientX - rRect.left) / rRect.width));
-            const nextMm = Math.round(ratio * pageWidthMm);
-            marker.style.left = ((nextMm / pageWidthMm) * 100) + "%";
+            const nextMm = Math.round(clientXToContentMm(moveEv.clientX));
+            marker.style.left = ((nextMm / contentWidthMm) * 100) + "%";
             marker.dataset.dragMm = String(nextMm);
             showGuideAtClientX(moveEv.clientX);
           };
@@ -720,7 +773,7 @@
           window.addEventListener("mouseup", onUp);
         });
 
-        ruler.appendChild(marker);
+        track.appendChild(marker);
       });
     };
 
@@ -731,11 +784,11 @@
       });
       ruler.addEventListener("mouseleave", hideGuide);
       ruler.addEventListener("click", function (ev) {
-        const rect = ruler.getBoundingClientRect();
-        if (!rect.width) return;
-        const pageWidthMm = parseFloat(page.style.width) || 210;
-        const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-        const mm = Math.round(ratio * pageWidthMm);
+        const cur = computeRulerCalibration(ruler, page);
+        if (!cur.trackWidthPx) return;
+        if (ev.clientX < cur.bodyLeft || ev.clientX > cur.bodyLeft + cur.trackWidthPx) return;
+        const ratio = Math.max(0, Math.min(1, (ev.clientX - cur.bodyLeft) / cur.trackWidthPx));
+        const mm = Math.round(ratio * cur.contentWidthMm);
         const exists = tabStopsMm.some(function (v) { return Math.abs(v - mm) <= 2; });
         if (!exists) {
           tabStopsMm.push(mm);
@@ -1004,6 +1057,7 @@
     if (pageEl && typeof ResizeObserver === "function") {
       if (pageGuideObserver) pageGuideObserver.disconnect();
       pageGuideObserver = new ResizeObserver(function () {
+        bindTabRuler();
         syncPageBreakGuides();
       });
       pageGuideObserver.observe(pageEl);
