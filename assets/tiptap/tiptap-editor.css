@@ -292,62 +292,216 @@
   letter-spacing: 0.2px;
 }
 
-/* Ribbon toolbar bergaya MS Word */
+/* Ribbon toolbar bergaya MS Word (kompak, ramping, tanpa ruang kosong berlebih) */
 .tiptap-toolbar.rte-ribbon {
-  display: flex !important;
+  display: flex;
   flex-wrap: wrap;
-  align-items: stretch;
-  gap: 6px;
+  align-items: center;
+  gap: 5px;
   width: 100%;
+  padding: 4px 6px;
+}
+
+.rte-ribbon-history {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+  margin-right: 2px;
+  border-right: 1px solid #cbd5e1;
 }
 
 .rte-ribbon-group {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 3px 6px;
+  border-right: 1px solid #e2e8f0;
+  background: transparent;
+}
+
+.rte-ribbon-group:last-child {
+  border-right: 0;
+}
+
+.rte-ribbon-group-row {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #ffffff;
+  gap: 3px;
 }
 
 .rte-ribbon-group-label {
-  width: 100%;
-  font-size: 9.5px;
-  font-weight: 700;
+  font-size: 9px;
+  font-weight: 500;
   color: #64748b;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   line-height: 1;
-  margin-top: 1px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Klaster B / I / U / S menyatu tanpa pembungkus individual */
+.rte-mark-cluster {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
+  height: 28px;
+}
+
+.rte-mark-cluster button {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  height: 100% !important;
+  padding: 0 6px !important;
+  position: relative;
+}
+
+.rte-mark-cluster button + button {
+  border-left: 1px solid #e2e8f0 !important;
+}
+
+.rte-mark-cluster button.is-active {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+}
+
+.rte-mark-cluster button.is-active::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #1d4ed8;
+}
+
+/* Split button untuk Bullets & Numbering (sekali pilih langsung aktif) */
+.rte-split-btn {
+  display: inline-flex;
+  align-items: stretch;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.rte-split-btn.is-active {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.rte-split-main {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  height: 100% !important;
+  padding: 0 6px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rte-split-arrow-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-left: 1px solid #e2e8f0;
+  width: 16px;
+  height: 100%;
+  background: transparent;
+}
+
+.rte-split-arrow-wrap::after {
+  content: "▾";
+  font-size: 9px;
+  color: #475569;
+  pointer-events: none;
+  margin: 0 auto;
+}
+
+.rte-split-select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100% !important;
+  height: 100% !important;
+  cursor: pointer;
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+/* Spasi baris: ikon blok + panah atas/bawah di samping */
+.rte-spacing-control {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
+  padding: 0 4px 0 6px;
+  gap: 2px;
+}
+
+.rte-spacing-control select {
+  border: 0 !important;
+  background: transparent !important;
+  height: 100% !important;
+  padding: 0 2px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  min-width: 38px;
 }
 
 .tiptap-toolbar button,
 .tiptap-toolbar select,
 .tiptap-toolbar input.rte-font-size-input {
-  height: 30px;
-  padding: 0 7px;
+  height: 28px;
+  padding: 0 6px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 500;
   cursor: pointer;
   box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rte-ribbon-history button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 999px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.rte-ribbon-history button:hover {
+  background: #e2e8f0;
 }
 
 .tiptap-toolbar input.rte-font-size-input {
-  width: 58px;
+  width: 52px;
   text-align: center;
   cursor: text;
 }
 
 .tiptap-toolbar input[type="color"].rte-color-input {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 2px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
@@ -359,6 +513,13 @@
   background: #dbeafe;
   border-color: #1d4ed8;
   color: #1e3a8a;
+}
+
+.tiptap-toolbar svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
 }
 
 @media print {
