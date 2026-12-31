@@ -54,14 +54,14 @@
       z-index: 30;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 8px 10px;
+      gap: 4px;
+      padding: 6px 8px;
       background: #ffffff;
       border: 1px solid #cbd5e1;
       border-radius: 12px 12px 0 0;
       box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       color: #0f172a;
     }
 
@@ -88,11 +88,6 @@
     .rte-toolbar-host {
       width: 100%;
       min-height: 44px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: stretch;
-      gap: 6px;
-      padding: 6px;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       background: #f8fafc;
@@ -100,74 +95,16 @@
       box-sizing: border-box;
     }
 
-    .rte-toolbar-host .rte-ribbon-group {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 7px;
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
-      border-radius: 8px;
-      max-width: 100%;
-    }
-
-    .rte-toolbar-host .rte-ribbon-group-label {
-      width: 100%;
-      margin-top: 0;
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: #64748b;
-      line-height: 1.1;
-    }
-
-    .rte-toolbar-host button,
-    .rte-toolbar-host select,
-    .rte-toolbar-host input.rte-font-size-input {
-      height: 28px;
-      padding: 0 7px;
-      font-size: 11.5px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #ffffff;
-      color: #0f172a;
-      cursor: pointer;
-      box-sizing: border-box;
-    }
-
-    .rte-toolbar-host button.is-active {
-      background: #1d4ed8;
-      border-color: #1e40af;
-      color: #ffffff;
-    }
-
-    .rte-toolbar-host input.rte-font-size-input {
-      width: 56px;
-      cursor: text;
-    }
-
-    .rte-toolbar-host input.rte-color-input {
-      width: 30px;
-      height: 28px;
-      padding: 1px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #ffffff;
-      cursor: pointer;
-    }
-
     .rte-select {
-      height: 30px;
-      padding: 0 9px;
+      height: 28px;
+      padding: 0 8px;
       border: 1px solid #cbd5e1;
-      border-radius: 7px;
+      border-radius: 6px;
       background: #ffffff;
       color: #0f172a;
       font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 11.5px;
+      font-weight: 500;
       cursor: pointer;
     }
 
@@ -697,22 +634,38 @@
     const LINE_SPACING_PRESETS = ["1", "1.15", "1.5", "2", "2.5", "3"];
 
     const BULLET_STYLES = [
-      { value: "disc", label: "Bullet • (Disc)" },
-      { value: "circle", label: "Bullet ◦ (Circle)" },
-      { value: "square", label: "Bullet ▪ (Square)" },
-      { value: "dash", label: "Bullet – (Strip)" },
-      { value: "arrow", label: "Bullet ➤ (Panah)" },
-      { value: "check", label: "Bullet ✓ (Ceklis)" }
+      { value: "disc", label: "Bullet • (Disc)", glyph: "•" },
+      { value: "circle", label: "Bullet ◦ (Circle)", glyph: "◦" },
+      { value: "square", label: "Bullet ▪ (Square)", glyph: "▪" },
+      { value: "dash", label: "Bullet – (Strip)", glyph: "–" },
+      { value: "arrow", label: "Bullet ➤ (Panah)", glyph: "➤" },
+      { value: "check", label: "Bullet ✓ (Ceklis)", glyph: "✓" }
     ];
 
     const NUMBER_STYLES = [
-      { value: "decimal", label: "Number 1. 2. 3." },
-      { value: "decimal-paren", label: "Number 1) 2) 3)" },
-      { value: "lower-alpha", label: "Huruf a. b. c." },
-      { value: "upper-alpha", label: "Huruf A. B. C." },
-      { value: "lower-roman", label: "Romawi i. ii. iii." },
-      { value: "upper-roman", label: "Romawi I. II. III." }
+      { value: "decimal", label: "1. 2. 3.", glyph: "1." },
+      { value: "decimal-paren", label: "1) 2) 3)", glyph: "1)" },
+      { value: "lower-alpha", label: "a. b. c.", glyph: "a." },
+      { value: "upper-alpha", label: "A. B. C.", glyph: "A." },
+      { value: "lower-roman", label: "i. ii. iii.", glyph: "i." },
+      { value: "upper-roman", label: "I. II. III.", glyph: "I." }
     ];
+
+    const SVG_ICONS = {
+      undo: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4L2.5 7l3 3"/><path d="M3 7h6.5a3.5 3.5 0 1 1 0 7H8"/></svg>',
+      redo: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 4l3 3-3 3"/><path d="M13 7H6.5a3.5 3.5 0 1 0 0 7H8"/></svg>',
+      bold: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 2.5h4.3a2.7 2.7 0 0 1 1.6 4.85A2.9 2.9 0 0 1 9.2 13.5H4.5v-11zm2 1.8v2.9h2.1a1.45 1.45 0 0 0 0-2.9H6.5zm0 4.6v2.8h2.5a1.4 1.4 0 0 0 0-2.8H6.5z"/></svg>',
+      italic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5h-4m3 11h-4M8.7 2.5L7.3 13.5"/></svg>',
+      underline: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3v4.5a3.5 3.5 0 0 0 7 0V3"/><path d="M3 13.5h10"/></svg>',
+      strike: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h11"/><path d="M11 4.7c-.4-1.2-1.5-2-3-2-1.9 0-3.1 1-3.1 2.3 0 1 .5 1.7 1.5 2.2"/><path d="M5 11.3c.3 1.2 1.4 2.1 3 2.1 2.1 0 3.3-1 3.3-2.5 0-.8-.3-1.4-.9-1.9"/></svg>',
+      alignLeft: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3.5h12M2 6.5h8M2 9.5h11M2 12.5h6"/></svg>',
+      alignCenter: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3.5h12M4 6.5h8M2.5 9.5h11M4.5 12.5h7"/></svg>',
+      alignRight: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3.5h12M6 6.5h8M3 9.5h11M8 12.5h6"/></svg>',
+      alignJustify: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3.5h12M2 6.5h12M2 9.5h12M2 12.5h12"/></svg>',
+      lineSpacing: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v9M2 5l1.5-1.5L5 5M2 11l1.5 1.5L5 11M7.5 4h6.5M7.5 8h6.5M7.5 12h6.5"/></svg>',
+      tableInsert: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="1.2"/><path d="M2 6.5h12M2 10h12M6 2.5v11M10 2.5v11"/></svg>',
+      tableBorderless: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-dasharray="2 1.4"><rect x="2" y="2.5" width="12" height="11" rx="1.2"/><path d="M2 6.5h12M6 2.5v11"/></svg>'
+    };
 
     function parseIndentMetrics(styleStr) {
       const raw = String(styleStr || "");
@@ -746,10 +699,14 @@
     function createRibbonGroup(title) {
       const group = document.createElement("div");
       group.className = "rte-ribbon-group";
+      const row = document.createElement("div");
+      row.className = "rte-ribbon-group-row";
       const label = document.createElement("div");
       label.className = "rte-ribbon-group-label";
       label.textContent = title;
+      group.appendChild(row);
       group.appendChild(label);
+      group._row = row;
       return group;
     }
 
@@ -769,11 +726,14 @@
       host.className = "rte-toolbar-host tiptap-toolbar rte-ribbon";
 
       const isTiptap = Boolean(editor && editor.chain && !editor.isDestroyed);
-      const addBtn = (parent, label, title, onClick, isActiveFn) => {
+      const activeChecks = [];
+
+      const addBtn = (parent, contentHtml, title, onClick, isActiveFn, cls = "") => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.textContent = label;
-        btn.title = title || label;
+        btn.innerHTML = contentHtml;
+        btn.title = title || "";
+        if (cls) btn.className = cls;
         btn.addEventListener("click", () => {
           safeRun(onClick);
           safeRun(syncToolbarState);
@@ -782,16 +742,17 @@
         return { btn, isActiveFn };
       };
 
-      const activeChecks = [];
-
-      const gHistory = createRibbonGroup("Undo/Redo");
-      activeChecks.push(addBtn(gHistory, "↶", "Undo (Ctrl+Z)", () => api.undo()));
-      activeChecks.push(addBtn(gHistory, "↷", "Redo (Ctrl+Y)", () => api.redo()));
+      // Quick Access Undo/Redo ringkas (tanpa kotak lebar kosong)
+      const gHistory = document.createElement("div");
+      gHistory.className = "rte-ribbon-history";
+      activeChecks.push(addBtn(gHistory, SVG_ICONS.undo, "Undo (Ctrl+Z)", () => api.undo()));
+      activeChecks.push(addBtn(gHistory, SVG_ICONS.redo, "Redo (Ctrl+Y)", () => api.redo()));
       host.appendChild(gHistory);
 
+      // Grup Font & Klaster Format Teks (B, I, U, S menyatu)
       const gFont = createRibbonGroup("Font");
       const fontSelect = document.createElement("select");
-      fontSelect.title = "Jenis Font Aktif (MS Word)";
+      fontSelect.title = "Jenis Font Aktif";
       const mixedFontOpt = document.createElement("option");
       mixedFontOpt.value = "__MIXED__";
       mixedFontOpt.textContent = "Campuran";
@@ -808,7 +769,7 @@
         safeRun(() => api.setFontFamily(fontSelect.value));
         safeRun(syncToolbarState);
       });
-      gFont.appendChild(fontSelect);
+      gFont._row.appendChild(fontSelect);
 
       const sizeSelect = document.createElement("select");
       sizeSelect.title = "Preset Ukuran Font (pt)";
@@ -830,7 +791,7 @@
       sizeInput.max = "999";
       sizeInput.step = "0.5";
       sizeInput.value = "13";
-      sizeInput.title = "Ukuran Font Bebas (4 pt - ratusan pt)";
+      sizeInput.title = "Ukuran Font Bebas (pt)";
       sizeInput.className = "rte-font-size-input";
 
       const applySizePt = (raw) => {
@@ -851,13 +812,16 @@
         }
       });
 
-      gFont.appendChild(sizeSelect);
-      gFont.appendChild(sizeInput);
+      gFont._row.appendChild(sizeSelect);
+      gFont._row.appendChild(sizeInput);
 
-      activeChecks.push(addBtn(gFont, "B", "Tebal", () => api.toggleBold(), () => isTiptap && safeRun(() => editor.isActive("bold"), false)));
-      activeChecks.push(addBtn(gFont, "I", "Miring", () => api.toggleItalic(), () => isTiptap && safeRun(() => editor.isActive("italic"), false)));
-      activeChecks.push(addBtn(gFont, "U", "Garis Bawah", () => api.toggleUnderline(), () => isTiptap && api.hasUnderline && safeRun(() => editor.isActive("underline"), false)));
-      activeChecks.push(addBtn(gFont, "S", "Coret", () => api.toggleStrike(), () => isTiptap && safeRun(() => editor.isActive("strike"), false)));
+      const markCluster = document.createElement("div");
+      markCluster.className = "rte-mark-cluster";
+      activeChecks.push(addBtn(markCluster, SVG_ICONS.bold, "Tebal (Ctrl+B)", () => api.toggleBold(), () => isTiptap && safeRun(() => editor.isActive("bold"), false)));
+      activeChecks.push(addBtn(markCluster, SVG_ICONS.italic, "Miring (Ctrl+I)", () => api.toggleItalic(), () => isTiptap && safeRun(() => editor.isActive("italic"), false)));
+      activeChecks.push(addBtn(markCluster, SVG_ICONS.underline, "Garis Bawah (Ctrl+U)", () => api.toggleUnderline(), () => isTiptap && api.hasUnderline && safeRun(() => editor.isActive("underline"), false)));
+      activeChecks.push(addBtn(markCluster, SVG_ICONS.strike, "Coret", () => api.toggleStrike(), () => isTiptap && safeRun(() => editor.isActive("strike"), false)));
+      gFont._row.appendChild(markCluster);
 
       const textColor = document.createElement("input");
       textColor.type = "color";
@@ -868,7 +832,7 @@
         safeRun(() => api.setColor(textColor.value));
         safeRun(syncToolbarState);
       });
-      gFont.appendChild(textColor);
+      gFont._row.appendChild(textColor);
       api._textColorEl = textColor;
 
       const hlColor = document.createElement("input");
@@ -880,64 +844,95 @@
         safeRun(() => api.toggleHighlight(hlColor.value));
         safeRun(syncToolbarState);
       });
-      gFont.appendChild(hlColor);
+      gFont._row.appendChild(hlColor);
       host.appendChild(gFont);
 
-      const gPara = createRibbonGroup("Rata");
-      activeChecks.push(addBtn(gPara, "≡L", "Rata Kiri", () => api.setAlign("left"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "left" }), false)));
-      activeChecks.push(addBtn(gPara, "≡C", "Rata Tengah", () => api.setAlign("center"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "center" }), false)));
-      activeChecks.push(addBtn(gPara, "≡R", "Rata Kanan", () => api.setAlign("right"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "right" }), false)));
-      activeChecks.push(addBtn(gPara, "≡J", "Rata Kiri-Kanan", () => api.setAlign("justify"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "justify" }), false)));
+      // Grup Paragraf (ikon blok rata + spasi vertikal ikon panah)
+      const gPara = createRibbonGroup("Paragraf");
+      const alignCluster = document.createElement("div");
+      alignCluster.className = "rte-mark-cluster";
+      activeChecks.push(addBtn(alignCluster, SVG_ICONS.alignLeft, "Rata Kiri", () => api.setAlign("left"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "left" }), false)));
+      activeChecks.push(addBtn(alignCluster, SVG_ICONS.alignCenter, "Rata Tengah", () => api.setAlign("center"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "center" }), false)));
+      activeChecks.push(addBtn(alignCluster, SVG_ICONS.alignRight, "Rata Kanan", () => api.setAlign("right"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "right" }), false)));
+      activeChecks.push(addBtn(alignCluster, SVG_ICONS.alignJustify, "Rata Kiri-Kanan", () => api.setAlign("justify"), () => isTiptap && api.hasTextAlign && safeRun(() => editor.isActive({ textAlign: "justify" }), false)));
+      gPara._row.appendChild(alignCluster);
 
+      const spacingWrap = document.createElement("div");
+      spacingWrap.className = "rte-spacing-control";
+      spacingWrap.title = "Spasi Baris";
+      const spIcon = document.createElement("span");
+      spIcon.innerHTML = SVG_ICONS.lineSpacing;
       const spacingSelect = document.createElement("select");
-      spacingSelect.title = "Spasi Baris (1.0 - 3.0)";
+      spacingSelect.title = "Spasi Baris";
       LINE_SPACING_PRESETS.forEach((sp) => {
         const opt = document.createElement("option");
         opt.value = sp;
-        opt.textContent = `Spasi ${sp}`;
+        opt.textContent = sp;
         spacingSelect.appendChild(opt);
       });
       spacingSelect.value = safeRun(() => api.getLineSpacing(), "1.5") || "1.5";
       spacingSelect.addEventListener("change", () => {
         safeRun(() => api.setLineHeight(spacingSelect.value));
       });
-      gPara.appendChild(spacingSelect);
+      spacingWrap.appendChild(spIcon);
+      spacingWrap.appendChild(spacingSelect);
+      gPara._row.appendChild(spacingWrap);
       host.appendChild(gPara);
 
+      // Grup List & Tabel (split button: sekali pilih langsung aktif, tanpa tombol kecil ekstra & tanpa tombol hapus format universal)
       const gList = createRibbonGroup("List & Tabel");
-      const bulletSelect = document.createElement("select");
-      bulletSelect.title = "Variasi Bullet List";
-      BULLET_STYLES.forEach((b) => {
-        const opt = document.createElement("option");
-        opt.value = b.value;
-        opt.textContent = b.label;
-        bulletSelect.appendChild(opt);
-      });
-      bulletSelect.addEventListener("change", () => {
-        safeRun(() => api.applyBulletStyle(bulletSelect.value));
-        safeRun(syncToolbarState);
-      });
-      gList.appendChild(bulletSelect);
-      activeChecks.push(addBtn(gList, "•", "Toggle Bullet List", () => api.applyBulletStyle(bulletSelect.value), () => isTiptap && safeRun(() => editor.isActive("bulletList"), false)));
 
-      const numberSelect = document.createElement("select");
-      numberSelect.title = "Variasi Numbered List";
-      NUMBER_STYLES.forEach((n) => {
-        const opt = document.createElement("option");
-        opt.value = n.value;
-        opt.textContent = n.label;
-        numberSelect.appendChild(opt);
-      });
-      numberSelect.addEventListener("change", () => {
-        safeRun(() => api.applyNumberStyle(numberSelect.value));
-        safeRun(syncToolbarState);
-      });
-      gList.appendChild(numberSelect);
-      activeChecks.push(addBtn(gList, "1.", "Toggle Numbered List", () => api.applyNumberStyle(numberSelect.value), () => isTiptap && safeRun(() => editor.isActive("orderedList"), false)));
+      const createSplitListControl = (styles, activeType, onApply) => {
+        const wrap = document.createElement("div");
+        wrap.className = "rte-split-btn";
+        const mainBtn = document.createElement("button");
+        mainBtn.type = "button";
+        mainBtn.className = "rte-split-main";
+        mainBtn.textContent = styles[0].glyph;
+        mainBtn.title = styles[0].label;
 
-      addBtn(gList, "⊞", "Sisip Tabel 3x3", () => api.insertTable3x3());
-      addBtn(gList, "⊠", "Toggle Borderless Tabel", () => api.toggleTableBorderless());
-      addBtn(gList, "✕", "Hapus Format Inline", () => api.clearFormat());
+        const arrowWrap = document.createElement("div");
+        arrowWrap.className = "rte-split-arrow-wrap";
+        const sel = document.createElement("select");
+        sel.className = "rte-split-select";
+        sel.title = "Pilih gaya daftar";
+        styles.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s.value;
+          opt.textContent = s.label;
+          sel.appendChild(opt);
+        });
+
+        const applyStyle = (val) => {
+          const found = styles.find((s) => s.value === val) || styles[0];
+          mainBtn.textContent = found.glyph;
+          mainBtn.title = found.label;
+          safeRun(() => onApply(found.value));
+          safeRun(syncToolbarState);
+        };
+
+        mainBtn.addEventListener("click", () => applyStyle(sel.value));
+        sel.addEventListener("change", () => applyStyle(sel.value));
+
+        arrowWrap.appendChild(sel);
+        wrap.appendChild(mainBtn);
+        wrap.appendChild(arrowWrap);
+
+        activeChecks.push({
+          btn: wrap,
+          isActiveFn: () => isTiptap && safeRun(() => editor.isActive(activeType), false)
+        });
+
+        return { wrap, sel, mainBtn };
+      };
+
+      const bulletCtrl = createSplitListControl(BULLET_STYLES, "bulletList", (v) => api.applyBulletStyle(v));
+      const numberCtrl = createSplitListControl(NUMBER_STYLES, "orderedList", (v) => api.applyNumberStyle(v));
+      gList._row.appendChild(bulletCtrl.wrap);
+      gList._row.appendChild(numberCtrl.wrap);
+
+      addBtn(gList._row, SVG_ICONS.tableInsert, "Sisip Tabel 3x3", () => api.insertTable3x3());
+      addBtn(gList._row, SVG_ICONS.tableBorderless, "Toggle Borderless Tabel", () => api.toggleTableBorderless());
       host.appendChild(gList);
 
       function syncToolbarState() {
@@ -965,8 +960,17 @@
 
         if (stateInfo.color && api._textColorEl) api._textColorEl.value = stateInfo.color;
         spacingSelect.value = safeRun(() => api.getLineSpacing(), "1.5") || "1.5";
-        if (stateInfo.bulletStyle) bulletSelect.value = stateInfo.bulletStyle;
-        if (stateInfo.numberStyle) numberSelect.value = stateInfo.numberStyle;
+
+        if (stateInfo.bulletStyle) {
+          bulletCtrl.sel.value = stateInfo.bulletStyle;
+          const bFound = BULLET_STYLES.find((s) => s.value === stateInfo.bulletStyle);
+          if (bFound) bulletCtrl.mainBtn.textContent = bFound.glyph;
+        }
+        if (stateInfo.numberStyle) {
+          numberCtrl.sel.value = stateInfo.numberStyle;
+          const nFound = NUMBER_STYLES.find((s) => s.value === stateInfo.numberStyle);
+          if (nFound) numberCtrl.mainBtn.textContent = nFound.glyph;
+        }
 
         const indentMetrics = safeRun(() => api.getSelectionIndentMetrics(), { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0 });
         window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: indentMetrics }));
