@@ -121,33 +121,57 @@
 .rte-editor-body ol[data-list-style="lower-alpha-paren"] {
   list-style: none;
   counter-reset: rte-ol;
-  padding-left: 1.8em;
+  padding-left: 1.9em;
 }
 
 .tiptap.ProseMirror ol[data-list-style="decimal-paren"] > li,
 .rte-editor-body ol[data-list-style="decimal-paren"] > li,
 .tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li,
 .rte-editor-body ol[data-list-style="lower-alpha-paren"] > li {
-  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45em;
   counter-increment: rte-ol;
+  margin-bottom: 0.35em;
+}
+
+.tiptap.ProseMirror ol[data-list-style="decimal-paren"] > li:last-child,
+.rte-editor-body ol[data-list-style="decimal-paren"] > li:last-child,
+.tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li:last-child,
+.rte-editor-body ol[data-list-style="lower-alpha-paren"] > li:last-child {
+  margin-bottom: 0;
+}
+
+.tiptap.ProseMirror ol[data-list-style="decimal-paren"] > li > p,
+.rte-editor-body ol[data-list-style="decimal-paren"] > li > p,
+.tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li > p,
+.rte-editor-body ol[data-list-style="lower-alpha-paren"] > li > p {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.tiptap.ProseMirror ol[data-list-style="decimal-paren"] > li::before,
+.rte-editor-body ol[data-list-style="decimal-paren"] > li::before,
+.tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li::before,
+.rte-editor-body ol[data-list-style="lower-alpha-paren"] > li::before {
+  flex: 0 0 1.55em;
+  margin-left: -1.9em;
+  text-align: right;
+  line-height: inherit;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .tiptap.ProseMirror ol[data-list-style="decimal-paren"] > li::before,
 .rte-editor-body ol[data-list-style="decimal-paren"] > li::before {
   content: counter(rte-ol, decimal) ")";
-  position: absolute;
-  left: -1.8em;
-  width: 1.5em;
-  text-align: right;
 }
 
 .tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li::before,
 .rte-editor-body ol[data-list-style="lower-alpha-paren"] > li::before {
   content: counter(rte-ol, lower-alpha) ")";
-  position: absolute;
-  left: -1.8em;
-  width: 1.5em;
-  text-align: right;
 }
 
 .tiptap.ProseMirror ol[data-list-style="lower-alpha"],
@@ -763,6 +787,14 @@
     padding: 0 !important;
     min-height: auto !important;
     background: transparent !important;
+  }
+
+  .tiptap.ProseMirror ol[data-list-style="decimal-paren"] > li,
+  .rte-editor-body ol[data-list-style="decimal-paren"] > li,
+  .tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li,
+  .rte-editor-body ol[data-list-style="lower-alpha-paren"] > li {
+    display: flex;
+    align-items: baseline;
   }
 
   .tiptap.ProseMirror p[style*="background-color"],
