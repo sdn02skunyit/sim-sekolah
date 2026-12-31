@@ -713,22 +713,6 @@
       return parts.length ? parts.join("; ") : null;
     }
 
-    function getStyleBackgroundColor(styleStr) {
-      const m = String(styleStr || "").match(/background-color:\s*([^;]+)/i);
-      return m ? m[1].trim() : "";
-    }
-
-    function buildStyleWithBackgroundColor(currentStyle, hex) {
-      const cleaned = String(currentStyle || "")
-        .replace(/background-color:\s*[^;]+;?/gi, "")
-        .trim()
-        .replace(/;+$/, "");
-      const parts = [];
-      if (cleaned) parts.push(cleaned);
-      if (hex) parts.push(`background-color: ${hex}`);
-      return parts.length ? parts.join("; ") : null;
-    }
-
     function createRibbonGroup(title) {
       const group = document.createElement("div");
       group.className = "rte-ribbon-group";
@@ -940,6 +924,7 @@
             defBtn.type = "button";
             defBtn.className = "rte-color-default-btn";
             defBtn.textContent = defaultLabel;
+            defBtn.addEventListener("mousedown", (ev) => ev.preventDefault());
             defBtn.addEventListener("click", () => {
               setVisualColor(defaultHex || "");
               if (defaultHex) safeRun(() => onApply(defaultHex));
@@ -962,6 +947,7 @@
               sw.className = "rte-swatch-btn";
               sw.style.background = hex;
               sw.title = hex;
+              sw.addEventListener("mousedown", (ev) => ev.preventDefault());
               sw.addEventListener("click", () => {
                 setVisualColor(hex);
                 safeRun(() => onApply(hex));
@@ -1021,7 +1007,7 @@
       const fillColorCtrl = createWordColorSplit({
         id: "pop-fill-color",
         iconSvg: SVG_ICONS.fillColor,
-        title: "Shading / Fill Blok & Sel Tabel",
+        title: "Fill Teks Terblokir & Sel Tabel",
         defaultLabel: "Tanpa Fill",
         defaultHex: "",
         swatches: WORD_THEME_COLORS,
@@ -1410,13 +1396,6 @@
             if (onUpdate) onUpdate();
           };
 
-          const getFallbackBlock = () => {
-            const sel = window.getSelection();
-            let node = sel?.anchorNode || null;
-            if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
-            return node && node.closest ? node.closest("td, th, p, h1, h2, h3, li, div") : null;
-          };
-
           const fallbackApi = {
             hasUnderline: true,
             hasSuperscript: true,
@@ -1444,9 +1423,12 @@
             setHighlight: (hex) => exec("hiliteColor", hex),
             unsetHighlight: () => exec("hiliteColor", "transparent"),
             setCellBackground: (hex) => {
-              const target = getFallbackBlock();
-              if (target && element.contains(target) && target !== element) {
-                target.style.backgroundColor = hex || "";
+              const sel = window.getSelection();
+              const cell = sel?.anchorNode?.parentElement?.closest?.("td, th");
+              if (cell) {
+                cell.style.backgroundColor = hex || "";
+              } else {
+                exec("hiliteColor", hex || "transparent");
               }
               if (onUpdate) onUpdate();
             },
@@ -1485,21 +1467,17 @@
             mergeCells: () => {},
             splitCell: () => {},
             deleteTable: () => {},
-            getSelectionTypography: () => {
-              const target = getFallbackBlock();
-              const bg = target && element.contains(target) ? (target.style.backgroundColor || "") : "";
-              return {
-                fontFamily: page?.style.fontFamily || "",
-                fontMixed: false,
-                fontSizePt: "",
-                sizeMixed: false,
-                color: "#0f172a",
-                highlightColor: "",
-                cellBg: bg,
-                bulletStyle: "disc",
-                numberStyle: "decimal"
-              };
-            },
+            getSelectionTypography: () => ({
+              fontFamily: page?.style.fontFamily || "",
+              fontMixed: false,
+              fontSizePt: "",
+              sizeMixed: false,
+              color: "#0f172a",
+              highlightColor: "",
+              cellBg: "",
+              bulletStyle: "disc",
+              numberStyle: "decimal"
+            }),
             getSelectionIndentMetrics: () => ({ marginLeftMm: 0, firstLineMm: 0, hangingMm: 0 })
           };
 
@@ -1616,6 +1594,14 @@
                     return m ? `${m[1]}pt` : null;
                   },
                   renderHTML: (attrs) => (attrs.fontSize ? { style: `font-size: ${attrs.fontSize}` } : {})
+                },
+                shadingColor: {
+                  default: null,
+                  parseHTML: (el) => {
+                    if (el.matches?.("mark, [data-color]")) return null;
+                    return el.style?.backgroundColor || null;
+                  },
+                  renderHTML: (attrs) => (attrs.shadingColor ? { style: `background-color: ${attrs.shadingColor}` } : {})
                 }
               };
             }
@@ -1710,7 +1696,17 @@
           setColor: (hex) => Color && TextStyle && editor.chain().focus().setColor(hex).run(),
           unsetColor: () => Color && TextStyle && editor.chain().focus().unsetColor().run(),
           setHighlight: (hex) => Highlight && editor.chain().focus().setHighlight({ color: hex }).run(),
-          unsetHighlight: () => Highlight && editor.chain().focus().unsetHighlight().run(),
+          unsetHighlight: () => {
+            if (!Highlight) return;
+            const chain = editor.chain().focus();
+            if (editor.commands?.unsetHighlight) chain.unsetHighlight();
+            chain.unsetMark("highlight").run();
+            const { state } = editor;
+            const nextStored = (state.storedMarks || []).filter((m) => m.type.name !== "highlight");
+            if (state.selection.empty) {
+              editor.view.dispatch(state.tr.setStoredMarks(nextStored));
+            }
+          },
           setCellBackground: (hex) => {
             const cleanHex = String(hex || "").trim();
             if (hasTable && safeRun(() => editor.isActive("table"), false)) {
@@ -1719,15 +1715,9 @@
                 .run();
               return;
             }
-            const info = safeRun(() => getActiveBlockInfo(), null);
-            if (!info) return;
-            const nextStyle = buildStyleWithBackgroundColor(info.node.attrs?.style || "", cleanHex);
-            const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
-              ...info.node.attrs,
-              style: nextStyle
-            });
-            editor.view.dispatch(tr);
-            editor.commands.focus();
+            if (!TextStyle) return;
+            const val = cleanHex || null;
+            editor.chain().focus().setMark("textStyle", { shadingColor: val }).run();
           },
           setAlign: (align) => TextAlign && editor.chain().focus().setTextAlign(align).run(),
           setLineHeight: (spacing) => {
@@ -1766,6 +1756,7 @@
             const sizes = new Set();
             let color = "";
             let highlightColor = "";
+            let shadingColor = "";
 
             if (empty) {
               const marks = state.storedMarks || state.selection.$from.marks();
@@ -1774,6 +1765,7 @@
               if (ts?.attrs?.fontFamily) fonts.add(String(ts.attrs.fontFamily));
               if (ts?.attrs?.fontSize) sizes.add(String(ts.attrs.fontSize).replace(/pt$/i, ""));
               if (ts?.attrs?.color) color = String(ts.attrs.color);
+              if (ts?.attrs?.shadingColor) shadingColor = String(ts.attrs.shadingColor);
               if (hl?.attrs?.color) highlightColor = String(hl.attrs.color);
             } else {
               state.doc.nodesBetween(from, to, (node) => {
@@ -1784,6 +1776,7 @@
                   if (ts.attrs?.fontFamily) fonts.add(String(ts.attrs.fontFamily));
                   if (ts.attrs?.fontSize) sizes.add(String(ts.attrs.fontSize).replace(/pt$/i, ""));
                   if (ts.attrs?.color && !color) color = String(ts.attrs.color);
+                  if (ts.attrs?.shadingColor && !shadingColor) shadingColor = String(ts.attrs.shadingColor);
                 }
                 if (hl?.attrs?.color && !highlightColor) highlightColor = String(hl.attrs.color);
               });
@@ -1794,11 +1787,9 @@
             const bulletStyle = safeRun(() => editor.getAttributes("bulletList")?.["data-list-style"], "disc") || "disc";
             const numberStyle = safeRun(() => editor.getAttributes("orderedList")?.["data-list-style"], "decimal") || "decimal";
             const inTable = hasTable && safeRun(() => editor.isActive("table"), false);
-            const activeBlock = safeRun(() => getActiveBlockInfo(), null);
-            const blockBg = activeBlock ? getStyleBackgroundColor(activeBlock.node.attrs?.style || "") : "";
             const cellBg = inTable
               ? safeRun(() => editor.getAttributes("tableCell")?.backgroundColor || editor.getAttributes("tableHeader")?.backgroundColor || "", "")
-              : blockBg;
+              : shadingColor;
 
             return {
               fontFamily: fontArr.length === 1 ? fontArr[0] : "",
