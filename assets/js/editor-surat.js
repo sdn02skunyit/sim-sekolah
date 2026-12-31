@@ -27,6 +27,7 @@
   let pendingEditorHtml = "";
   let editorAdapter = null;
   let fallbackEditorCleanup = null;
+  let toolbarGuardObserver = null;
   let lastSavedText = "Belum ada perubahan";
   let masterPihakMemoryCache = null;
   let masterPihakLoadingPromise = null;
@@ -425,7 +426,8 @@
     return "";
   }
 
-  function applyLineSpacingToSelection(spacingValue) {
+  function applyLineSpacingToSelection(spacingValue, opts) {
+    const silent = Boolean(opts && opts.silent);
     const valid = normalizeLineSpacingValue(spacingValue) || "1.5";
     activeLineSpacing = valid;
 
@@ -437,7 +439,7 @@
     }
 
     syncPageBreakGuides();
-    markDirty();
+    if (!silent) markDirty();
   }
 
   function getNextTabIndentMm(currentMm, reverse) {
@@ -525,10 +527,6 @@
     return guide;
   }
 
-  /**
-   * Menghitung geometri kalibrasi ruler agar titik 0 dan lebar 100%
-   * sejajar presisi dengan area ketik aktual (`editorBodyInput`) di dalam `.rte-page`.
-   */
   function computeRulerCalibration(ruler, page) {
     const rulerRect = ruler.getBoundingClientRect();
     const pageRect = page.getBoundingClientRect();
@@ -1009,6 +1007,93 @@
     };
   }
 
+  function ensureToolbarPopulated() {
+    const toolbarHost = document.getElementById("rteToolbarHost");
+    const target = getBodyEditorEl();
+    if (!toolbarHost || !target) return;
+    if (toolbarHost.children.length > 0) return;
+
+    toolbarHost.className = "rte-toolbar-host tiptap-toolbar rte-ribbon";
+    const groups = [
+      {
+        title: "Riwayat",
+        items: [
+          { label: "Undo", cmd: "undo" },
+          { label: "Redo", cmd: "redo" }
+        ]
+      },
+      {
+        title: "Format",
+        items: [
+          { label: "B", cmd: "bold" },
+          { label: "I", cmd: "italic" },
+          { label: "U", cmd: "underline" },
+          { label: "S", cmd: "strikeThrough" }
+        ]
+      },
+      {
+        title: "Paragraf",
+        items: [
+          { label: "Kiri", cmd: "justifyLeft" },
+          { label: "Tengah", cmd: "justifyCenter" },
+          { label: "Kanan", cmd: "justifyRight" },
+          { label: "Justify", cmd: "justifyFull" }
+        ]
+      },
+      {
+        title: "Daftar",
+        items: [
+          { label: "Bullet", cmd: "insertUnorderedList" },
+          { label: "Number", cmd: "insertOrderedList" }
+        ]
+      }
+    ];
+
+    groups.forEach(function (g) {
+      const box = document.createElement("div");
+      box.className = "rte-ribbon-group";
+      const lbl = document.createElement("div");
+      lbl.className = "rte-ribbon-group-label";
+      lbl.textContent = g.title;
+      box.appendChild(lbl);
+
+      g.items.forEach(function (it) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = it.label;
+        btn.addEventListener("click", function () {
+          target.focus();
+          try { document.execCommand(it.cmd, false, null); } catch (e) {}
+          updateBodyCounter();
+          syncPageBreakGuides();
+          markDirty();
+        });
+        box.appendChild(btn);
+      });
+
+      toolbarHost.appendChild(box);
+    });
+  }
+
+  function installToolbarWatchdog() {
+    const toolbarHost = document.getElementById("rteToolbarHost");
+    if (!toolbarHost) return;
+
+    if (toolbarGuardObserver) {
+      toolbarGuardObserver.disconnect();
+      toolbarGuardObserver = null;
+    }
+
+    if (typeof MutationObserver === "function") {
+      toolbarGuardObserver = new MutationObserver(function () {
+        if (toolbarHost.children.length === 0) {
+          ensureToolbarPopulated();
+        }
+      });
+      toolbarGuardObserver.observe(toolbarHost, { childList: true });
+    }
+  }
+
   async function initTiptapEditor() {
     const target = getBodyEditorEl();
     if (!target) return;
@@ -1046,6 +1131,10 @@
     if (!editorAdapter) {
       enableFallbackEditable(target);
     }
+
+    ensureToolbarPopulated();
+    installToolbarWatchdog();
+    setTimeout(ensureToolbarPopulated, 1200);
 
     bindTabKeyListeners();
     bindTabRuler();
@@ -1502,74 +1591,79 @@
       if (el) el.value = val;
     };
 
-    setVal("editorJenisSurat", "metaJenisSurat", jenis);
-    setVal("editorFormatTemplate", "metaFormatTemplate", format);
-    setVal("editorNoSurat", "metaNoSurat", String(currentDoc.noSuratResmi || currentDoc.No_Surat_Resmi || ""));
-    setVal("editorTanggalSurat", "metaTanggalSurat", String(currentDoc.tanggalSurat || currentDoc.Tanggal_Surat || "").slice(0, 10));
-    setVal("editorTujuan", "metaTujuan", String(currentDoc.tujuan || currentDoc.Tujuan_Atau_Asal || ""));
-    setVal("editorPerihal", "metaPerihal", String(currentDoc.perihal || currentDoc.Perihal || ""));
-    setVal("editorJudulSurat", "metaJudulSurat", String(currentDoc.judulSurat || currentDoc.Judul_Surat || ""));
-    setVal("editorTempatSurat", "metaTempatSurat", String(currentDoc.tempatSurat || "Sungai Kunyit"));
-    setVal("metaKepsek", null, String(currentDoc.namaKepsek || currentDoc.Nama_Kepala_Sekolah || ""));
-    setVal("metaNipKepsek", null, String(currentDoc.nipKepsek || currentDoc.NIP_Kepala_Sekolah || ""));
-    setVal("editorStatusSurat", null, String(currentDoc.statusSurat || currentDoc.Status_Surat || "Draft"));
-    setVal("editorTanggalBerangkat", "metaTglBerangkat", String(currentDoc.tanggalBerangkat || currentDoc.Tanggal_Berangkat || "").slice(0, 10));
-    setVal("editorTanggalKembali", "metaTglKembali", String(currentDoc.tanggalKembali || currentDoc.Tanggal_Kembali || "").slice(0, 10));
-    setVal("editorLokasiTugas", "metaLokasiTugas", String(currentDoc.lokasiTugas || currentDoc.Lokasi_Tugas || ""));
-    setVal("editorYangDitugaskan", "metaYangDitugaskan", String(currentDoc.yangDitugaskan || currentDoc.Yang_Ditugaskan || ""));
-
-    renderSelectDropdown({
-      selectId: "editorJenisSurat",
-      listId: "editorJenisSuratList",
-      triggerId: "editorJenisSuratTrigger",
-      labelId: "editorJenisSuratLabel",
-      options: JENIS_SURAT_OPTIONS.map(function (v) { return { value: v, label: v }; })
-    });
-    renderSelectDropdown({
-      selectId: "editorFormatTemplate",
-      listId: "editorFormatTemplateList",
-      triggerId: "editorFormatTemplateTrigger",
-      labelId: "editorFormatTemplateLabel",
-      options: FORMAT_TEMPLATE_OPTIONS
-    });
-
-    syncEditorPrefix();
-    syncEditorJudulVisibility();
-    syncEditorTugasVisibility();
-    syncGoogleDocsActionUI();
-    syncPaperPreview();
-
+    isApplyingEditorData = true;
     try {
-      const rawAuto = sessionStorage.getItem(getAutosaveKey());
-      if (rawAuto) {
-        const auto = JSON.parse(rawAuto);
-        if (auto && auto.bodyHtml !== undefined) {
-          setEditorBodyHtml(auto.bodyHtml);
-        } else if (currentDoc.bodyHtml) {
-          setEditorBodyHtml(currentDoc.bodyHtml);
-        }
+      setVal("editorJenisSurat", "metaJenisSurat", jenis);
+      setVal("editorFormatTemplate", "metaFormatTemplate", format);
+      setVal("editorNoSurat", "metaNoSurat", String(currentDoc.noSuratResmi || currentDoc.No_Surat_Resmi || ""));
+      setVal("editorTanggalSurat", "metaTanggalSurat", String(currentDoc.tanggalSurat || currentDoc.Tanggal_Surat || "").slice(0, 10));
+      setVal("editorTujuan", "metaTujuan", String(currentDoc.tujuan || currentDoc.Tujuan_Atau_Asal || ""));
+      setVal("editorPerihal", "metaPerihal", String(currentDoc.perihal || currentDoc.Perihal || ""));
+      setVal("editorJudulSurat", "metaJudulSurat", String(currentDoc.judulSurat || currentDoc.Judul_Surat || ""));
+      setVal("editorTempatSurat", "metaTempatSurat", String(currentDoc.tempatSurat || "Sungai Kunyit"));
+      setVal("metaKepsek", null, String(currentDoc.namaKepsek || currentDoc.Nama_Kepala_Sekolah || ""));
+      setVal("metaNipKepsek", null, String(currentDoc.nipKepsek || currentDoc.NIP_Kepala_Sekolah || ""));
+      setVal("editorStatusSurat", null, String(currentDoc.statusSurat || currentDoc.Status_Surat || "Draft"));
+      setVal("editorTanggalBerangkat", "metaTglBerangkat", String(currentDoc.tanggalBerangkat || currentDoc.Tanggal_Berangkat || "").slice(0, 10));
+      setVal("editorTanggalKembali", "metaTglKembali", String(currentDoc.tanggalKembali || currentDoc.Tanggal_Kembali || "").slice(0, 10));
+      setVal("editorLokasiTugas", "metaLokasiTugas", String(currentDoc.lokasiTugas || currentDoc.Lokasi_Tugas || ""));
+      setVal("editorYangDitugaskan", "metaYangDitugaskan", String(currentDoc.yangDitugaskan || currentDoc.Yang_Ditugaskan || ""));
 
-        if (auto && Array.isArray(auto.tabStopsMm)) {
-          tabStopsMm = auto.tabStopsMm.slice();
-        }
-        const paperSel = document.getElementById("rtePaperSize");
-        if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
-        applyPaperSize(paperSel?.value || "A4");
-        applyEditorFontFamily("Times New Roman, Times, serif");
-        activeLineSpacing = (auto && auto.lineSpacing) || "1.5";
-        applyLineSpacingToSelection(activeLineSpacing);
+      renderSelectDropdown({
+        selectId: "editorJenisSurat",
+        listId: "editorJenisSuratList",
+        triggerId: "editorJenisSuratTrigger",
+        labelId: "editorJenisSuratLabel",
+        options: JENIS_SURAT_OPTIONS.map(function (v) { return { value: v, label: v }; })
+      });
+      renderSelectDropdown({
+        selectId: "editorFormatTemplate",
+        listId: "editorFormatTemplateList",
+        triggerId: "editorFormatTemplateTrigger",
+        labelId: "editorFormatTemplateLabel",
+        options: FORMAT_TEMPLATE_OPTIONS
+      });
 
-        if (auto && auto.savedTime) {
-          lastSavedText = "Autosave lokal " + auto.savedTime;
+      syncEditorPrefix();
+      syncEditorJudulVisibility();
+      syncEditorTugasVisibility();
+      syncGoogleDocsActionUI();
+      syncPaperPreview();
+
+      try {
+        const rawAuto = sessionStorage.getItem(getAutosaveKey());
+        if (rawAuto) {
+          const auto = JSON.parse(rawAuto);
+          if (auto && auto.bodyHtml !== undefined) {
+            setEditorBodyHtml(auto.bodyHtml);
+          } else if (currentDoc.bodyHtml) {
+            setEditorBodyHtml(currentDoc.bodyHtml);
+          }
+
+          if (auto && Array.isArray(auto.tabStopsMm)) {
+            tabStopsMm = auto.tabStopsMm.slice();
+          }
+          const paperSel = document.getElementById("rtePaperSize");
+          if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
+          applyPaperSize(paperSel?.value || "A4");
+          applyEditorFontFamily("Times New Roman, Times, serif");
+          activeLineSpacing = (auto && auto.lineSpacing) || "1.5";
+          applyLineSpacingToSelection(activeLineSpacing, { silent: true });
+
+          if (auto && auto.savedTime) {
+            lastSavedText = "Autosave lokal " + auto.savedTime;
+          }
+        } else {
+          setEditorBodyHtml(currentDoc.bodyHtml || "");
+          applyEditorFontFamily("Times New Roman, Times, serif");
+          applyPaperSize(document.getElementById("rtePaperSize")?.value || "A4");
+          lastSavedText = "Siap diedit";
         }
-      } else {
-        setEditorBodyHtml(currentDoc.bodyHtml || "");
-        applyEditorFontFamily("Times New Roman, Times, serif");
-        applyPaperSize(document.getElementById("rtePaperSize")?.value || "A4");
+      } catch (e) {
         lastSavedText = "Siap diedit";
       }
-    } catch (e) {
-      lastSavedText = "Siap diedit";
+    } finally {
+      isApplyingEditorData = false;
     }
 
     bindTabRuler();
