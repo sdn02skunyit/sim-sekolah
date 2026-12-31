@@ -704,4 +704,16 @@
     min-height: auto !important;
     background: transparent !important;
   }
+
+  .tiptap.ProseMirror p[style*="background-color"],
+  .tiptap.ProseMirror h1[style*="background-color"],
+  .tiptap.ProseMirror h2[style*="background-color"],
+  .tiptap.ProseMirror h3[style*="background-color"],
+  .rte-editor-body p[style*="background-color"],
+  .rte-editor-body h1[style*="background-color"],
+  .rte-editor-body h2[style*="background-color"],
+  .rte-editor-body h3[style*="background-color"] {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
