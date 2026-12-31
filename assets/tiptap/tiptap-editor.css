@@ -45,38 +45,64 @@
 }
 
 .tiptap.ProseMirror ul[data-list-style="dash"],
-.rte-editor-body ul[data-list-style="dash"] {
+.rte-editor-body ul[data-list-style="dash"],
+.tiptap.ProseMirror ul[data-list-style="arrow"],
+.rte-editor-body ul[data-list-style="arrow"],
+.tiptap.ProseMirror ul[data-list-style="check"],
+.rte-editor-body ul[data-list-style="check"] {
   list-style-type: none;
+  padding-left: 1.6em;
+}
+
+.tiptap.ProseMirror ul[data-list-style="dash"] > li,
+.rte-editor-body ul[data-list-style="dash"] > li,
+.tiptap.ProseMirror ul[data-list-style="arrow"] > li,
+.rte-editor-body ul[data-list-style="arrow"] > li,
+.tiptap.ProseMirror ul[data-list-style="check"] > li,
+.rte-editor-body ul[data-list-style="check"] > li {
+  position: relative;
+}
+
+.tiptap.ProseMirror ul[data-list-style="dash"] > li > p,
+.rte-editor-body ul[data-list-style="dash"] > li > p,
+.tiptap.ProseMirror ul[data-list-style="arrow"] > li > p,
+.rte-editor-body ul[data-list-style="arrow"] > li > p,
+.tiptap.ProseMirror ul[data-list-style="check"] > li > p,
+.rte-editor-body ul[data-list-style="check"] > li > p {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.tiptap.ProseMirror ul[data-list-style="dash"] > li::before,
+.rte-editor-body ul[data-list-style="dash"] > li::before,
+.tiptap.ProseMirror ul[data-list-style="arrow"] > li::before,
+.rte-editor-body ul[data-list-style="arrow"] > li::before,
+.tiptap.ProseMirror ul[data-list-style="check"] > li::before,
+.rte-editor-body ul[data-list-style="check"] > li::before {
+  position: absolute;
+  left: -1.35em;
+  top: 0;
+  width: 1.25em;
+  text-align: left;
+  line-height: inherit;
+  pointer-events: none;
 }
 
 .tiptap.ProseMirror ul[data-list-style="dash"] > li::before,
 .rte-editor-body ul[data-list-style="dash"] > li::before {
-  content: "– ";
-  margin-left: -1.1em;
+  content: "–";
   font-weight: 700;
-}
-
-.tiptap.ProseMirror ul[data-list-style="arrow"],
-.rte-editor-body ul[data-list-style="arrow"] {
-  list-style-type: none;
 }
 
 .tiptap.ProseMirror ul[data-list-style="arrow"] > li::before,
 .rte-editor-body ul[data-list-style="arrow"] > li::before {
-  content: "➤ ";
-  margin-left: -1.25em;
-  font-size: 0.8em;
-}
-
-.tiptap.ProseMirror ul[data-list-style="check"],
-.rte-editor-body ul[data-list-style="check"] {
-  list-style-type: none;
+  content: "➤";
+  font-size: 0.85em;
 }
 
 .tiptap.ProseMirror ul[data-list-style="check"] > li::before,
 .rte-editor-body ul[data-list-style="check"] > li::before {
-  content: "✓ ";
-  margin-left: -1.2em;
+  content: "✓";
   font-weight: 700;
 }
 
