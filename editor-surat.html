@@ -927,8 +927,7 @@
             defBtn.addEventListener("mousedown", (ev) => ev.preventDefault());
             defBtn.addEventListener("click", () => {
               setVisualColor(defaultHex || "");
-              if (defaultHex) safeRun(() => onApply(defaultHex));
-              else safeRun(() => onClear());
+              setVisualColor(""); safeRun(() => onClear());
               pop.classList.add("hidden");
               safeRun(syncToolbarState);
             });
@@ -998,7 +997,7 @@
         iconSvg: SVG_ICONS.markerColor,
         title: "Marker Highlight Teks",
         defaultLabel: "Tanpa Marker",
-        defaultHex: "#fef08a",
+        defaultHex: "",
         swatches: WORD_MARKER_COLORS,
         onApply: (hex) => api.setHighlight(hex),
         onClear: () => api.unsetHighlight()
