@@ -149,7 +149,7 @@
 
 .tiptap.ProseMirror .selectedCell,
 .rte-editor-body .selectedCell {
-  background: #dbeafe;
+  background: #dbeafe !important;
 }
 
 /* Ruler MS Word: 3-marker indent + Left Tab Stop + garis bantu vertikal */
@@ -292,7 +292,7 @@
   letter-spacing: 0.2px;
 }
 
-/* Ribbon toolbar bergaya MS Word (kompak, ramping, tanpa ruang kosong berlebih) */
+/* Ribbon toolbar bergaya MS Word */
 .tiptap-toolbar.rte-ribbon {
   display: flex;
   flex-wrap: wrap;
@@ -342,7 +342,7 @@
   white-space: nowrap;
 }
 
-/* Klaster B / I / U / S menyatu tanpa pembungkus individual */
+/* Klaster B / I / U / S / X² / X₂ menyatu */
 .rte-mark-cluster {
   display: inline-flex;
   align-items: center;
@@ -382,15 +382,16 @@
   background: #1d4ed8;
 }
 
-/* Split button untuk Bullets & Numbering (sekali pilih langsung aktif) */
+/* Split button untuk Bullets & Numbering */
 .rte-split-btn {
+  position: relative;
   display: inline-flex;
   align-items: stretch;
   height: 28px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #ffffff;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .rte-split-btn.is-active {
@@ -400,13 +401,45 @@
 
 .rte-split-main {
   border: 0 !important;
-  border-radius: 0 !important;
+  border-radius: 6px 0 0 6px !important;
   background: transparent !important;
   height: 100% !important;
   padding: 0 6px !important;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
+}
+
+.rte-color-bar {
+  width: 14px;
+  height: 3px;
+  border-radius: 1px;
+  background: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.2);
+}
+
+.rte-color-bar.is-empty {
+  background: repeating-linear-gradient(
+    -45deg,
+    #ffffff,
+    #ffffff 3px,
+    #ef4444 3px,
+    #ef4444 4.5px
+  );
+}
+
+.rte-split-arrow-btn {
+  border: 0 !important;
+  border-left: 1px solid #e2e8f0 !important;
+  border-radius: 0 6px 6px 0 !important;
+  background: transparent !important;
+  width: 16px;
+  height: 100% !important;
+  padding: 0 !important;
+  font-size: 9px;
+  color: #475569;
 }
 
 .rte-split-arrow-wrap {
@@ -438,7 +471,147 @@
   padding: 0 !important;
 }
 
-/* Spasi baris: ikon blok + panah atas/bawah di samping */
+/* Popover warna ala MS Word & Grid Picker Tabel */
+.rte-popover {
+  position: fixed;
+  z-index: 99999;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+  padding: 8px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 11.5px;
+  color: #0f172a;
+}
+
+.rte-popover.hidden {
+  display: none;
+}
+
+.rte-color-default-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  margin-bottom: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rte-color-default-btn:hover {
+  background: #eff6ff;
+  border-color: #3b82f6;
+}
+
+.rte-color-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  margin: 4px 0 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rte-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 18px);
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.rte-swatch-btn {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.rte-swatch-btn:hover {
+  transform: scale(1.12);
+  outline: 1.5px solid #0f172a;
+  z-index: 2;
+}
+
+.rte-color-custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 5px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.rte-table-grid-picker {
+  display: grid;
+  grid-template-columns: repeat(10, 18px);
+  gap: 3px;
+  margin-bottom: 6px;
+}
+
+.rte-table-cell-pick {
+  width: 18px;
+  height: 18px;
+  border: 1px solid #94a3b8;
+  border-radius: 2px;
+  background: #ffffff;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rte-table-cell-pick.is-selected {
+  background: #bfdbfe;
+  border-color: #1d4ed8;
+}
+
+.rte-table-picker-label {
+  text-align: center;
+  font-weight: 700;
+  font-size: 11px;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.rte-table-context-bar {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  background: #eff6ff;
+  border-top: 1px solid #bfdbfe;
+  font-size: 11px;
+}
+
+.rte-table-context-bar.is-visible {
+  display: flex;
+}
+
+.rte-table-context-bar button,
+.rte-table-context-bar select {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid #93c5fd;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rte-table-context-bar button:hover {
+  background: #dbeafe;
+}
+
+/* Spasi baris */
 .rte-spacing-control {
   display: inline-flex;
   align-items: center;
@@ -499,16 +672,6 @@
   cursor: text;
 }
 
-.tiptap-toolbar input[type="color"].rte-color-input {
-  width: 28px;
-  height: 28px;
-  padding: 2px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #ffffff;
-  cursor: pointer;
-}
-
 .tiptap-toolbar button.is-active {
   background: #dbeafe;
   border-color: #1d4ed8;
@@ -527,7 +690,9 @@
   .rte-indent-handle,
   .rte-tab-guide-line,
   .rte-page-guides,
-  .tiptap-toolbar {
+  .tiptap-toolbar,
+  .rte-popover,
+  .rte-table-context-bar {
     display: none !important;
   }
 
