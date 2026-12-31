@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/theme.css">
   <link rel="stylesheet" href="assets/css/persuratan.css">
   <link rel="stylesheet" href="assets/tiptap/tiptap-editor.css">
@@ -627,12 +627,82 @@
     import { Editor } from "https://esm.sh/@tiptap/core@2";
     import StarterKit from "https://esm.sh/@tiptap/starter-kit@2";
     import Paragraph from "https://esm.sh/@tiptap/extension-paragraph@2";
+    import Heading from "https://esm.sh/@tiptap/extension-heading@2";
+    import BulletList from "https://esm.sh/@tiptap/extension-bullet-list@2";
+    import OrderedList from "https://esm.sh/@tiptap/extension-ordered-list@2";
     import Underline from "https://esm.sh/@tiptap/extension-underline@2";
+    import Strike from "https://esm.sh/@tiptap/extension-strike@2";
+    import TextStyle from "https://esm.sh/@tiptap/extension-text-style@2";
+    import Color from "https://esm.sh/@tiptap/extension-color@2";
+    import Highlight from "https://esm.sh/@tiptap/extension-highlight@2";
     import TextAlign from "https://esm.sh/@tiptap/extension-text-align@2";
     import { Table } from "https://esm.sh/@tiptap/extension-table@2";
     import TableRow from "https://esm.sh/@tiptap/extension-table-row@2";
     import TableHeader from "https://esm.sh/@tiptap/extension-table-header@2";
     import TableCell from "https://esm.sh/@tiptap/extension-table-cell@2";
+
+    const FONT_FAMILY_OPTIONS = [
+      { label: "Times New Roman", value: '"Times New Roman", Times, serif' },
+      { label: "Cambria", value: 'Cambria, Georgia, "Times New Roman", serif' },
+      { label: "Bookman Old Style", value: '"Bookman Old Style", "URW Bookman", Georgia, serif' },
+      { label: "Arial", value: 'Arial, Helvetica, sans-serif' },
+      { label: "Arial Narrow", value: '"Arial Narrow", Arial, sans-serif' },
+      { label: "Arial Black", value: '"Arial Black", Arial, sans-serif' },
+      { label: "Courier New", value: '"Courier New", Courier, monospace' },
+      { label: "Courier Prime", value: '"Courier Prime", "Courier New", Courier, monospace' },
+      { label: "Courier (System)", value: 'Courier, "Courier New", monospace' },
+      { label: "Plus Jakarta Sans", value: '"Plus Jakarta Sans", Arial, sans-serif' }
+    ];
+
+    const FONT_SIZE_PRESETS = [4, 6, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 36, 48, 72, 96, 120, 144];
+    const LINE_SPACING_PRESETS = ["1", "1.15", "1.5", "2", "2.5", "3"];
+
+    const BULLET_STYLES = [
+      { value: "disc", label: "Bullet • (Disc)" },
+      { value: "circle", label: "Bullet ◦ (Circle)" },
+      { value: "square", label: "Bullet ▪ (Square)" },
+      { value: "dash", label: "Bullet – (Strip)" },
+      { value: "arrow", label: "Bullet ➤ (Panah)" },
+      { value: "check", label: "Bullet ✓ (Ceklis)" }
+    ];
+
+    const NUMBER_STYLES = [
+      { value: "decimal", label: "Number 1. 2. 3." },
+      { value: "decimal-paren", label: "Number 1) 2) 3)" },
+      { value: "lower-alpha", label: "Huruf a. b. c." },
+      { value: "upper-alpha", label: "Huruf A. B. C." },
+      { value: "lower-roman", label: "Romawi i. ii. iii." },
+      { value: "upper-roman", label: "Romawi I. II. III." }
+    ];
+
+    function parseIndentMetrics(styleStr) {
+      const raw = String(styleStr || "");
+      const mlMatch = raw.match(/margin-left:\s*([-\d.]+)mm/i);
+      const tiMatch = raw.match(/text-indent:\s*([-\d.]+)mm/i);
+      const marginLeftMm = mlMatch ? parseFloat(mlMatch[1]) : 0;
+      const textIndentMm = tiMatch ? parseFloat(tiMatch[1]) : 0;
+      const firstLineMm = Math.max(0, marginLeftMm + textIndentMm);
+      const hangingMm = textIndentMm < 0 ? Math.abs(textIndentMm) : 0;
+      return { marginLeftMm, textIndentMm, firstLineMm, hangingMm };
+    }
+
+    function buildStyleWithIndent(currentStyle, { marginLeftMm, textIndentMm }) {
+      let cleaned = String(currentStyle || "")
+        .replace(/margin-left:\s*[^;]+;?/gi, "")
+        .replace(/text-indent:\s*[^;]+;?/gi, "")
+        .trim()
+        .replace(/;+$/, "");
+
+      const parts = [];
+      if (cleaned) parts.push(cleaned);
+      if (Number.isFinite(marginLeftMm) && Math.abs(marginLeftMm) > 0.05) {
+        parts.push(`margin-left: ${Math.round(marginLeftMm * 10) / 10}mm`);
+      }
+      if (Number.isFinite(textIndentMm) && Math.abs(textIndentMm) > 0.05) {
+        parts.push(`text-indent: ${Math.round(textIndentMm * 10) / 10}mm`);
+      }
+      return parts.length ? parts.join("; ") : null;
+    }
 
     const ParagraphWithStyle = Paragraph.extend({
       addAttributes() {
@@ -646,47 +716,296 @@
       }
     });
 
-    function renderBasicToolbar(toolbarEl, editor) {
+    const HeadingWithStyle = Heading.extend({
+      addAttributes() {
+        return {
+          ...this.parent?.(),
+          style: {
+            default: null,
+            parseHTML: (el) => el.getAttribute("style"),
+            renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
+          }
+        };
+      }
+    });
+
+    const BulletListStyled = BulletList.extend({
+      addAttributes() {
+        return {
+          ...this.parent?.(),
+          "data-list-style": {
+            default: "disc",
+            parseHTML: (el) => el.getAttribute("data-list-style") || "disc",
+            renderHTML: (attrs) => ({ "data-list-style": attrs["data-list-style"] || "disc" })
+          }
+        };
+      }
+    });
+
+    const OrderedListStyled = OrderedList.extend({
+      addAttributes() {
+        return {
+          ...this.parent?.(),
+          "data-list-style": {
+            default: "decimal",
+            parseHTML: (el) => el.getAttribute("data-list-style") || "decimal",
+            renderHTML: (attrs) => ({ "data-list-style": attrs["data-list-style"] || "decimal" })
+          }
+        };
+      }
+    });
+
+    const FontSizeMark = TextStyle.extend({
+      addAttributes() {
+        return {
+          ...this.parent?.(),
+          fontSize: {
+            default: null,
+            parseHTML: (el) => {
+              const fs = el.style?.fontSize || "";
+              const m = fs.match(/([\d.]+)pt/i);
+              return m ? `${m[1]}pt` : null;
+            },
+            renderHTML: (attrs) => {
+              if (!attrs.fontSize) return {};
+              return { style: `font-size: ${attrs.fontSize}` };
+            }
+          }
+        };
+      }
+    });
+
+    const TableWithBorderless = Table.extend({
+      addAttributes() {
+        return {
+          ...this.parent?.(),
+          "data-borderless": {
+            default: "false",
+            parseHTML: (el) => el.getAttribute("data-borderless") || "false",
+            renderHTML: (attrs) => ({ "data-borderless": attrs["data-borderless"] || "false" })
+          }
+        };
+      }
+    });
+
+    function createRibbonGroup(title) {
+      const group = document.createElement("div");
+      group.className = "rte-ribbon-group";
+      const label = document.createElement("div");
+      label.className = "rte-ribbon-group-label";
+      label.textContent = title;
+      group.appendChild(label);
+      return group;
+    }
+
+    function renderRibbonToolbar(toolbarEl, editor, api) {
       if (!toolbarEl) return;
       toolbarEl.innerHTML = "";
-      toolbarEl.className = "rte-toolbar-host tiptap-toolbar";
+      toolbarEl.className = "rte-toolbar-host tiptap-toolbar rte-ribbon";
 
-      const addBtn = (label, onClick, isActiveFn) => {
+      const addBtn = (parent, label, title, onClick, isActiveFn) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.textContent = label;
+        btn.title = title || label;
         btn.addEventListener("click", () => {
           onClick();
-          syncActive();
+          syncToolbarState();
         });
-        toolbarEl.appendChild(btn);
+        parent.appendChild(btn);
         return { btn, isActiveFn };
       };
 
-      const controls = [
-        addBtn("Undo", () => editor.chain().focus().undo().run()),
-        addBtn("Redo", () => editor.chain().focus().redo().run()),
-        addBtn("B", () => editor.chain().focus().toggleBold().run(), () => editor.isActive("bold")),
-        addBtn("I", () => editor.chain().focus().toggleItalic().run(), () => editor.isActive("italic")),
-        addBtn("U", () => editor.chain().focus().toggleUnderline().run(), () => editor.isActive("underline")),
-        addBtn("Rata Kiri", () => editor.chain().focus().setTextAlign("left").run(), () => editor.isActive({ textAlign: "left" })),
-        addBtn("Tengah", () => editor.chain().focus().setTextAlign("center").run(), () => editor.isActive({ textAlign: "center" })),
-        addBtn("Rata Kanan", () => editor.chain().focus().setTextAlign("right").run(), () => editor.isActive({ textAlign: "right" })),
-        addBtn("Bullet", () => editor.chain().focus().toggleBulletList().run(), () => editor.isActive("bulletList")),
-        addBtn("Number", () => editor.chain().focus().toggleOrderedList().run(), () => editor.isActive("orderedList")),
-        addBtn("Tabel", () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())
-      ];
+      const gHistory = createRibbonGroup("Riwayat");
+      const activeChecks = [];
+      activeChecks.push(addBtn(gHistory, "Undo", "Undo (Ctrl+Z)", () => editor.chain().focus().undo().run()));
+      activeChecks.push(addBtn(gHistory, "Redo", "Redo (Ctrl+Y)", () => editor.chain().focus().redo().run()));
 
-      const syncActive = () => {
-        controls.forEach(({ btn, isActiveFn }) => {
+      const gFont = createRibbonGroup("Tipografi");
+      const fontSelect = document.createElement("select");
+      fontSelect.title = "Jenis Font Aktif (MS Word)";
+      const mixedFontOpt = document.createElement("option");
+      mixedFontOpt.value = "__MIXED__";
+      mixedFontOpt.textContent = "Campuran";
+      mixedFontOpt.hidden = true;
+      fontSelect.appendChild(mixedFontOpt);
+      FONT_FAMILY_OPTIONS.forEach((f) => {
+        const opt = document.createElement("option");
+        opt.value = f.value;
+        opt.textContent = f.label;
+        fontSelect.appendChild(opt);
+      });
+      fontSelect.addEventListener("change", () => {
+        if (fontSelect.value === "__MIXED__") return;
+        api.setFontFamily(fontSelect.value);
+        syncToolbarState();
+      });
+      gFont.appendChild(fontSelect);
+
+      const sizeSelect = document.createElement("select");
+      sizeSelect.title = "Preset Ukuran Font (pt)";
+      const mixedSizeOpt = document.createElement("option");
+      mixedSizeOpt.value = "";
+      mixedSizeOpt.textContent = "Mix";
+      mixedSizeOpt.hidden = true;
+      sizeSelect.appendChild(mixedSizeOpt);
+      FONT_SIZE_PRESETS.forEach((pt) => {
+        const opt = document.createElement("option");
+        opt.value = String(pt);
+        opt.textContent = `${pt} pt`;
+        sizeSelect.appendChild(opt);
+      });
+
+      const sizeInput = document.createElement("input");
+      sizeInput.type = "number";
+      sizeInput.min = "4";
+      sizeInput.max = "999";
+      sizeInput.step = "0.5";
+      sizeInput.value = "13";
+      sizeInput.title = "Ukuran Font Bebas (4 pt - ratusan pt)";
+      sizeInput.className = "rte-font-size-input";
+
+      const applySizePt = (raw) => {
+        const num = parseFloat(raw);
+        if (!Number.isFinite(num)) return;
+        const clamped = Math.max(4, Math.min(999, num));
+        api.setFontSizePt(clamped);
+        sizeInput.value = String(clamped);
+        syncToolbarState();
+      };
+
+      sizeSelect.addEventListener("change", () => applySizePt(sizeSelect.value));
+      sizeInput.addEventListener("change", () => applySizePt(sizeInput.value));
+      sizeInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          applySizePt(sizeInput.value);
+        }
+      });
+
+      gFont.appendChild(sizeSelect);
+      gFont.appendChild(sizeInput);
+
+      activeChecks.push(addBtn(gFont, "B", "Tebal", () => editor.chain().focus().toggleBold().run(), () => editor.isActive("bold")));
+      activeChecks.push(addBtn(gFont, "I", "Miring", () => editor.chain().focus().toggleItalic().run(), () => editor.isActive("italic")));
+      activeChecks.push(addBtn(gFont, "U", "Garis Bawah", () => editor.chain().focus().toggleUnderline().run(), () => editor.isActive("underline")));
+      activeChecks.push(addBtn(gFont, "S", "Coret", () => editor.chain().focus().toggleStrike().run(), () => editor.isActive("strike")));
+
+      const textColor = document.createElement("input");
+      textColor.type = "color";
+      textColor.value = "#0f172a";
+      textColor.title = "Warna Teks";
+      textColor.className = "rte-color-input";
+      textColor.addEventListener("input", () => {
+        editor.chain().focus().setColor(textColor.value).run();
+        syncToolbarState();
+      });
+      gFont.appendChild(textColor);
+
+      const hlColor = document.createElement("input");
+      hlColor.type = "color";
+      hlColor.value = "#fef08a";
+      hlColor.title = "Highlight Teks";
+      hlColor.className = "rte-color-input";
+      hlColor.addEventListener("input", () => {
+        editor.chain().focus().toggleHighlight({ color: hlColor.value }).run();
+        syncToolbarState();
+      });
+      gFont.appendChild(hlColor);
+
+      const gPara = createRibbonGroup("Paragraf");
+      activeChecks.push(addBtn(gPara, "Kiri", "Rata Kiri", () => editor.chain().focus().setTextAlign("left").run(), () => editor.isActive({ textAlign: "left" })));
+      activeChecks.push(addBtn(gPara, "Tengah", "Rata Tengah", () => editor.chain().focus().setTextAlign("center").run(), () => editor.isActive({ textAlign: "center" })));
+      activeChecks.push(addBtn(gPara, "Kanan", "Rata Kanan", () => editor.chain().focus().setTextAlign("right").run(), () => editor.isActive({ textAlign: "right" })));
+      activeChecks.push(addBtn(gPara, "Justify", "Rata Kiri-Kanan", () => editor.chain().focus().setTextAlign("justify").run(), () => editor.isActive({ textAlign: "justify" })));
+
+      const spacingSelect = document.createElement("select");
+      spacingSelect.title = "Spasi Baris (1.0 - 3.0)";
+      LINE_SPACING_PRESETS.forEach((sp) => {
+        const opt = document.createElement("option");
+        opt.value = sp;
+        opt.textContent = `Spasi ${sp}`;
+        spacingSelect.appendChild(opt);
+      });
+      spacingSelect.value = api.getLineSpacing() || "1.5";
+      spacingSelect.addEventListener("change", () => {
+        api.setLineHeight(spacingSelect.value);
+      });
+      gPara.appendChild(spacingSelect);
+
+      const gList = createRibbonGroup("Daftar & Tabel");
+      const bulletSelect = document.createElement("select");
+      bulletSelect.title = "Variasi Bullet List";
+      BULLET_STYLES.forEach((b) => {
+        const opt = document.createElement("option");
+        opt.value = b.value;
+        opt.textContent = b.label;
+        bulletSelect.appendChild(opt);
+      });
+      bulletSelect.addEventListener("change", () => {
+        api.applyBulletStyle(bulletSelect.value);
+        syncToolbarState();
+      });
+      gList.appendChild(bulletSelect);
+      activeChecks.push(addBtn(gList, "Bullet", "Toggle Bullet List", () => api.applyBulletStyle(bulletSelect.value), () => editor.isActive("bulletList")));
+
+      const numberSelect = document.createElement("select");
+      numberSelect.title = "Variasi Numbered List";
+      NUMBER_STYLES.forEach((n) => {
+        const opt = document.createElement("option");
+        opt.value = n.value;
+        opt.textContent = n.label;
+        numberSelect.appendChild(opt);
+      });
+      numberSelect.addEventListener("change", () => {
+        api.applyNumberStyle(numberSelect.value);
+        syncToolbarState();
+      });
+      gList.appendChild(numberSelect);
+      activeChecks.push(addBtn(gList, "Number", "Toggle Numbered List", () => api.applyNumberStyle(numberSelect.value), () => editor.isActive("orderedList")));
+
+      addBtn(gList, "Tabel", "Sisip Tabel 3x3", () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run());
+      addBtn(gList, "Tanpa Garis", "Toggle Borderless Tabel", () => api.toggleTableBorderless());
+      addBtn(gList, "Clear", "Hapus Format Inline", () => editor.chain().focus().unsetAllMarks().clearNodes().run());
+
+      const syncToolbarState = () => {
+        activeChecks.forEach(({ btn, isActiveFn }) => {
           if (!isActiveFn) return;
           btn.classList.toggle("is-active", Boolean(isActiveFn()));
         });
+
+        const stateInfo = api.getSelectionTypography();
+        if (stateInfo.fontMixed) {
+          fontSelect.value = "__MIXED__";
+        } else if (stateInfo.fontFamily) {
+          const matched = FONT_FAMILY_OPTIONS.find((f) => f.value.toLowerCase() === stateInfo.fontFamily.toLowerCase());
+          if (matched) {
+            fontSelect.value = matched.value;
+          } else {
+            fontSelect.value = FONT_FAMILY_OPTIONS[0].value;
+          }
+        }
+
+        if (stateInfo.sizeMixed) {
+          sizeSelect.value = "";
+          sizeInput.placeholder = "Mix";
+        } else if (stateInfo.fontSizePt) {
+          const ptStr = String(stateInfo.fontSizePt);
+          sizeInput.value = ptStr;
+          sizeSelect.value = FONT_SIZE_PRESETS.includes(Number(stateInfo.fontSizePt)) ? ptStr : "";
+        }
+
+        if (stateInfo.color) textColor.value = stateInfo.color;
+        spacingSelect.value = api.getLineSpacing() || "1.5";
+        if (stateInfo.bulletStyle) bulletSelect.value = stateInfo.bulletStyle;
+        if (stateInfo.numberStyle) numberSelect.value = stateInfo.numberStyle;
+
+        window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
       };
 
-      editor.on("selectionUpdate", syncActive);
-      editor.on("transaction", syncActive);
-      syncActive();
+      editor.on("selectionUpdate", syncToolbarState);
+      editor.on("transaction", syncToolbarState);
+      syncToolbarState();
     }
 
     let resolveReady;
@@ -702,15 +1021,29 @@
           element.removeAttribute("data-tiptap-fallback");
         }
 
+        let currentLineSpacing = String(lineSpacing || "1.5");
+
         const editor = new Editor({
           element,
           content: initialHtml || "<p></p>",
           extensions: [
-            StarterKit.configure({ paragraph: false }),
+            StarterKit.configure({
+              paragraph: false,
+              heading: false,
+              bulletList: false,
+              orderedList: false
+            }),
             ParagraphWithStyle,
+            HeadingWithStyle,
+            BulletListStyled,
+            OrderedListStyled,
             Underline,
+            Strike,
+            FontSizeMark,
+            Color,
+            Highlight.configure({ multicolor: true }),
             TextAlign.configure({ types: ["heading", "paragraph"] }),
-            Table.configure({ resizable: true }),
+            TableWithBorderless.configure({ resizable: true }),
             TableRow,
             TableHeader,
             TableCell
@@ -721,31 +1054,132 @@
         });
 
         const page = document.getElementById("rtePage");
-        if (page && lineSpacing) {
-          page.style.setProperty("--rte-line-height", String(lineSpacing));
+        if (page) {
+          page.style.setProperty("--rte-line-height", currentLineSpacing);
         }
 
-        renderBasicToolbar(toolbarElement, editor);
+        const getActiveBlockInfo = () => {
+          const { state } = editor;
+          const { $from } = state.selection;
+          for (let d = $from.depth; d >= 1; d--) {
+            const node = $from.node(d);
+            if (node && (node.type.name === "paragraph" || node.type.name === "heading")) {
+              return { node, pos: $from.before(d) };
+            }
+          }
+          return null;
+        };
+
+        const api = {
+          getLineSpacing: () => currentLineSpacing,
+          setFontFamily: (fontCss) => {
+            editor.chain().focus().setMark("textStyle", { fontFamily: fontCss }).run();
+          },
+          setFontSizePt: (pt) => {
+            editor.chain().focus().setMark("textStyle", { fontSize: `${pt}pt` }).run();
+          },
+          getSelectionTypography: () => {
+            const { state } = editor;
+            const { from, to, empty } = state.selection;
+            const fonts = new Set();
+            const sizes = new Set();
+            let color = "";
+
+            if (empty) {
+              const marks = state.storedMarks || state.selection.$from.marks();
+              const ts = marks.find((m) => m.type.name === "textStyle");
+              if (ts?.attrs?.fontFamily) fonts.add(String(ts.attrs.fontFamily));
+              if (ts?.attrs?.fontSize) sizes.add(String(ts.attrs.fontSize).replace(/pt$/i, ""));
+              if (ts?.attrs?.color) color = String(ts.attrs.color);
+            } else {
+              state.doc.nodesBetween(from, to, (node) => {
+                if (!node.isInline) return;
+                const ts = node.marks.find((m) => m.type.name === "textStyle");
+                if (ts) {
+                  if (ts.attrs?.fontFamily) fonts.add(String(ts.attrs.fontFamily));
+                  if (ts.attrs?.fontSize) sizes.add(String(ts.attrs.fontSize).replace(/pt$/i, ""));
+                  if (ts.attrs?.color && !color) color = String(ts.attrs.color);
+                }
+              });
+            }
+
+            const fontArr = Array.from(fonts);
+            const sizeArr = Array.from(sizes);
+            const bulletStyle = editor.getAttributes("bulletList")?.["data-list-style"] || "disc";
+            const numberStyle = editor.getAttributes("orderedList")?.["data-list-style"] || "decimal";
+
+            return {
+              fontFamily: fontArr.length === 1 ? fontArr[0] : "",
+              fontMixed: fontArr.length > 1,
+              fontSizePt: sizeArr.length === 1 ? sizeArr[0] : "",
+              sizeMixed: sizeArr.length > 1,
+              color,
+              bulletStyle,
+              numberStyle
+            };
+          },
+          applyBulletStyle: (styleKey) => {
+            if (!editor.isActive("bulletList")) {
+              editor.chain().focus().toggleBulletList().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
+            } else {
+              editor.chain().focus().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
+            }
+          },
+          applyNumberStyle: (styleKey) => {
+            if (!editor.isActive("orderedList")) {
+              editor.chain().focus().toggleOrderedList().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
+            } else {
+              editor.chain().focus().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
+            }
+          },
+          toggleTableBorderless: () => {
+            const current = String(editor.getAttributes("table")?.["data-borderless"] || "false");
+            const next = current === "true" ? "false" : "true";
+            editor.chain().focus().updateAttributes("table", { "data-borderless": next }).run();
+          },
+          getSelectionIndentMetrics: () => {
+            const info = getActiveBlockInfo();
+            if (!info) return { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0 };
+            return parseIndentMetrics(info.node.attrs?.style || "");
+          },
+          setRulerIndent: ({ leftMm = 0, firstLineMm = 0, hangingMm = 0 }) => {
+            const info = getActiveBlockInfo();
+            if (!info) return;
+            const cleanLeft = Math.max(0, Number(leftMm) || 0);
+            const cleanFirst = Math.max(0, Number(firstLineMm) || 0);
+            const cleanHang = Math.max(0, Number(hangingMm) || 0);
+            const textIndentMm = cleanHang > 0
+              ? -cleanHang
+              : (cleanFirst - cleanLeft);
+            const nextStyle = buildStyleWithIndent(info.node.attrs?.style || "", {
+              marginLeftMm: cleanLeft,
+              textIndentMm
+            });
+            const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
+              ...info.node.attrs,
+              style: nextStyle
+            });
+            editor.view.dispatch(tr);
+          }
+        };
+
+        renderRibbonToolbar(toolbarElement, editor, api);
 
         return {
           getHtml: () => editor.getHTML(),
           setHtml: (html) => editor.commands.setContent(html || "<p></p>", false),
           setLineHeight: (spacing) => {
+            currentLineSpacing = String(spacing || "1.5");
             const targetPage = document.getElementById("rtePage");
-            if (targetPage) targetPage.style.setProperty("--rte-line-height", String(spacing));
+            if (targetPage) targetPage.style.setProperty("--rte-line-height", currentLineSpacing);
           },
+          setRulerIndent: api.setRulerIndent,
+          getSelectionIndentMetrics: api.getSelectionIndentMetrics,
           indentByTab: ({ reverse = false, tabStopsMm = [], stepMm = 12.7 } = {}) => {
-            const { state, view } = editor;
-            const { $from } = state.selection;
-            const depth = $from.depth;
-            if (depth < 1) return;
-            const pos = $from.before(depth);
-            const node = state.doc.nodeAt(pos);
-            if (!node || !Object.prototype.hasOwnProperty.call(node.attrs || {}, "style")) return;
-
-            const currentStyle = String(node.attrs?.style || "");
-            const match = currentStyle.match(/margin-left:\s*([\d.]+)mm/i);
-            const currentMm = match ? parseFloat(match[1]) : 0;
+            const info = getActiveBlockInfo();
+            if (!info) return;
+            const metrics = parseIndentMetrics(info.node.attrs?.style || "");
+            const currentMm = metrics.marginLeftMm;
             const sorted = tabStopsMm.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
 
             let nextMm = currentMm;
@@ -757,17 +1191,17 @@
               nextMm = prevStops.length ? prevStops[prevStops.length - 1] : Math.max(0, Math.round((currentMm - stepMm) * 10) / 10);
             }
 
-            const cleanedStyle = currentStyle.replace(/margin-left:\s*[^;]+;?/gi, "").trim();
-            const nextStyle = nextMm > 0
-              ? `${cleanedStyle}${cleanedStyle ? "; " : ""}margin-left: ${nextMm}mm`
-              : cleanedStyle;
-
-            const tr = state.tr.setNodeMarkup(pos, undefined, {
-              ...node.attrs,
-              style: nextStyle || null
+            const nextStyle = buildStyleWithIndent(info.node.attrs?.style || "", {
+              marginLeftMm: nextMm,
+              textIndentMm: metrics.textIndentMm
             });
-            view.dispatch(tr);
+            const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
+              ...info.node.attrs,
+              style: nextStyle
+            });
+            editor.view.dispatch(tr);
             editor.commands.focus();
+            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
           },
           destroy: () => editor.destroy()
         };
