@@ -399,10 +399,7 @@
         }
         return;
       }
-      const el = getBodyEditorEl();
-      if (el && el.innerHTML !== cleanHtml) {
-        el.innerHTML = cleanHtml;
-      }
+      // Jangan tulis innerHTML mentah ke #editorBodyInput sebelum Tiptap mount
     } finally {
       isApplyingEditorData = false;
     }
@@ -838,6 +835,12 @@
   async function initTiptapEditor() {
     const target = getBodyEditorEl();
     if (!target) return;
+
+    if (!window.PortalTiptapEditor && window.PortalTiptapEditorReady) {
+      await withTimeout(window.PortalTiptapEditorReady, 3500).catch(function () {});
+    }
+
+    target.innerHTML = "";
 
     const toolbarHost = document.getElementById("rteToolbarHost");
     const factory = window.PortalTiptapEditor && typeof window.PortalTiptapEditor.mount === "function"
