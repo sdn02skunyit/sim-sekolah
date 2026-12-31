@@ -287,10 +287,26 @@
   }
 
   function setStatus(msg, isError) {
-    const el = document.getElementById("editorStatusMsg") || document.getElementById("editorStatusBox");
+    const el = document.getElementById("editorStatusBox") || document.getElementById("editorStatusMsg");
     if (!el) return;
     el.textContent = msg;
     el.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function getFieldEl(primaryId, fallbackId) {
+    return document.getElementById(primaryId) || (fallbackId ? document.getElementById(fallbackId) : null);
+  }
+
+  function getSaveButton() {
+    return document.getElementById("btnSaveDraftNow") || document.getElementById("btnSaveDraft");
+  }
+
+  function getOpenDocsButton() {
+    return document.getElementById("btnOpenGoogleDocs") || document.getElementById("btnOpenInGoogleDocs");
+  }
+
+  function getFinalizeButton() {
+    return document.getElementById("btnFinalizeSurat") || document.getElementById("btnFinalkanSurat");
   }
 
   function renderSaveMeta() {
@@ -324,7 +340,7 @@
 
   function getAutosaveKey() {
     const id = String((currentDoc && currentDoc.idSurat) || "").trim();
-    const no = String(getFieldEl("editorNoSurat", "metaNoSurat")?.value || "").trim();
+    const no = String(getFieldEl("metaNoSurat", "editorNoSurat")?.value || "").trim();
     return AUTOSAVE_PREFIX + (id || no || "default");
   }
 
@@ -360,7 +376,7 @@
   }
 
   function getBodyEditorEl() {
-    return document.getElementById("suratBodyEditor") || document.getElementById("editorBodyInput");
+    return document.getElementById("editorBodyInput") || document.getElementById("suratBodyEditor");
   }
 
   function htmlToPlainText(html) {
@@ -399,6 +415,11 @@
       if (editorAdapter && typeof editorAdapter.setHtml === "function") {
         if (String(editorAdapter.getHtml() || "") !== cleanHtml) {
           editorAdapter.setHtml(cleanHtml);
+        }
+      } else {
+        const el = getBodyEditorEl();
+        if (el && el.isContentEditable && el.innerHTML !== cleanHtml) {
+          el.innerHTML = cleanHtml;
         }
       }
     } finally {
@@ -1011,7 +1032,7 @@
     if (!target) return;
 
     if (!window.PortalTiptapEditor && window.PortalTiptapEditorReady) {
-      await withTimeout(window.PortalTiptapEditorReady, 3500).catch(function () {});
+      await withTimeout(window.PortalTiptapEditorReady, 4500).catch(function () {});
     }
 
     target.innerHTML = "";
@@ -1026,7 +1047,7 @@
         editorAdapter = await factory({
           element: target,
           toolbarElement: toolbarHost,
-          initialHtml: pendingEditorHtml || "",
+          initialHtml: pendingEditorHtml || "<p></p>",
           lineSpacing: activeLineSpacing || "1.5",
           onUpdate: function () {
             updateBodyCounter();
@@ -1318,12 +1339,8 @@
     });
   }
 
-  function getFieldEl(primaryId, fallbackId) {
-    return document.getElementById(primaryId) || (fallbackId ? document.getElementById(fallbackId) : null);
-  }
-
   function syncEditorPrefix() {
-    const jenis = normalizeJenisSurat(getFieldEl("editorJenisSurat", "metaJenisSurat")?.value);
+    const jenis = normalizeJenisSurat(getFieldEl("metaJenisSurat", "editorJenisSurat")?.value);
     const prefix = getDefaultPrefixByJenis(jenis);
     const hidden = document.getElementById("editorPrefixFile");
     const badge = document.getElementById("editorPrefixReadonly");
@@ -1333,25 +1350,25 @@
   }
 
   function syncEditorJudulVisibility() {
-    const jenis = normalizeJenisSurat(getFieldEl("editorJenisSurat", "metaJenisSurat")?.value);
-    const format = normalizeFormatTemplate(getFieldEl("editorFormatTemplate", "metaFormatTemplate")?.value);
+    const jenis = normalizeJenisSurat(getFieldEl("metaJenisSurat", "editorJenisSurat")?.value);
+    const format = normalizeFormatTemplate(getFieldEl("metaFormatTemplate", "editorFormatTemplate")?.value);
     const showJudul = format === "JUDUL_TENGAH" || jenis === "Surat Keputusan";
     const fieldJudul = document.getElementById("editorFieldJudulSurat");
-    const inputJudul = getFieldEl("editorJudulSurat", "metaJudulSurat");
+    const inputJudul = getFieldEl("metaJudulSurat", "editorJudulSurat");
     if (fieldJudul) fieldJudul.classList.toggle("hidden", !showJudul);
     if (inputJudul && !showJudul) inputJudul.value = "";
   }
 
   function syncEditorTugasVisibility() {
-    const jenis = normalizeJenisSurat(getFieldEl("editorJenisSurat", "metaJenisSurat")?.value);
+    const jenis = normalizeJenisSurat(getFieldEl("metaJenisSurat", "editorJenisSurat")?.value);
     const isTugas = jenis === "Surat Tugas";
-    const group = document.getElementById("editorTugasFields") || document.getElementById("metaTugasGroup");
+    const group = document.getElementById("metaTugasGroup") || document.getElementById("editorTugasFields");
     if (group) group.classList.toggle("hidden", !isTugas);
     [
-      ["editorTanggalBerangkat", "metaTglBerangkat"],
-      ["editorTanggalKembali", "metaTglKembali"],
-      ["editorLokasiTugas", "metaLokasiTugas"],
-      ["editorYangDitugaskan", "metaYangDitugaskan"]
+      ["metaTglBerangkat", "editorTanggalBerangkat"],
+      ["metaTglKembali", "editorTanggalKembali"],
+      ["metaLokasiTugas", "editorLokasiTugas"],
+      ["metaYangDitugaskan", "editorYangDitugaskan"]
     ].forEach(function (pair) {
       const el = getFieldEl(pair[0], pair[1]);
       if (el) el.disabled = !isTugas;
@@ -1370,7 +1387,7 @@
       currentDoc.statusDoc = fileId ? "OK" : "Pending";
     }
 
-    const openBtn = document.getElementById("btnOpenInGoogleDocs") || document.getElementById("btnOpenGoogleDocs");
+    const openBtn = getOpenDocsButton();
     if (openBtn) {
       if (docsUrl) {
         openBtn.href = docsUrl;
@@ -1391,7 +1408,7 @@
         : (fileId ? "Sinkron Ulang Docs" : "Buat / Sinkron Docs");
     }
 
-    const finalBtn = document.getElementById("btnFinalizeSurat") || document.getElementById("btnFinalkanSurat");
+    const finalBtn = getFinalizeButton();
     if (finalBtn) {
       finalBtn.disabled = isFinalizing || isSyncingDoc;
       finalBtn.textContent = isFinalizing ? "MEMFINALKAN..." : "Finalkan";
@@ -1422,20 +1439,20 @@
   }
 
   function syncPaperPreview() {
-    const jenis = normalizeJenisSurat(getFieldEl("editorJenisSurat", "metaJenisSurat")?.value);
-    const format = normalizeFormatTemplate(getFieldEl("editorFormatTemplate", "metaFormatTemplate")?.value);
-    const nomor = String(getFieldEl("editorNoSurat", "metaNoSurat")?.value || "").trim() || "-";
-    const tanggal = formatDateId(getFieldEl("editorTanggalSurat", "metaTanggalSurat")?.value || "", { emptyText: "-" });
-    const tujuan = String(getFieldEl("editorTujuan", "metaTujuan")?.value || "").trim() || "-";
-    const perihal = String(getFieldEl("editorPerihal", "metaPerihal")?.value || "").trim() || "-";
-    const judul = String(getFieldEl("editorJudulSurat", "metaJudulSurat")?.value || "").trim() || jenis.toUpperCase();
-    const tempat = String(getFieldEl("editorTempatSurat", "metaTempatSurat")?.value || "").trim() || "Sungai Kunyit";
+    const jenis = normalizeJenisSurat(getFieldEl("metaJenisSurat", "editorJenisSurat")?.value);
+    const format = normalizeFormatTemplate(getFieldEl("metaFormatTemplate", "editorFormatTemplate")?.value);
+    const nomor = String(getFieldEl("metaNoSurat", "editorNoSurat")?.value || "").trim() || "-";
+    const tanggal = formatDateId(getFieldEl("metaTanggalSurat", "editorTanggalSurat")?.value || "", { emptyText: "-" });
+    const tujuan = String(getFieldEl("metaTujuan", "editorTujuan")?.value || "").trim() || "-";
+    const perihal = String(getFieldEl("metaPerihal", "editorPerihal")?.value || "").trim() || "-";
+    const judul = String(getFieldEl("metaJudulSurat", "editorJudulSurat")?.value || "").trim() || jenis.toUpperCase();
+    const tempat = String(getFieldEl("metaTempatSurat", "editorTempatSurat")?.value || "").trim() || "Sungai Kunyit";
     const kepsek = String(document.getElementById("metaKepsek")?.value || "").trim() || "_______________________";
     const nipKepsek = String(document.getElementById("metaNipKepsek")?.value || "").trim() || "-";
-    const tglBerangkat = formatDateId(getFieldEl("editorTanggalBerangkat", "metaTglBerangkat")?.value || "", { emptyText: "-" });
-    const tglKembali = formatDateId(getFieldEl("editorTanggalKembali", "metaTglKembali")?.value || "", { emptyText: "-" });
-    const lokasiTugas = String(getFieldEl("editorLokasiTugas", "metaLokasiTugas")?.value || "").trim() || "-";
-    const yangDitugaskan = String(getFieldEl("editorYangDitugaskan", "metaYangDitugaskan")?.value || "").trim() || "-";
+    const tglBerangkat = formatDateId(getFieldEl("metaTglBerangkat", "editorTanggalBerangkat")?.value || "", { emptyText: "-" });
+    const tglKembali = formatDateId(getFieldEl("metaTglKembali", "editorTanggalKembali")?.value || "", { emptyText: "-" });
+    const lokasiTugas = String(getFieldEl("metaLokasiTugas", "editorLokasiTugas")?.value || "").trim() || "-";
+    const yangDitugaskan = String(getFieldEl("metaYangDitugaskan", "editorYangDitugaskan")?.value || "").trim() || "-";
 
     const showJudul = format === "JUDUL_TENGAH" || jenis === "Surat Keputusan";
     document.getElementById("paperHeaderTengah")?.classList.toggle("hidden", !showJudul);
@@ -1501,21 +1518,21 @@
 
     isApplyingEditorData = true;
     try {
-      setVal("editorJenisSurat", "metaJenisSurat", jenis);
-      setVal("editorFormatTemplate", "metaFormatTemplate", format);
-      setVal("editorNoSurat", "metaNoSurat", String(currentDoc.noSuratResmi || currentDoc.No_Surat_Resmi || ""));
-      setVal("editorTanggalSurat", "metaTanggalSurat", String(currentDoc.tanggalSurat || currentDoc.Tanggal_Surat || "").slice(0, 10));
-      setVal("editorTujuan", "metaTujuan", String(currentDoc.tujuan || currentDoc.Tujuan_Atau_Asal || ""));
-      setVal("editorPerihal", "metaPerihal", String(currentDoc.perihal || currentDoc.Perihal || ""));
-      setVal("editorJudulSurat", "metaJudulSurat", String(currentDoc.judulSurat || currentDoc.Judul_Surat || ""));
-      setVal("editorTempatSurat", "metaTempatSurat", String(currentDoc.tempatSurat || "Sungai Kunyit"));
+      setVal("metaJenisSurat", "editorJenisSurat", jenis);
+      setVal("metaFormatTemplate", "editorFormatTemplate", format);
+      setVal("metaNoSurat", "editorNoSurat", String(currentDoc.noSuratResmi || currentDoc.No_Surat_Resmi || ""));
+      setVal("metaTanggalSurat", "editorTanggalSurat", String(currentDoc.tanggalSurat || currentDoc.Tanggal_Surat || "").slice(0, 10));
+      setVal("metaTujuan", "editorTujuan", String(currentDoc.tujuan || currentDoc.Tujuan_Atau_Asal || ""));
+      setVal("metaPerihal", "editorPerihal", String(currentDoc.perihal || currentDoc.Perihal || ""));
+      setVal("metaJudulSurat", "editorJudulSurat", String(currentDoc.judulSurat || currentDoc.Judul_Surat || ""));
+      setVal("metaTempatSurat", "editorTempatSurat", String(currentDoc.tempatSurat || "Sungai Kunyit"));
       setVal("metaKepsek", null, String(currentDoc.namaKepsek || currentDoc.Nama_Kepala_Sekolah || ""));
       setVal("metaNipKepsek", null, String(currentDoc.nipKepsek || currentDoc.NIP_Kepala_Sekolah || ""));
       setVal("editorStatusSurat", null, String(currentDoc.statusSurat || currentDoc.Status_Surat || "Draft"));
-      setVal("editorTanggalBerangkat", "metaTglBerangkat", String(currentDoc.tanggalBerangkat || currentDoc.Tanggal_Berangkat || "").slice(0, 10));
-      setVal("editorTanggalKembali", "metaTglKembali", String(currentDoc.tanggalKembali || currentDoc.Tanggal_Kembali || "").slice(0, 10));
-      setVal("editorLokasiTugas", "metaLokasiTugas", String(currentDoc.lokasiTugas || currentDoc.Lokasi_Tugas || ""));
-      setVal("editorYangDitugaskan", "metaYangDitugaskan", String(currentDoc.yangDitugaskan || currentDoc.Yang_Ditugaskan || ""));
+      setVal("metaTglBerangkat", "editorTanggalBerangkat", String(currentDoc.tanggalBerangkat || currentDoc.Tanggal_Berangkat || "").slice(0, 10));
+      setVal("metaTglKembali", "editorTanggalKembali", String(currentDoc.tanggalKembali || currentDoc.Tanggal_Kembali || "").slice(0, 10));
+      setVal("metaLokasiTugas", "editorLokasiTugas", String(currentDoc.lokasiTugas || currentDoc.Lokasi_Tugas || ""));
+      setVal("metaYangDitugaskan", "editorYangDitugaskan", String(currentDoc.yangDitugaskan || currentDoc.Yang_Ditugaskan || ""));
 
       renderSelectDropdown({
         selectId: "editorJenisSurat",
@@ -1584,10 +1601,10 @@
   function collectPayload(overrideStatus) {
     const user = getUser();
     const actor = user.namaLengkap || user.nama || user.username || "PTK";
-    const jenis = normalizeJenisSurat(getFieldEl("editorJenisSurat", "metaJenisSurat")?.value);
+    const jenis = normalizeJenisSurat(getFieldEl("metaJenisSurat", "editorJenisSurat")?.value);
     const fileId = String((currentDoc && currentDoc.fileId) || "").trim();
-    const perihal = String(getFieldEl("editorPerihal", "metaPerihal")?.value || "").trim();
-    const judulSurat = String(getFieldEl("editorJudulSurat", "metaJudulSurat")?.value || "").trim();
+    const perihal = String(getFieldEl("metaPerihal", "editorPerihal")?.value || "").trim();
+    const judulSurat = String(getFieldEl("metaJudulSurat", "editorJudulSurat")?.value || "").trim();
     const statusSurat = String(
       overrideStatus ||
       document.getElementById("editorStatusSurat")?.value ||
@@ -1600,22 +1617,22 @@
       fileId: fileId,
       fileUrl: fileId ? buildGoogleDocsUrl(fileId) : "",
       jenisSurat: jenis,
-      formatTemplate: normalizeFormatTemplate(getFieldEl("editorFormatTemplate", "metaFormatTemplate")?.value),
+      formatTemplate: normalizeFormatTemplate(getFieldEl("metaFormatTemplate", "editorFormatTemplate")?.value),
       prefixFile: syncEditorPrefix(),
-      noSuratResmi: String(getFieldEl("editorNoSurat", "metaNoSurat")?.value || "").trim(),
-      tanggalSurat: String(getFieldEl("editorTanggalSurat", "metaTanggalSurat")?.value || "").trim(),
-      tujuan: String(getFieldEl("editorTujuan", "metaTujuan")?.value || "").trim(),
+      noSuratResmi: String(getFieldEl("metaNoSurat", "editorNoSurat")?.value || "").trim(),
+      tanggalSurat: String(getFieldEl("metaTanggalSurat", "editorTanggalSurat")?.value || "").trim(),
+      tujuan: String(getFieldEl("metaTujuan", "editorTujuan")?.value || "").trim(),
       perihal: perihal,
       judulSurat: judulSurat,
       capsTokens: extractCapsTokens(perihal || judulSurat),
-      tempatSurat: String(getFieldEl("editorTempatSurat", "metaTempatSurat")?.value || "").trim(),
+      tempatSurat: String(getFieldEl("metaTempatSurat", "editorTempatSurat")?.value || "").trim(),
       namaKepsek: String(document.getElementById("metaKepsek")?.value || "").trim(),
       nipKepsek: String(document.getElementById("metaNipKepsek")?.value || "").trim(),
       statusSurat: statusSurat,
-      tanggalBerangkat: jenis === "Surat Tugas" ? String(getFieldEl("editorTanggalBerangkat", "metaTglBerangkat")?.value || "").trim() : "",
-      tanggalKembali: jenis === "Surat Tugas" ? String(getFieldEl("editorTanggalKembali", "metaTglKembali")?.value || "").trim() : "",
-      lokasiTugas: jenis === "Surat Tugas" ? String(getFieldEl("editorLokasiTugas", "metaLokasiTugas")?.value || "").trim() : "",
-      yangDitugaskan: jenis === "Surat Tugas" ? String(getFieldEl("editorYangDitugaskan", "metaYangDitugaskan")?.value || "").trim() : "",
+      tanggalBerangkat: jenis === "Surat Tugas" ? String(getFieldEl("metaTglBerangkat", "editorTanggalBerangkat")?.value || "").trim() : "",
+      tanggalKembali: jenis === "Surat Tugas" ? String(getFieldEl("metaTglKembali", "editorTanggalKembali")?.value || "").trim() : "",
+      lokasiTugas: jenis === "Surat Tugas" ? String(getFieldEl("metaLokasiTugas", "editorLokasiTugas")?.value || "").trim() : "",
+      yangDitugaskan: jenis === "Surat Tugas" ? String(getFieldEl("metaYangDitugaskan", "editorYangDitugaskan")?.value || "").trim() : "",
       bodyPlainText: getEditorBodyPlainText(),
       bodyHtml: getEditorBodyHtml(),
       Diubah_Oleh: actor
@@ -1631,7 +1648,7 @@
 
     if (autosaveTimer) clearTimeout(autosaveTimer);
     const payload = collectPayload(overrideStatus);
-    const btnSave = document.getElementById("btnSaveDraft") || document.getElementById("btnSaveDraftNow");
+    const btnSave = getSaveButton();
     if (btnSave) btnSave.disabled = true;
     try {
       const res = await callApi("simpanDrafSurat", token, { data: payload });
@@ -1807,8 +1824,8 @@
   }
 
   function bindEditorEvents() {
-    bindFlexiblePihakCombobox("editorTujuan", ["INSTANSI", "PEGAWAI", "TOKOH", "UMUM"]);
-    bindFlexiblePihakCombobox("editorYangDitugaskan", ["PEGAWAI"]);
+    bindFlexiblePihakCombobox("metaTujuan", ["INSTANSI", "PEGAWAI", "TOKOH", "UMUM"]);
+    bindFlexiblePihakCombobox("metaYangDitugaskan", ["PEGAWAI"]);
 
     renderSelectDropdown({
       selectId: "editorJenisSurat",
@@ -1850,31 +1867,31 @@
       syncPaperPreview();
       markDirty();
     };
-    document.getElementById("editorJenisSurat")?.addEventListener("change", onJenisChange);
     document.getElementById("metaJenisSurat")?.addEventListener("change", onJenisChange);
+    document.getElementById("editorJenisSurat")?.addEventListener("change", onJenisChange);
 
     const onFormatChange = function () {
       syncEditorJudulVisibility();
       syncPaperPreview();
       markDirty();
     };
-    document.getElementById("editorFormatTemplate")?.addEventListener("change", onFormatChange);
     document.getElementById("metaFormatTemplate")?.addEventListener("change", onFormatChange);
+    document.getElementById("editorFormatTemplate")?.addEventListener("change", onFormatChange);
 
     [
-      ["editorNoSurat", "metaNoSurat"],
-      ["editorTanggalSurat", "metaTanggalSurat"],
-      ["editorTujuan", "metaTujuan"],
-      ["editorPerihal", "metaPerihal"],
-      ["editorJudulSurat", "metaJudulSurat"],
-      ["editorTempatSurat", "metaTempatSurat"],
+      ["metaNoSurat", "editorNoSurat"],
+      ["metaTanggalSurat", "editorTanggalSurat"],
+      ["metaTujuan", "editorTujuan"],
+      ["metaPerihal", "editorPerihal"],
+      ["metaJudulSurat", "editorJudulSurat"],
+      ["metaTempatSurat", "editorTempatSurat"],
       ["metaKepsek", null],
       ["metaNipKepsek", null],
       ["editorStatusSurat", null],
-      ["editorTanggalBerangkat", "metaTglBerangkat"],
-      ["editorTanggalKembali", "metaTglKembali"],
-      ["editorLokasiTugas", "metaLokasiTugas"],
-      ["editorYangDitugaskan", "metaYangDitugaskan"]
+      ["metaTglBerangkat", "editorTanggalBerangkat"],
+      ["metaTglKembali", "editorTanggalKembali"],
+      ["metaLokasiTugas", "editorLokasiTugas"],
+      ["metaYangDitugaskan", "editorYangDitugaskan"]
     ].forEach(function (pair) {
       const el = getFieldEl(pair[0], pair[1]);
       if (!el) return;
@@ -1893,8 +1910,7 @@
       persistLocalAutosave();
     });
 
-    const saveBtn = document.getElementById("btnSaveDraft") || document.getElementById("btnSaveDraftNow");
-    saveBtn?.addEventListener("click", function () {
+    getSaveButton()?.addEventListener("click", function () {
       saveDraft({ silent: false });
     });
 
@@ -1904,11 +1920,10 @@
       if (synced && synced.fileId) setStatus("Google Docs tersinkronisasi.", false);
     });
 
-    const finalBtn = document.getElementById("btnFinalizeSurat") || document.getElementById("btnFinalkanSurat");
-    finalBtn?.addEventListener("click", finalkanSurat);
+    getFinalizeButton()?.addEventListener("click", finalkanSurat);
 
     document.getElementById("btnCopyNoSurat")?.addEventListener("click", function () {
-      const no = document.getElementById("docNoSurat")?.textContent || getFieldEl("editorNoSurat", "metaNoSurat")?.value || "";
+      const no = document.getElementById("docNoSurat")?.textContent || getFieldEl("metaNoSurat", "editorNoSurat")?.value || "";
       copyToClipboard(no, "Nomor surat");
     });
 
@@ -1917,7 +1932,7 @@
       copyToClipboard(namaFile, "Nama file");
     });
 
-    const openBtn = document.getElementById("btnOpenInGoogleDocs") || document.getElementById("btnOpenGoogleDocs");
+    const openBtn = getOpenDocsButton();
     openBtn?.addEventListener("click", function (e) {
       const existingId = String((currentDoc && currentDoc.fileId) || "").trim();
       if (existingId) return;
