@@ -713,6 +713,22 @@
       return parts.length ? parts.join("; ") : null;
     }
 
+    function getStyleBackgroundColor(styleStr) {
+      const m = String(styleStr || "").match(/background-color:\s*([^;]+)/i);
+      return m ? m[1].trim() : "";
+    }
+
+    function buildStyleWithBackgroundColor(currentStyle, hex) {
+      const cleaned = String(currentStyle || "")
+        .replace(/background-color:\s*[^;]+;?/gi, "")
+        .trim()
+        .replace(/;+$/, "");
+      const parts = [];
+      if (cleaned) parts.push(cleaned);
+      if (hex) parts.push(`background-color: ${hex}`);
+      return parts.length ? parts.join("; ") : null;
+    }
+
     function createRibbonGroup(title) {
       const group = document.createElement("div");
       group.className = "rte-ribbon-group";
@@ -1394,6 +1410,13 @@
             if (onUpdate) onUpdate();
           };
 
+          const getFallbackBlock = () => {
+            const sel = window.getSelection();
+            let node = sel?.anchorNode || null;
+            if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+            return node && node.closest ? node.closest("td, th, p, h1, h2, h3, li, div") : null;
+          };
+
           const fallbackApi = {
             hasUnderline: true,
             hasSuperscript: true,
@@ -1421,9 +1444,10 @@
             setHighlight: (hex) => exec("hiliteColor", hex),
             unsetHighlight: () => exec("hiliteColor", "transparent"),
             setCellBackground: (hex) => {
-              const sel = window.getSelection();
-              const cell = sel?.anchorNode?.parentElement?.closest?.("td, th");
-              if (cell) cell.style.backgroundColor = hex || "";
+              const target = getFallbackBlock();
+              if (target && element.contains(target) && target !== element) {
+                target.style.backgroundColor = hex || "";
+              }
               if (onUpdate) onUpdate();
             },
             setAlign: (align) => {
@@ -1461,17 +1485,21 @@
             mergeCells: () => {},
             splitCell: () => {},
             deleteTable: () => {},
-            getSelectionTypography: () => ({
-              fontFamily: page?.style.fontFamily || "",
-              fontMixed: false,
-              fontSizePt: "",
-              sizeMixed: false,
-              color: "#0f172a",
-              highlightColor: "",
-              cellBg: "",
-              bulletStyle: "disc",
-              numberStyle: "decimal"
-            }),
+            getSelectionTypography: () => {
+              const target = getFallbackBlock();
+              const bg = target && element.contains(target) ? (target.style.backgroundColor || "") : "";
+              return {
+                fontFamily: page?.style.fontFamily || "",
+                fontMixed: false,
+                fontSizePt: "",
+                sizeMixed: false,
+                color: "#0f172a",
+                highlightColor: "",
+                cellBg: bg,
+                bulletStyle: "disc",
+                numberStyle: "decimal"
+              };
+            },
             getSelectionIndentMetrics: () => ({ marginLeftMm: 0, firstLineMm: 0, hangingMm: 0 })
           };
 
@@ -1684,11 +1712,22 @@
           setHighlight: (hex) => Highlight && editor.chain().focus().setHighlight({ color: hex }).run(),
           unsetHighlight: () => Highlight && editor.chain().focus().unsetHighlight().run(),
           setCellBackground: (hex) => {
-            if (!hasTable) return;
-            const val = hex || null;
-            editor.chain().focus()
-              .setCellAttribute("backgroundColor", val)
-              .run();
+            const cleanHex = String(hex || "").trim();
+            if (hasTable && safeRun(() => editor.isActive("table"), false)) {
+              editor.chain().focus()
+                .setCellAttribute("backgroundColor", cleanHex || null)
+                .run();
+              return;
+            }
+            const info = safeRun(() => getActiveBlockInfo(), null);
+            if (!info) return;
+            const nextStyle = buildStyleWithBackgroundColor(info.node.attrs?.style || "", cleanHex);
+            const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
+              ...info.node.attrs,
+              style: nextStyle
+            });
+            editor.view.dispatch(tr);
+            editor.commands.focus();
           },
           setAlign: (align) => TextAlign && editor.chain().focus().setTextAlign(align).run(),
           setLineHeight: (spacing) => {
@@ -1754,7 +1793,12 @@
             const sizeArr = Array.from(sizes);
             const bulletStyle = safeRun(() => editor.getAttributes("bulletList")?.["data-list-style"], "disc") || "disc";
             const numberStyle = safeRun(() => editor.getAttributes("orderedList")?.["data-list-style"], "decimal") || "decimal";
-            const cellBg = safeRun(() => editor.getAttributes("tableCell")?.backgroundColor || editor.getAttributes("tableHeader")?.backgroundColor || "", "");
+            const inTable = hasTable && safeRun(() => editor.isActive("table"), false);
+            const activeBlock = safeRun(() => getActiveBlockInfo(), null);
+            const blockBg = activeBlock ? getStyleBackgroundColor(activeBlock.node.attrs?.style || "") : "";
+            const cellBg = inTable
+              ? safeRun(() => editor.getAttributes("tableCell")?.backgroundColor || editor.getAttributes("tableHeader")?.backgroundColor || "", "")
+              : blockBg;
 
             return {
               fontFamily: fontArr.length === 1 ? fontArr[0] : "",
