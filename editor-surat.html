@@ -752,9 +752,12 @@
     }
 
     async function loadTiptapModules() {
-      const safeImport = async (spec) => {
+      const safeImport = async (spec, timeoutMs = 4500) => {
         try {
-          return await import(spec);
+          return await Promise.race([
+            import(spec),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), timeoutMs))
+          ]);
         } catch (err) {
           console.warn("[Tiptap] gagal memuat:", spec, err);
           return null;
@@ -1050,9 +1053,11 @@
         }
 
         let currentLineSpacing = String(lineSpacing || "1.5");
+        renderFallbackToolbar(toolbarElement, element, onUpdate);
+
         const mods = await loadTiptapModules();
 
-        if (!mods) {
+        const mountFallback = () => {
           element.setAttribute("contenteditable", "true");
           element.innerHTML = initialHtml || "<p></p>";
           element.addEventListener("input", () => onUpdate && onUpdate());
@@ -1067,6 +1072,10 @@
             },
             destroy: () => {}
           };
+        };
+
+        if (!mods) {
+          return mountFallback();
         }
 
         const {
@@ -1093,7 +1102,8 @@
             paragraph: Paragraph ? false : undefined,
             heading: Heading ? false : undefined,
             bulletList: BulletList ? false : undefined,
-            orderedList: OrderedList ? false : undefined
+            orderedList: OrderedList ? false : undefined,
+            strike: Strike ? false : undefined
           })
         ];
 
@@ -1203,14 +1213,20 @@
           );
         }
 
-        const editor = new Editor({
-          element,
-          content: initialHtml || "<p></p>",
-          extensions,
-          onUpdate: () => {
-            if (typeof onUpdate === "function") onUpdate();
-          }
-        });
+        let editor;
+        try {
+          editor = new Editor({
+            element,
+            content: initialHtml || "<p></p>",
+            extensions,
+            onUpdate: () => {
+              if (typeof onUpdate === "function") onUpdate();
+            }
+          });
+        } catch (err) {
+          console.warn("[Tiptap] gagal inisialisasi Editor, pakai fallback:", err);
+          return mountFallback();
+        }
 
         const page = document.getElementById("rtePage");
         if (page) {
@@ -1332,7 +1348,12 @@
           }
         };
 
-        renderRibbonToolbar(toolbarElement, editor, api);
+        try {
+          renderRibbonToolbar(toolbarElement, editor, api);
+        } catch (err) {
+          console.warn("[Tiptap] gagal render ribbon, pakai fallback:", err);
+          renderFallbackToolbar(toolbarElement, element, onUpdate);
+        }
 
         return {
           getHtml: () => editor.getHTML(),
