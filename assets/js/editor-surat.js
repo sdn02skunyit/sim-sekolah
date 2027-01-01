@@ -493,20 +493,30 @@
         stepMm: TAB_STEP_MM
       });
       if (handled) {
+        if (typeof editorAdapter.getSelectionIndentMetrics === "function") {
+          const metrics = editorAdapter.getSelectionIndentMetrics();
+          rulerIndentState = {
+            marginLeftMm: Number(metrics.marginLeftMm) || 0,
+            firstLineMm: Number(metrics.firstLineMm) || 0,
+            hangingMm: Number(metrics.hangingMm) || 0,
+            isListIndent: Boolean(metrics.isListIndent)
+          };
+          if (typeof rulerRenderFn === "function") rulerRenderFn();
+        }
         syncPageBreakGuides();
         markDirty();
       }
-      return;
+      return handled;
     }
 
     const sel = window.getSelection();
     const editorEl = getBodyEditorEl();
-    if (!sel || !sel.rangeCount || !editorEl) return;
+    if (!sel || !sel.rangeCount || !editorEl) return false;
 
     let block = sel.anchorNode;
     if (block && block.nodeType === Node.TEXT_NODE) block = block.parentElement;
     block = block && block.closest ? block.closest("p, h1, h2, h3, li, td, th, div") : null;
-    if (!block || !editorEl.contains(block) || block === editorEl) return;
+    if (!block || !editorEl.contains(block) || block === editorEl) return false;
 
     const sortedStops = tabStopsMm.slice();
     const nextMm = sortedStops.length ? sortedStops[0] : TAB_STEP_MM;
@@ -515,8 +525,6 @@
     span.setAttribute("data-tab-stop-mm", String(nextMm));
     span.style.display = "inline-block";
     span.style.width = nextMm + "mm";
-    span.style.whiteSpace = "pre";
-    span.textContent = "\u00A0";
 
     const range = sel.getRangeAt(0);
     range.deleteContents();
@@ -528,6 +536,7 @@
 
     syncPageBreakGuides();
     markDirty();
+    return true;
   }
 
   function bindTabKeyListeners() {
@@ -539,16 +548,10 @@
     const editorEl = getBodyEditorEl();
     if (!editorEl) return;
 
-    const isFallback = editorEl.dataset.tiptapFallback === "true";
     let lastBsAt = 0;
-
     const onKeydown = function (e) {
       if (e.key === "Tab" || e.keyCode === 9) {
-        if (!isFallback && editorAdapter && typeof editorAdapter.indentByTab === "function") {
-          // Pada mode Tiptap aktif, ProseMirror handleKeyDown menangani Tab;
-          // jaring pengaman hanya aktif jika defaultPrevented belum terpasang.
-          if (e.defaultPrevented) return;
-        }
+        if (e.defaultPrevented) return;
         e.preventDefault();
         e.stopPropagation();
         insertTabIndentation(Boolean(e.shiftKey));
@@ -581,9 +584,9 @@
       }
     };
 
-    editorEl.addEventListener("keydown", onKeydown, false);
+    editorEl.addEventListener("keydown", onKeydown, true);
     tabKeyCleanup = function () {
-      editorEl.removeEventListener("keydown", onKeydown, false);
+      editorEl.removeEventListener("keydown", onKeydown, true);
     };
   }
 
@@ -693,7 +696,7 @@
       ruler = document.createElement("div");
       ruler.id = "rteTabRuler";
       ruler.className = "rte-tab-ruler";
-      ruler.setAttribute("title", "Ruler MS Word: drag 3 handle indent (snap 0,25 cm, Alt+drag bebas) & Left Tab Stop");
+      ruler.setAttribute("title", "Ruler MS Word: drag 3 handle indent (snap 0,25 cm, Alt+drag bebas) & Left Tab Stop (titik lompat Tab)");
     }
 
     if (paperBar) {
@@ -933,7 +936,7 @@
         }
       );
 
-      // Left Tab stop murni sebagai titik lompat Tab — tidak menyentuh handle indent utama
+      // Marker Left Tab Stop: murni titik lompat Tab (tidak menggeser handle indent utama)
       tabStopsMm.forEach(function (mm) {
         const marker = document.createElement("button");
         marker.type = "button";
@@ -1028,6 +1031,7 @@
         if (!exists) {
           setTabStopsList(tabStopsMm.concat(mm));
         }
+        // Hanya render ulang marker Left Tab; jangan ubah rulerIndentState
         renderMarkers();
         persistLocalAutosave();
       });
