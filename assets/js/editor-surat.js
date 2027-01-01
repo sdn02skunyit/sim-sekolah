@@ -476,16 +476,6 @@
         tabStopsMm: tabStopsMm.slice(),
         stepMm: TAB_STEP_MM
       });
-      if (typeof editorAdapter.getSelectionIndentMetrics === "function") {
-        const metrics = editorAdapter.getSelectionIndentMetrics();
-        rulerIndentState = {
-          marginLeftMm: Number(metrics.marginLeftMm) || 0,
-          firstLineMm: Number(metrics.firstLineMm) || 0,
-          hangingMm: Number(metrics.hangingMm) || 0,
-          isListIndent: Boolean(metrics.isListIndent)
-        };
-        bindTabRuler();
-      }
       syncPageBreakGuides();
       markDirty();
       return;
@@ -541,7 +531,7 @@
         e.preventDefault();
         e.stopPropagation();
         const now = Date.now();
-        if (now - lastTabAt < 40) return;
+        if (now - lastTabAt < 25) return;
         lastTabAt = now;
         insertTabIndentation(Boolean(e.shiftKey));
         return;
