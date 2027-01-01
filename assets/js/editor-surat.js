@@ -12,6 +12,7 @@
     { value: "2.5", label: "Spasi 2,5" },
     { value: "3", label: "Spasi 3,0" }
   ];
+  const DEFAULT_FONT_FAMILY = "Times New Roman, Times, serif";
   const TAB_STEP_MM = 12.7;
   const RULER_SNAP_MM = 2.5;
   const MASTER_PIHAK_STORAGE_KEY = "portal_master_pihak_tujuan_v1";
@@ -34,11 +35,13 @@
   let autosaveTimer = null;
   let pageGuideObserver = null;
   let activeLineSpacing = "1.5";
+  let activeFontFamily = DEFAULT_FONT_FAMILY;
   let stickyRafId = null;
   let tableResizeCleanup = null;
   let tabKeyCleanup = null;
   let tabStopsMm = [];
   let rulerIndentState = { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0, isListIndent: false };
+  let rulerRenderFn = null;
   const comboPortalAnchors = new Map();
 
   function syncSharedTabStops() {
@@ -365,7 +368,7 @@
         savedTime: formatNowTime(),
         doc: Object.assign({}, currentDoc || {}, payload),
         bodyHtml: getEditorBodyHtml(),
-        fontName: "Times New Roman, Times, serif",
+        fontName: activeFontFamily || DEFAULT_FONT_FAMILY,
         paperSize: document.getElementById("rtePaperSize")?.value || "A4",
         lineSpacing: activeLineSpacing || "1.5",
         tabStopsMm: tabStopsMm.slice()
@@ -534,6 +537,12 @@
     const editorEl = getBodyEditorEl();
     if (!editorEl) return;
 
+    const isFallback = editorEl.dataset.tiptapFallback === "true";
+    if (!isFallback && editorAdapter && typeof editorAdapter.indentByTab === "function") {
+      // Pada mode Tiptap aktif, Tab/Shift+Tab dan Backspace ditangani oleh adapter agar tidak bentrok.
+      return;
+    }
+
     let lastBsAt = 0;
     const onKeydown = function (e) {
       if (e.key === "Tab" || e.keyCode === 9) {
@@ -560,7 +569,7 @@
                 hangingMm: Number(metrics.hangingMm) || 0,
                 isListIndent: Boolean(metrics.isListIndent)
               };
-              bindTabRuler();
+              if (typeof rulerRenderFn === "function") rulerRenderFn();
             }
             syncPageBreakGuides();
             markDirty();
@@ -586,6 +595,17 @@
     return guide;
   }
 
+  function getPaperWidthMm(page) {
+    const paper = String(
+      (page && page.getAttribute("data-paper")) ||
+      document.getElementById("rtePaperSize")?.value ||
+      "A4"
+    ).trim().toUpperCase();
+    if (paper === "F4" || paper === "FOLIO") return 215;
+    if (paper === "LETTER") return 216;
+    return 210;
+  }
+
   function computeRulerCalibration(ruler, page) {
     const rulerRect = ruler.getBoundingClientRect();
     const pageRect = page.getBoundingClientRect();
@@ -594,7 +614,7 @@
 
     const bodyLeft = editorRect && editorRect.width > 40 ? editorRect.left : (pageRect.left + 75.59);
     const bodyWidth = editorRect && editorRect.width > 40 ? editorRect.width : Math.max(120, pageRect.width - 151.18);
-    const contentWidthMm = Math.max(60, (parseFloat(page.style.width) || 210) - 40);
+    const contentWidthMm = Math.max(60, getPaperWidthMm(page) - 40);
 
     const trackLeftPx = bodyLeft - rulerRect.left;
     const trackWidthPx = bodyWidth;
@@ -984,6 +1004,8 @@
       });
     };
 
+    rulerRenderFn = renderMarkers;
+
     if (ruler.dataset.bound !== "true") {
       ruler.dataset.bound = "true";
       ruler.addEventListener("mousemove", function (ev) {
@@ -1005,7 +1027,10 @@
         renderMarkers();
         persistLocalAutosave();
       });
+    }
 
+    if (window.__rteSelectionListenerBound !== true) {
+      window.__rteSelectionListenerBound = true;
       window.addEventListener("portal:tiptap-selection", function (ev) {
         if (ev && ev.detail) {
           rulerIndentState = {
@@ -1014,7 +1039,7 @@
             hangingMm: Number(ev.detail.hangingMm) || 0,
             isListIndent: Boolean(ev.detail.isListIndent)
           };
-          renderMarkers();
+          if (typeof rulerRenderFn === "function") rulerRenderFn();
         }
       });
     }
@@ -1228,6 +1253,7 @@
     }
 
     target.innerHTML = "";
+    editorAdapter = null;
 
     const toolbarHost = document.getElementById("rteToolbarHost");
     const factory = window.PortalTiptapEditor && typeof window.PortalTiptapEditor.mount === "function"
@@ -1267,7 +1293,7 @@
     if (pageEl && typeof ResizeObserver === "function") {
       if (pageGuideObserver) pageGuideObserver.disconnect();
       pageGuideObserver = new ResizeObserver(function () {
-        bindTabRuler();
+        if (typeof rulerRenderFn === "function") rulerRenderFn();
         syncPageBreakGuides();
       });
       pageGuideObserver.observe(pageEl);
@@ -1287,7 +1313,8 @@
   }
 
   function applyEditorFontFamily(fontFamily) {
-    const cleanFont = String(fontFamily || "Times New Roman, Times, serif").trim();
+    const cleanFont = String(fontFamily || DEFAULT_FONT_FAMILY).trim();
+    activeFontFamily = cleanFont;
     const page = document.querySelector(".rte-page");
     if (page) page.style.fontFamily = cleanFont;
   }
@@ -1308,7 +1335,7 @@
       page.style.minHeight = "297mm";
       page.style.width = "210mm";
     }
-    bindTabRuler();
+    if (typeof rulerRenderFn === "function") rulerRenderFn();
     syncPageBreakGuides();
   }
 
@@ -1763,7 +1790,8 @@
           const paperSel = document.getElementById("rtePaperSize");
           if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
           applyPaperSize(paperSel?.value || "A4");
-          applyEditorFontFamily("Times New Roman, Times, serif");
+          const savedFont = (auto && auto.fontName) || currentDoc.fontName || activeFontFamily || DEFAULT_FONT_FAMILY;
+          applyEditorFontFamily(savedFont);
           activeLineSpacing = (auto && auto.lineSpacing) || "1.5";
           applyLineSpacingToSelection(activeLineSpacing, { silent: true });
 
@@ -1772,7 +1800,7 @@
           }
         } else {
           setEditorBodyHtml(currentDoc.bodyHtml || "");
-          applyEditorFontFamily("Times New Roman, Times, serif");
+          applyEditorFontFamily(currentDoc.fontName || activeFontFamily || DEFAULT_FONT_FAMILY);
           applyPaperSize(document.getElementById("rtePaperSize")?.value || "A4");
           activeLineSpacing = normalizeLineSpacingValue(currentDoc.lineSpacing) || "1.5";
           applyLineSpacingToSelection(activeLineSpacing, { silent: true });
@@ -1828,6 +1856,7 @@
       lokasiTugas: jenis === "Surat Tugas" ? String(getFieldEl("metaLokasiTugas", "editorLokasiTugas")?.value || "").trim() : "",
       yangDitugaskan: jenis === "Surat Tugas" ? String(getFieldEl("metaYangDitugaskan", "editorYangDitugaskan")?.value || "").trim() : "",
       lineSpacing: activeLineSpacing,
+      fontName: activeFontFamily,
       bodyPlainText: getEditorBodyPlainText(),
       bodyHtml: getEditorBodyHtml(),
       Diubah_Oleh: actor
@@ -2170,7 +2199,7 @@
     }
     window.addEventListener("resize", function () {
       repositionOpenLists();
-      bindTabRuler();
+      if (typeof rulerRenderFn === "function") rulerRenderFn();
       syncPageBreakGuides();
       scheduleStickyToolbarUpdate();
     });
@@ -2206,11 +2235,16 @@
       renderUserHeader({ namaLengkap: "Pengguna", jabatan: "PTK" });
     }
 
-    bindEditorEvents();
-    const initialDoc = resolveInitialDoc();
-    applyDocToForm(initialDoc);
-    await initTiptapEditor();
-    scheduleStickyToolbarUpdate();
+    let initialDoc = null;
+    try {
+      bindEditorEvents();
+      initialDoc = resolveInitialDoc();
+      applyDocToForm(initialDoc);
+      await initTiptapEditor();
+      scheduleStickyToolbarUpdate();
+    } catch (err) {
+      setStatus("Inisialisasi editor mengalami kendala: " + (err?.message || "unknown error"), true);
+    }
 
     if (window.PortalAuth && typeof window.PortalAuth.requireAuth === "function") {
       setSessionSyncState("Memverifikasi sesi...", true);
@@ -2235,7 +2269,9 @@
       setSessionSyncState("Editor siap", false);
     }
 
-    await hydrateDocFromBackendIfNeeded(initialDoc);
+    if (initialDoc) {
+      await hydrateDocFromBackendIfNeeded(initialDoc);
+    }
     loadMasterPihakTujuan({ forceRefresh: false });
   });
 })();
