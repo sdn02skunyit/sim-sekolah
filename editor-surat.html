@@ -1969,13 +1969,27 @@
         };
 
         const insertTabStopAt = (mmVal) => {
-          if (!TabStopNode) return false;
-          const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
-          return editor.chain().focus().insertContent({
-            type: "tabStop",
-            attrs: { mm: cleanMm }
-          }).run();
-        };
+  if (!TabStopNode) return false;
+  const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
+
+  const ok = safeRun(() => (
+    editor.chain().focus().insertContent({
+      type: "tabStop",
+      attrs: { mm: cleanMm }
+    }).run()
+  ), false);
+  if (ok) return true;
+
+  return safeRun(() => {
+    const { state, view } = editor;
+    const nodeType = state.schema?.nodes?.tabStop;
+    if (!nodeType) return false;
+    const node = nodeType.create({ mm: cleanMm });
+    const tr = state.tr.replaceSelectionWith(node, false).scrollIntoView();
+    view.dispatch(tr);
+    return true;
+  }, false);
+};
 
         const api = {
           hasUnderline: Boolean(Underline),
