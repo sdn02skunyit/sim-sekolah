@@ -1669,6 +1669,7 @@
           name: "tabStop",
           group: "inline",
           inline: true,
+          atom: true,
           selectable: false,
           addAttributes() {
             return {
@@ -2252,14 +2253,21 @@
 
           // 3. Shift+Tab di luar list: hapus node tabStop tepat di kiri kursor
           if (reverse) {
-            const { state } = editor;
-            const { $from, empty } = state.selection;
-            if (empty && $from.nodeBefore?.type?.name === "tabStop") {
-              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-              return true;
-            }
-            return false;
-          }
+  const { state } = editor;
+  const { $from, empty } = state.selection;
+  if (!empty) return false;
+  if ($from.nodeBefore?.type?.name === "tabStop") {
+    editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
+    return true;
+  }
+  const prevPos = Math.max(0, $from.pos - 1);
+  const prevNode = state.doc.nodeAt(prevPos);
+  if (prevNode?.type?.name === "tabStop") {
+    editor.view.dispatch(state.tr.delete(prevPos, prevPos + prevNode.nodeSize));
+    return true;
+  }
+  return false;
+}
 
           // 4. Tab normal: lompat ke tab stop ruler terdekat (atau pakai stepMm)
           const info = safeRun(() => getActiveBlockInfo(), null);
@@ -2272,7 +2280,6 @@
             return Boolean(insertTabStopAt(deltaMm));
           }
 
-          return false;
         };
     
         const adapterApi = {
@@ -2299,6 +2306,14 @@
                 return true;
               }
             }
+
+            const { state } = editor;
+const { $from, empty } = state.selection;
+if (empty && $from.nodeBefore?.type?.name === "tabStop") {
+  editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
+  return true;
+}
+            
             const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return false;
             const { state } = editor;
