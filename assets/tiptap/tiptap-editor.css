@@ -28,6 +28,17 @@
   margin-bottom: 0.35em;
 }
 
+/* Tab stop inline node yang sah di skema Tiptap/ProseMirror */
+.tiptap.ProseMirror span[data-tab-stop],
+.rte-editor-body span[data-tab-stop] {
+  display: inline-block;
+  min-width: 12.7mm;
+  height: 1em;
+  vertical-align: baseline;
+  pointer-events: none;
+  user-select: none;
+}
+
 /* Sinkronisasi Bullets & Numbering dengan Ruler MS Word */
 .tiptap.ProseMirror ul,
 .tiptap.ProseMirror ol,
@@ -37,6 +48,18 @@
   --rte-text-left-mm: 7.5mm;
   margin-left: var(--rte-text-left-mm);
   padding-left: 0;
+}
+
+.tiptap.ProseMirror ul ul,
+.tiptap.ProseMirror ol ol,
+.tiptap.ProseMirror ul ol,
+.tiptap.ProseMirror ol ul,
+.rte-editor-body ul ul,
+.rte-editor-body ol ol,
+.rte-editor-body ul ol,
+.rte-editor-body ol ul {
+  margin-top: 0.2em;
+  margin-bottom: 0.2em;
 }
 
 .tiptap.ProseMirror li,
@@ -266,10 +289,10 @@
   background: #dbeafe !important;
 }
 
-/* Ruler MS Word: tipis (22px), 3-marker indent gaya fisik putih + Left Tab Stop + garis bantu vertikal */
+/* Ruler MS Word: 26px, tick mayor + sub-tick + angka unit + snap magnet + 3-marker indent + Left Tab Stop */
 .rte-tab-ruler {
   position: relative;
-  height: 22px;
+  height: 26px;
   margin: 0;
   padding: 0;
   border-top: 1px solid #cbd5e1;
@@ -285,16 +308,49 @@
 .rte-ruler-track {
   position: relative;
   height: 100%;
-  background-image: repeating-linear-gradient(
-    to right,
-    #64748b 0,
-    #64748b 1px,
-    transparent 1px,
-    transparent 18.8976px
-  );
-  background-position: 0 bottom;
-  background-size: 18.8976px 7px;
-  background-repeat: repeat-x;
+  overflow: visible;
+}
+
+.rte-ruler-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rte-ruler-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  background: #64748b;
+  transform: translateX(-0.5px);
+}
+
+.rte-ruler-tick--sub {
+  height: 4px;
+  background: #94a3b8;
+}
+
+.rte-ruler-tick--mid {
+  height: 7px;
+  background: #475569;
+}
+
+.rte-ruler-tick--major {
+  height: 11px;
+  background: #334155;
+}
+
+.rte-ruler-tick-label {
+  position: absolute;
+  top: 1px;
+  transform: translateX(-50%);
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .rte-ruler-margin-shade {
@@ -323,8 +379,13 @@
 
 .rte-indent-handle:hover,
 .rte-indent-handle.is-dragging {
-  filter: drop-shadow(0 1px 1.2px rgba(15, 23, 42, 0.55));
+  filter: drop-shadow(0 1px 1.2px rgba(15, 23, 42, 0.6));
   z-index: 28;
+}
+
+.rte-indent-handle.is-free-drag svg polygon,
+.rte-indent-handle.is-free-drag .rte-left-box {
+  outline: 1.5px solid #2563eb;
 }
 
 .rte-indent-handle svg {
@@ -375,6 +436,12 @@
   font-weight: 800;
   cursor: ew-resize;
   z-index: 22;
+}
+
+.rte-tab-stop-marker.is-free-drag {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #92400e;
 }
 
 .rte-tab-stop-marker:hover {
@@ -824,6 +891,7 @@
 @media print {
   .rte-tab-ruler,
   .rte-indent-handle,
+  .rte-tab-stop-marker,
   .rte-tab-guide-line,
   .rte-page-guides,
   .tiptap-toolbar,
@@ -839,6 +907,14 @@
     padding: 0 !important;
     min-height: auto !important;
     background: transparent !important;
+  }
+
+  .tiptap.ProseMirror ul,
+  .tiptap.ProseMirror ol,
+  .rte-editor-body ul,
+  .rte-editor-body ol {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .tiptap.ProseMirror ol[data-list-style="decimal-paren"] > li,
