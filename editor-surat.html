@@ -1987,9 +1987,10 @@ const TabStopNode = TabStopNodeBase
   const view = ed?.view;
   if (!ed || ed.isDestroyed || !view || view.isDestroyed) return false;
 
+  const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
   const nodeType = view.state?.schema?.nodes?.tabStop;
+
   if (!nodeType) {
-    // Fallback: geser indentasi baris pertama / blok jika schema tabStop belum terdaftar
     const entries = typeof getTargetBlockEntries === "function" ? getTargetBlockEntries() : [];
     if (!entries.length) return false;
     return safeRun(() => {
@@ -2012,6 +2013,23 @@ const TabStopNode = TabStopNodeBase
       view.dispatch(tr.scrollIntoView());
       return true;
     }, false);
+  }
+
+  try {
+    const { state } = view;
+    const node = nodeType.create({ mm: cleanMm });
+    let tr = state.tr.replaceSelectionWith(node, false);
+
+    const afterPos = Math.min(tr.doc.content.size, state.selection.from + node.nodeSize);
+    const SelectionRef = state.selection.constructor;
+    if (SelectionRef?.near) {
+      tr = tr.setSelection(SelectionRef.near(tr.doc.resolve(afterPos), 1));
+    }
+    view.dispatch(tr.scrollIntoView());
+    return true;
+  } catch (err) {
+    console.error("[tabStop] gagal insertTabStopAt:", err);
+    return false;
   }
 };
 
