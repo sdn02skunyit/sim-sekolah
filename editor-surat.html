@@ -1665,11 +1665,16 @@
           TableCell
         } = mods;
 
-    const TabStopNodeBase =
-  (typeof TiptapNode !== "undefined" && TiptapNode) ||
-  (typeof Node !== "undefined" && Node) ||
+const TabStopNodeBase =
+  (typeof TiptapNode !== "undefined" && typeof TiptapNode?.create === "function" && TiptapNode) ||
   (typeof window !== "undefined" &&
-    (window.TiptapNode || window.TiptapCore?.Node || window.Tiptap?.Node)) ||
+    [
+      window.TiptapNode,
+      window.TiptapCore?.Node,
+      window.Tiptap?.Node,
+      window.TiptapReact?.Node,
+      window.__tiptapNode
+    ].find((ext) => ext && typeof ext.create === "function")) ||
   null;
 
 const TabStopNode = TabStopNodeBase
