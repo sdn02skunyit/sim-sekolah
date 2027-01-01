@@ -1734,6 +1734,11 @@
                 parseHTML: (el) => el.getAttribute("data-list-style") || defaultStyle,
                 renderHTML: (attrs) => ({ "data-list-style": attrs["data-list-style"] || defaultStyle })
               },
+              "data-list-indent": {
+                default: "true",
+                parseHTML: (el) => el.getAttribute("data-list-indent") || "true",
+                renderHTML: () => ({ "data-list-indent": "true" })
+              },
               "data-indent-left-mm": {
                 default: null,
                 parseHTML: (el) => el.getAttribute("data-indent-left-mm"),
@@ -1752,7 +1757,23 @@
               style: {
                 default: null,
                 parseHTML: (el) => el.getAttribute("style"),
-                renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
+                renderHTML: (attrs) => {
+                  const hasAttrs =
+                    attrs["data-indent-left-mm"] != null ||
+                    attrs["data-first-line-mm"] != null ||
+                    attrs["data-hanging-mm"] != null;
+                  if (hasAttrs) {
+                    const firstMm = Math.max(0, Number(attrs["data-first-line-mm"]) || 0);
+                    const leftMm = Math.max(firstMm, Number(attrs["data-indent-left-mm"]) || 7.5);
+                    const syncedStyle = buildListStyleWithIndent(attrs.style || "", {
+                      markerLeftMm: firstMm,
+                      textLeftMm: leftMm,
+                      lineHeight: parseLineHeightFromStyle(attrs.style || "") || undefined
+                    });
+                    return syncedStyle ? { style: syncedStyle } : {};
+                  }
+                  return attrs.style ? { style: attrs.style } : {};
+                }
               }
             };
           }
@@ -1835,7 +1856,6 @@
         const isLineHeightBlock = (node) => Boolean(node && (node.type.name === "paragraph" || node.type.name === "heading"));
         const isListNode = (node) => Boolean(node && (node.type.name === "bulletList" || node.type.name === "orderedList"));
 
-        // Deklarasi lebih awal agar handleKeyDown tidak terkena TDZ (ReferenceError)
         let editor = null;
         let runIndentByTab = null;
 
@@ -1847,11 +1867,15 @@
             editorProps: {
               handleKeyDown(view, event) {
                 if (event.key !== "Tab" && event.keyCode !== 9) return false;
-                event.preventDefault();
-                if (typeof runIndentByTab !== "function") return true;
+                if (typeof runIndentByTab !== "function") return false;
                 const reverse = Boolean(event.shiftKey);
                 const sharedStops = Array.isArray(window.__rteTabStopsMm) ? window.__rteTabStopsMm : [];
-                return Boolean(runIndentByTab({ reverse, tabStopsMm: sharedStops, stepMm: 12.7 }));
+                const handled = Boolean(runIndentByTab({ reverse, tabStopsMm: sharedStops, stepMm: 12.7 }));
+                if (handled) {
+                  event.preventDefault();
+                  return true;
+                }
+                return false;
               }
             },
             onUpdate: () => {
@@ -1950,7 +1974,6 @@
           return entries;
         };
 
-        // Samakan kalibrasi posisi kursor dengan contentWidthMm di ruler
         const measureCurrentCursorMm = () => {
           try {
             const pageEl = document.getElementById("rtePage");
@@ -2126,9 +2149,9 @@
           },
           applyBulletStyle: (styleKey, opts = {}) => {
             if (!editor.isActive("bulletList")) {
-              editor.chain().focus().toggleBulletList().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
+              editor.chain().focus().toggleBulletList().updateAttributes("bulletList", { "data-list-style": styleKey, "data-list-indent": "true" }).run();
             } else if (opts.forceStyle) {
-              editor.chain().focus().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
+              editor.chain().focus().updateAttributes("bulletList", { "data-list-style": styleKey, "data-list-indent": "true" }).run();
             } else {
               editor.chain().focus().toggleBulletList().run();
             }
@@ -2136,9 +2159,9 @@
           },
           applyNumberStyle: (styleKey, opts = {}) => {
             if (!editor.isActive("orderedList")) {
-              editor.chain().focus().toggleOrderedList().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
+              editor.chain().focus().toggleOrderedList().updateAttributes("orderedList", { "data-list-style": styleKey, "data-list-indent": "true" }).run();
             } else if (opts.forceStyle) {
-              editor.chain().focus().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
+              editor.chain().focus().updateAttributes("orderedList", { "data-list-style": styleKey, "data-list-indent": "true" }).run();
             } else {
               editor.chain().focus().toggleOrderedList().run();
             }
@@ -2183,6 +2206,7 @@
               });
               const tr = editor.state.tr.setNodeMarkup(listInfo.pos, undefined, {
                 ...listInfo.node.attrs,
+                "data-list-indent": "true",
                 "data-indent-left-mm": String(Math.round(textLeftMm * 10) / 10),
                 "data-first-line-mm": String(Math.round(markerLeftMm * 10) / 10),
                 "data-hanging-mm": String(Math.round(nextHang * 10) / 10),
@@ -2234,7 +2258,6 @@
             const { $from, empty } = state.selection;
             const atStartOfItem = empty && $from.parentOffset === 0;
 
-            // Saat di awal item list, prioritaskan nesting/unnesting list ala MS Word
             if (!reverse && atStartOfItem && editor.commands.sinkListItem) {
               const sunk = editor.chain().focus().sinkListItem("listItem").run();
               if (!sunk && TabStopNode) {
@@ -2255,12 +2278,10 @@
               return true;
             }
 
-            // Saat di tengah teks dalam list, lompat ke Left Tab atau sisip tabStop
             if (!reverse && TabStopNode) {
               const curMm = measureCurrentCursorMm();
               const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-              insertTabStopAt(targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm);
-              return true;
+              return insertTabStopAt(targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm);
             }
 
             if (reverse && empty && $from.nodeBefore?.type?.name === "tabStop") {
@@ -2269,16 +2290,16 @@
             }
 
             if (!reverse && editor.commands.sinkListItem) {
-              editor.chain().focus().sinkListItem("listItem").run();
+              const sunk = editor.chain().focus().sinkListItem("listItem").run();
               window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
+              return Boolean(sunk);
             }
             if (reverse && editor.commands.liftListItem) {
-              editor.chain().focus().liftListItem("listItem").run();
+              const lifted = editor.chain().focus().liftListItem("listItem").run();
               window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
+              return Boolean(lifted);
             }
-            return true;
+            return false;
           }
 
           const info = safeRun(() => getActiveBlockInfo(), null);
@@ -2287,7 +2308,7 @@
           if (!reverse && TabStopNode) {
             const curMm = measureCurrentCursorMm();
             const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-            const deltaMm = targetStop !== undefined ? (targetStop - curMm) : stepMm;
+            const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
             return insertTabStopAt(deltaMm);
           }
 
