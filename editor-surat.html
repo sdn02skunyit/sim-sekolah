@@ -1665,6 +1665,49 @@
           TableCell
         } = mods;
 
+    const TabStopNodeBase =
+  (typeof TiptapNode !== "undefined" && TiptapNode) ||
+  (typeof Node !== "undefined" && Node) ||
+  window.TiptapNode ||
+  window.TiptapCore?.Node ||
+  window.Tiptap?.Node ||
+  null;
+
+const TabStopNode = TabStopNodeBase
+  ? TabStopNodeBase.create({
+      name: "tabStop",
+      group: "inline",
+      inline: true,
+      atom: true,
+      selectable: false,
+      addAttributes() {
+        return {
+          mm: {
+            default: 12.7,
+            parseHTML: (el) => {
+              const v = parseFloat(el.getAttribute("data-tab-stop-mm") || el.style?.width || "12.7");
+              return Number.isFinite(v) && v > 0 ? v : 12.7;
+            },
+            renderHTML: (attrs) => {
+              const mm = Math.max(2, Math.round((Number(attrs.mm) || 12.7) * 10) / 10);
+              return {
+                "data-tab-stop": "true",
+                "data-tab-stop-mm": String(mm),
+                style: `display: inline-block; width: ${mm}mm;`
+              };
+            }
+          }
+        };
+      },
+      parseHTML() {
+        return [{ tag: "span[data-tab-stop]" }, { tag: "span[data-tab-stop-mm]" }];
+      },
+      renderHTML({ HTMLAttributes }) {
+        return ["span", HTMLAttributes];
+      }
+    })
+  : null;
+    
         const TabStopNode = TiptapNode ? TiptapNode.create({
           name: "tabStop",
           group: "inline",
