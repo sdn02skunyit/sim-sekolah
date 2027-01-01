@@ -2211,7 +2211,7 @@
           }
         };
 
-    const runIndentByTab = (opts = {}) => {
+    runIndentByTab = (opts = {}) => {
           const reverse = Boolean(opts.reverse);
           const stepMm = Number(opts.stepMm) > 0 ? Number(opts.stepMm) : 12.7;
           const rawStops = Array.isArray(opts.tabStopsMm) && opts.tabStopsMm.length
