@@ -41,6 +41,18 @@
   let rulerIndentState = { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0, isListIndent: false };
   const comboPortalAnchors = new Map();
 
+  function syncSharedTabStops() {
+    window.__rteTabStopsMm = tabStopsMm.slice();
+  }
+
+  function setTabStopsList(nextStops) {
+    tabStopsMm = (Array.isArray(nextStops) ? nextStops : [])
+      .map(function (v) { return Number(v); })
+      .filter(function (v) { return Number.isFinite(v) && v > 0; })
+      .sort(function (a, b) { return a - b; });
+    syncSharedTabStops();
+  }
+
   function pad2(n) {
     return String(n).padStart(2, "0");
   }
@@ -470,14 +482,17 @@
   }
 
   function insertTabIndentation(reverse) {
+    syncSharedTabStops();
     if (editorAdapter && typeof editorAdapter.indentByTab === "function") {
-      editorAdapter.indentByTab({
+      const handled = editorAdapter.indentByTab({
         reverse: Boolean(reverse),
         tabStopsMm: tabStopsMm.slice(),
         stepMm: TAB_STEP_MM
       });
-      syncPageBreakGuides();
-      markDirty();
+      if (handled) {
+        syncPageBreakGuides();
+        markDirty();
+      }
       return;
     }
 
@@ -490,18 +505,13 @@
     block = block && block.closest ? block.closest("p, h1, h2, h3, li, td, th, div") : null;
     if (!block || !editorEl.contains(block) || block === editorEl) return;
 
-    const sortedStops = tabStopsMm
-      .map(function (v) { return Number(v); })
-      .filter(function (v) { return Number.isFinite(v) && v > 0; })
-      .sort(function (a, b) { return a - b; });
-
+    const sortedStops = tabStopsMm.slice();
     const nextMm = sortedStops.length ? sortedStops[0] : TAB_STEP_MM;
     const span = document.createElement("span");
     span.setAttribute("data-tab-stop", "true");
     span.setAttribute("data-tab-stop-mm", String(nextMm));
     span.style.display = "inline-block";
     span.style.width = nextMm + "mm";
-    span.textContent = "\u200B";
 
     const range = sel.getRangeAt(0);
     range.deleteContents();
@@ -524,15 +534,11 @@
     const editorEl = getBodyEditorEl();
     if (!editorEl) return;
 
-    let lastTabAt = 0;
     let lastBsAt = 0;
     const onKeydown = function (e) {
       if (e.key === "Tab" || e.keyCode === 9) {
+        if (e.defaultPrevented) return;
         e.preventDefault();
-        e.stopPropagation();
-        const now = Date.now();
-        if (now - lastTabAt < 25) return;
-        lastTabAt = now;
         insertTabIndentation(Boolean(e.shiftKey));
         return;
       }
@@ -563,9 +569,9 @@
       }
     };
 
-    editorEl.addEventListener("keydown", onKeydown, true);
+    editorEl.addEventListener("keydown", onKeydown, false);
     tabKeyCleanup = function () {
-      editorEl.removeEventListener("keydown", onKeydown, true);
+      editorEl.removeEventListener("keydown", onKeydown, false);
     };
   }
 
@@ -656,6 +662,8 @@
     const paperBar = document.querySelector(".rte-paper-bar");
     const page = document.getElementById("rtePage");
     if (!workspace || !page) return;
+
+    syncSharedTabStops();
 
     let ruler = document.getElementById("rteTabRuler");
     if (!ruler) {
@@ -907,7 +915,7 @@
         marker.type = "button";
         marker.className = "rte-tab-stop-marker";
         marker.style.left = ((mm / contentWidthMm) * 100) + "%";
-        marker.title = "Left Tab " + mm + " mm (drag untuk geser, Alt+drag bebas, klik ganda/tarik keluar untuk hapus)";
+        marker.title = "Left Tab " + mm + " mm (titik lompat Tab; drag geser, Alt+drag bebas, klik ganda/tarik keluar hapus)";
         marker.textContent = "L";
 
         let dragging = false;
@@ -916,7 +924,7 @@
         marker.addEventListener("dblclick", function (ev) {
           ev.preventDefault();
           ev.stopPropagation();
-          tabStopsMm = tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; });
+          setTabStopsList(tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; }));
           renderMarkers();
           persistLocalAutosave();
         });
@@ -950,7 +958,7 @@
             const draggedOut = upEv.clientY < rulerRect.top - 24 || upEv.clientY > rulerRect.bottom + 36;
 
             if (draggedOut) {
-              tabStopsMm = tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; });
+              setTabStopsList(tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; }));
               renderMarkers();
               persistLocalAutosave();
               return;
@@ -958,11 +966,11 @@
 
             if (moved && marker.dataset.dragMm !== undefined) {
               const targetMm = Number(marker.dataset.dragMm);
-              tabStopsMm = tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; });
-              if (!tabStopsMm.some(function (v) { return Math.abs(v - targetMm) <= 1.2; })) {
-                tabStopsMm.push(targetMm);
-                tabStopsMm.sort(function (a, b) { return a - b; });
+              const nextList = tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; });
+              if (!nextList.some(function (v) { return Math.abs(v - targetMm) <= 1.2; })) {
+                nextList.push(targetMm);
               }
+              setTabStopsList(nextList);
               renderMarkers();
               persistLocalAutosave();
             }
@@ -992,8 +1000,7 @@
         if (mm <= 1) return;
         const exists = tabStopsMm.some(function (v) { return Math.abs(v - mm) <= 1.2; });
         if (!exists) {
-          tabStopsMm.push(mm);
-          tabStopsMm.sort(function (a, b) { return a - b; });
+          setTabStopsList(tabStopsMm.concat(mm));
         }
         renderMarkers();
         persistLocalAutosave();
@@ -1751,7 +1758,7 @@
           }
 
           if (auto && Array.isArray(auto.tabStopsMm)) {
-            tabStopsMm = auto.tabStopsMm.slice();
+            setTabStopsList(auto.tabStopsMm);
           }
           const paperSel = document.getElementById("rtePaperSize");
           if (paperSel && auto && auto.paperSize) paperSel.value = auto.paperSize;
