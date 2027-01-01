@@ -1684,7 +1684,7 @@
                   return {
                     "data-tab-stop": "true",
                     "data-tab-stop-mm": String(mm),
-                    style: `width: ${mm}mm;`
+                    style: `display: inline-block; width: ${mm}mm;`
                   };
                 }
               }
@@ -1969,21 +1969,12 @@
         };
 
         const insertTabStopAt = (mmVal) => {
-  if (!TabStopNode) return false;
+  const view = editor?.view;
+  const nodeType = view?.state?.schema?.nodes?.tabStop;
+  if (!view || !nodeType) return false;
   const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
-
-  const ok = safeRun(() => (
-    editor.chain().focus().insertContent({
-      type: "tabStop",
-      attrs: { mm: cleanMm }
-    }).run()
-  ), false);
-  if (ok) return true;
-
   return safeRun(() => {
-    const { state, view } = editor;
-    const nodeType = state.schema?.nodes?.tabStop;
-    if (!nodeType) return false;
+    const { state } = view;
     const node = nodeType.create({ mm: cleanMm });
     const tr = state.tr.replaceSelectionWith(node, false).scrollIntoView();
     view.dispatch(tr);
@@ -2284,15 +2275,16 @@
 }
 
           // 4. Tab normal: lompat ke tab stop ruler terdekat (atau pakai stepMm)
-          const info = safeRun(() => getActiveBlockInfo(), null);
-          if (!info && !editor.isFocused) return false;
+const info = safeRun(() => getActiveBlockInfo(), null);
+if (!info && !editor.isFocused) return false;
 
-          if (typeof TabStopNode !== "undefined" && TabStopNode && typeof insertTabStopAt === "function") {
-            const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
-            const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-            const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
-            return Boolean(insertTabStopAt(deltaMm));
-          }
+if (typeof insertTabStopAt === "function") {
+  const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
+  const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+  const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
+  return Boolean(insertTabStopAt(deltaMm));
+}
+return false;
 
         };
     
