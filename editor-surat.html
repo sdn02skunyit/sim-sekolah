@@ -2307,11 +2307,13 @@
               }
             }
 
-            const editorState = editor.state;
-const { $from, empty } = editorState.selection;
-if (empty && $from.nodeBefore?.type?.name === "tabStop") {
-  editor.view.dispatch(editorState.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-  return true;
+            {
+  const editorState = editor.state;
+  const sel = editorState.selection;
+  if (sel.empty && sel.$from.nodeBefore?.type?.name === "tabStop") {
+    editor.view.dispatch(editorState.tr.delete(sel.$from.pos - sel.$from.nodeBefore.nodeSize, sel.$from.pos));
+    return true;
+  }
 }
             
             const info = safeRun(() => getActiveBlockInfo(), null);
