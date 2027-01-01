@@ -2211,95 +2211,6 @@
           }
         };
 
-        runIndentByTab = ({ reverse = false, tabStopsMm = [], stepMm = 12.7 } = {}) => {
-          if (!editor || editor.isDestroyed) return false;
-
-          if (hasTable && editor.isActive("table")) {
-            const ok = reverse ? editor.commands.goToPreviousCell() : editor.commands.goToNextCell();
-            if (!ok && !reverse) {
-              editor.chain().focus().addRowAfter().run();
-            }
-            return true;
-          }
-
-          const sortedStops = (Array.isArray(tabStopsMm) ? tabStopsMm : [])
-            .map((v) => Number(v))
-            .filter((v) => Number.isFinite(v) && v > 0)
-            .sort((a, b) => a - b);
-
-          const listInfo = safeRun(() => getActiveListInfo(), null);
-          if (listInfo) {
-            const { state } = editor;
-            const { $from, empty } = state.selection;
-            const atStartOfItem = empty && $from.parentOffset === 0;
-
-            if (!reverse && atStartOfItem && editor.commands.sinkListItem) {
-              const sunk = editor.chain().focus().sinkListItem("listItem").run();
-              if (!sunk && TabStopNode) {
-                const curMm = measureCurrentCursorMm();
-                const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-                insertTabStopAt(targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm);
-              }
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
-
-            if (reverse && atStartOfItem && editor.commands.liftListItem) {
-              const lifted = editor.chain().focus().liftListItem("listItem").run();
-              if (!lifted && $from.nodeBefore?.type?.name === "tabStop") {
-                editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-              }
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
-
-            if (!reverse && TabStopNode) {
-              const curMm = measureCurrentCursorMm();
-              const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-              insertTabStopAt(targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm);
-              return true;
-            }
-
-            if (reverse && empty && $from.nodeBefore?.type?.name === "tabStop") {
-              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-              return true;
-            }
-
-            if (!reverse && editor.commands.sinkListItem) {
-              editor.chain().focus().sinkListItem("listItem").run();
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
-            if (reverse && editor.commands.liftListItem) {
-              editor.chain().focus().liftListItem("listItem").run();
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
-            return true;
-          }
-
-          const info = safeRun(() => getActiveBlockInfo(), null);
-          if (!info) return false;
-
-          if (!reverse && TabStopNode) {
-            const curMm = measureCurrentCursorMm();
-            const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-            const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
-            return insertTabStopAt(deltaMm);
-          }
-
-          if (reverse) {
-            const { state } = editor;
-            const { $from, empty } = state.selection;
-            if (empty && $from.nodeBefore?.type?.name === "tabStop") {
-              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-              return true;
-            }
-          }
-          return false;
-        };
-
-
     const runIndentByTab = (opts = {}) => {
           const reverse = Boolean(opts.reverse);
           const stepMm = Number(opts.stepMm) > 0 ? Number(opts.stepMm) : 12.7;
@@ -2363,7 +2274,6 @@
 
           return false;
         };
-    
     
         const adapterApi = {
           getHtml: () => editor.getHTML(),
