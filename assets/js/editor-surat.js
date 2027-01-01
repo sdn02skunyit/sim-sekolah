@@ -508,26 +508,12 @@
     block = block && block.closest ? block.closest("p, h1, h2, h3, li, td, th, div") : null;
     if (!block || !editorEl.contains(block) || block === editorEl) return;
 
-    const sortedStops = tabStopsMm.slice().sort(function (a, b) { return a - b; });
-    const pageEl = document.getElementById("rtePage");
-    const editorRect = editorEl.getBoundingClientRect();
-    const selRect = sel.getRangeAt(0).getBoundingClientRect();
-    const paperWidthMm = pageEl
-      ? (parseFloat(pageEl.style.width) || (pageEl.classList.contains("is-f4") ? 215 : 210))
-      : 210;
-    const contentWidthMm = Math.max(60, paperWidthMm - 40);
-    let curMm = 0;
-    if (editorRect.width > 40 && selRect && selRect.left) {
-      const relPx = Math.max(0, Math.min(editorRect.width, selRect.left - editorRect.left));
-      curMm = (relPx / editorRect.width) * contentWidthMm;
-    }
-    const nextStop = sortedStops.find(function (mm) { return mm > curMm + 1.5; });
-    const nextMm = nextStop !== undefined ? Math.max(2, Math.round((nextStop - curMm) * 10) / 10) : TAB_STEP_MM;
+    const sortedStops = tabStopsMm.slice();
+    const nextMm = sortedStops.length ? sortedStops[0] : TAB_STEP_MM;
     const span = document.createElement("span");
     span.setAttribute("data-tab-stop", "true");
     span.setAttribute("data-tab-stop-mm", String(nextMm));
     span.style.display = "inline-block";
-    span.style.verticalAlign = "baseline";
     span.style.width = nextMm + "mm";
 
     const range = sel.getRangeAt(0);
@@ -553,6 +539,7 @@
 
     const isFallback = editorEl.dataset.tiptapFallback === "true";
     if (!isFallback && editorAdapter && typeof editorAdapter.indentByTab === "function") {
+      // Pada mode Tiptap aktif, Tab/Shift+Tab dan Backspace ditangani oleh adapter agar tidak bentrok.
       return;
     }
 
@@ -757,10 +744,10 @@
       const hangDelta = Math.max(0, Number(rulerIndentState.hangingMm) || 0);
       const firstMm = isList
         ? Math.max(0, Number(rulerIndentState.firstLineMm) || 0)
-        : Math.max(0, Number(rulerIndentState.firstLineMm) || leftMm);
+        : Math.max(leftMm, Number(rulerIndentState.firstLineMm) || leftMm);
       const hangMm = isList
         ? Math.max(firstMm, leftMm)
-        : Math.max(0, leftMm - hangDelta);
+        : Math.max(leftMm, leftMm + hangDelta);
 
       const clientXToContentMm = function (clientX, freeDrag) {
         const cur = computeRulerCalibration(ruler, page);
@@ -842,7 +829,7 @@
               });
             }
           } else {
-            const nextFirst = Math.max(0, nextFirstMm);
+            const nextFirst = Math.max(leftMm, nextFirstMm);
             rulerIndentState = {
               isListIndent: false,
               marginLeftMm: leftMm,
@@ -881,16 +868,15 @@
               });
             }
           } else {
-            const cleanHang = Math.max(0, Math.min(leftMm, nextHangMm));
-            const hangOffset = Math.max(0, leftMm - cleanHang);
+            const deltaHang = Math.max(0, nextHangMm - leftMm);
             rulerIndentState = {
               isListIndent: false,
               marginLeftMm: leftMm,
               firstLineMm: leftMm,
-              hangingMm: hangOffset
+              hangingMm: deltaHang
             };
             if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
-              editorAdapter.setRulerIndent({ leftMm: leftMm, firstLineMm: leftMm, hangingMm: hangOffset });
+              editorAdapter.setRulerIndent({ leftMm: leftMm, firstLineMm: leftMm, hangingMm: deltaHang });
             }
           }
           renderMarkers();
@@ -923,7 +909,7 @@
               });
             }
           } else {
-            const nextFirst = Math.max(0, firstMm + delta);
+            const nextFirst = Math.max(nextLeftMm, firstMm + delta);
             rulerIndentState = {
               isListIndent: false,
               marginLeftMm: nextLeftMm,
@@ -1026,7 +1012,7 @@
         showGuideAtClientX(ev.clientX);
       });
       ruler.addEventListener("mouseleave", hideGuide);
-     ruler.addEventListener("click", function (ev) {
+      ruler.addEventListener("click", function (ev) {
         if (ev.target.closest(".rte-indent-handle") || ev.target.closest(".rte-tab-stop-marker")) return;
         const cur = computeRulerCalibration(ruler, page);
         if (!cur.trackWidthPx) return;
