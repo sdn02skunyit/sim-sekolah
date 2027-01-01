@@ -2352,29 +2352,72 @@ handleKeyDown(view, event) {
                 return true;
               }
             }
-            const info = safeRun(() => getActiveBlockInfo(), null);
-            if (!info) return false;
-            const { state } = editor;
-            const { $from, empty } = state.selection;
-            if (!empty || $from.parentOffset !== 0) return false;
-            const currentStyle = info.node.attrs?.style || "";
-            const metrics = parseIndentMetrics(currentStyle);
-            const currentLh = parseLineHeightFromStyle(currentStyle);
-            if (metrics.marginLeftMm > 0.5 || Math.abs(metrics.textIndentMm) > 0.5) {
-              const nextLeft = Math.max(0, Math.round((metrics.marginLeftMm - 12.7) * 10) / 10);
-              const nextStyle = buildStyleWithIndent(currentStyle, {
-                marginLeftMm: nextLeft,
-                textIndentMm: 0,
-                lineHeight: currentLh || undefined
-              });
-              const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, { ...info.node.attrs, style: nextStyle });
-              editor.view.dispatch(tr);
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
-            return false;
-          },
-          destroy: () => editor.destroy()
+            
+const info = safeRun(() => getActiveBlockInfo(), null);
+if (!info) return true;
+
+const curMm = measureCurrentCursorMm();
+
+if (!reverse) {
+  if (!TabStopNode) return true;
+
+  // Jika ada Left Tab, bergerak ke posisi Left Tab berikutnya.
+  const nextStop = sortedStops.find((mm) => mm > curMm + 1.5);
+
+  // Jika tidak ada Left Tab berikutnya, gunakan interval standar 12,7 mm.
+  const targetMm = nextStop !== undefined
+    ? nextStop
+    : (Math.floor(curMm / stepMm) + 1) * stepMm;
+
+  const deltaMm = Math.max(2, targetMm - curMm);
+  insertTabStopAt(deltaMm);
+  return true;
+}
+
+// Shift+Tab: arahkan kursor ke Left Tab sebelumnya.
+if (reverse) {
+  const previousStops = sortedStops.filter((mm) => mm < curMm - 1.5);
+
+  if (!previousStops.length) {
+    // Tidak ada Left Tab sebelumnya: tetap di editor, tanpa mengubah isi.
+    return true;
+  }
+
+  const targetMm = previousStops[previousStops.length - 1];
+
+  try {
+    const editorRect = element.getBoundingClientRect();
+    const pageEl = document.getElementById("rtePage");
+    const paperWidthMm = pageEl
+      ? (parseFloat(pageEl.style.width) ||
+        (pageEl.classList.contains("is-f4") ? 215 : 210))
+      : 210;
+    const contentWidthMm = Math.max(60, paperWidthMm - 40);
+
+    const coords = editor.view.coordsAtPos(editor.state.selection.from);
+    const targetX = editorRect.left +
+      (targetMm / contentWidthMm) * editorRect.width;
+
+    const targetPos = editor.view.posAtCoords({
+      left: targetX,
+      top: coords.top
+    });
+
+    if (targetPos && Number.isFinite(targetPos.pos)) {
+      editor.chain()
+        .focus()
+        .setTextSelection(targetPos.pos)
+        .run();
+    }
+  } catch (err) {
+    console.warn("[PortalTiptapEditor] Shift+Tab navigation failed:", err);
+  }
+
+  return true;
+}
+
+return true;
+
         };
 
         try {
