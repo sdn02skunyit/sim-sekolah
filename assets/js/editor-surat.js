@@ -56,6 +56,23 @@
     syncSharedTabStops();
   }
 
+  function normalizeIndentDetail(detail) {
+    const d = detail || {};
+    const isListIndent = Boolean(d.isListIndent);
+    const marginLeftMm = Math.max(0, Number(d.marginLeftMm) || 0);
+    const hangingMm = Math.max(0, Number(d.hangingMm) || 0);
+    const rawFirst = Number(d.firstLineMm);
+    const firstLineMm = Number.isFinite(rawFirst)
+      ? Math.max(0, rawFirst)
+      : (isListIndent ? Math.max(0, marginLeftMm - hangingMm) : marginLeftMm);
+    return {
+      marginLeftMm: marginLeftMm,
+      firstLineMm: firstLineMm,
+      hangingMm: hangingMm,
+      isListIndent: isListIndent
+    };
+  }
+
   function pad2(n) {
     return String(n).padStart(2, "0");
   }
@@ -539,7 +556,7 @@
 
     const isFallback = editorEl.dataset.tiptapFallback === "true";
     if (!isFallback && editorAdapter && typeof editorAdapter.indentByTab === "function") {
-      // Pada mode Tiptap aktif, Tab/Shift+Tab dan Backspace ditangani oleh adapter agar tidak bentrok.
+      // Pada mode Tiptap aktif, Tab/Shift+Tab ditangani oleh ProseMirror handleKeyDown di editor-surat.html.
       return;
     }
 
@@ -562,13 +579,7 @@
             if (now - lastBsAt < 35) return;
             lastBsAt = now;
             if (typeof editorAdapter.getSelectionIndentMetrics === "function") {
-              const metrics = editorAdapter.getSelectionIndentMetrics();
-              rulerIndentState = {
-                marginLeftMm: Number(metrics.marginLeftMm) || 0,
-                firstLineMm: Number(metrics.firstLineMm) || 0,
-                hangingMm: Number(metrics.hangingMm) || 0,
-                isListIndent: Boolean(metrics.isListIndent)
-              };
+              rulerIndentState = normalizeIndentDetail(editorAdapter.getSelectionIndentMetrics());
               if (typeof rulerRenderFn === "function") rulerRenderFn();
             }
             syncPageBreakGuides();
@@ -1033,12 +1044,7 @@
       window.__rteSelectionListenerBound = true;
       window.addEventListener("portal:tiptap-selection", function (ev) {
         if (ev && ev.detail) {
-          rulerIndentState = {
-            marginLeftMm: Number(ev.detail.marginLeftMm) || 0,
-            firstLineMm: Number(ev.detail.firstLineMm) || 0,
-            hangingMm: Number(ev.detail.hangingMm) || 0,
-            isListIndent: Boolean(ev.detail.isListIndent)
-          };
+          rulerIndentState = normalizeIndentDetail(ev.detail);
           if (typeof rulerRenderFn === "function") rulerRenderFn();
         }
       });
