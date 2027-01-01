@@ -215,12 +215,6 @@
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
-    .rte-editor-body span[data-tab-stop] {
-      display: inline-block;
-      white-space: pre;
-      vertical-align: baseline;
-    }
-
     .rte-editor-body:hover {
       border-color: rgba(148, 163, 184, 0.55);
     }
@@ -371,10 +365,6 @@
         padding: 0 !important;
         min-height: auto !important;
         background: transparent !important;
-      }
-      .rte-editor-body span[data-tab-stop] {
-        display: inline-block !important;
-        white-space: pre !important;
       }
     }
   </style>
@@ -1641,7 +1631,6 @@
                 span.setAttribute("data-tab-stop-mm", String(mm));
                 span.style.display = "inline-block";
                 span.style.width = `${mm}mm`;
-                span.textContent = "\u00A0";
                 exec("insertHTML", span.outerHTML);
                 return true;
               }
@@ -1680,9 +1669,7 @@
           name: "tabStop",
           group: "inline",
           inline: true,
-          atom: true,
-          selectable: true,
-          draggable: false,
+          selectable: false,
           addAttributes() {
             return {
               mm: {
@@ -1696,8 +1683,7 @@
                   return {
                     "data-tab-stop": "true",
                     "data-tab-stop-mm": String(mm),
-                    contenteditable: "false",
-                    style: `display:inline-block;width:${mm}mm;white-space:pre;`
+                    style: `width: ${mm}mm;`
                   };
                 }
               }
@@ -1707,7 +1693,7 @@
             return [{ tag: "span[data-tab-stop]" }, { tag: "span[data-tab-stop-mm]" }];
           },
           renderHTML({ HTMLAttributes }) {
-            return ["span", HTMLAttributes, "\u00A0"];
+            return ["span", HTMLAttributes];
           }
         }) : null;
 
@@ -1862,12 +1848,10 @@
                 if (event.key !== "Tab" && event.keyCode !== 9) return false;
                 event.preventDefault();
                 event.stopPropagation();
+                if (typeof runIndentByTab !== "function") return true;
                 const reverse = Boolean(event.shiftKey);
                 const sharedStops = Array.isArray(window.__rteTabStopsMm) ? window.__rteTabStopsMm : [];
-                if (typeof runIndentByTab === "function") {
-                  runIndentByTab({ reverse, tabStopsMm: sharedStops, stepMm: 12.7 });
-                }
-                return true;
+                return Boolean(runIndentByTab({ reverse, tabStopsMm: sharedStops, stepMm: 12.7 }));
               }
             },
             onUpdate: () => {
@@ -1983,32 +1967,13 @@
           }
         };
 
-        const hasTabStopSchema = Boolean(TabStopNode && editor?.schema?.nodes?.tabStop);
-
         const insertTabStopAt = (mmVal) => {
+          if (!TabStopNode) return false;
           const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
-          if (hasTabStopSchema) {
-            const ok = editor.chain().focus().insertContent({
-              type: "tabStop",
-              attrs: { mm: cleanMm }
-            }).run();
-            if (ok) return true;
-          }
-          const safeHtml = `<span data-tab-stop="true" data-tab-stop-mm="${cleanMm}" style="display:inline-block;width:${cleanMm}mm;white-space:pre;">\u00A0</span>`;
-          return editor.chain().focus().insertContent(safeHtml).run();
-        };
-
-        const removePrecedingTabStop = () => {
-          const { state } = editor;
-          const { $from, empty } = state.selection;
-          if (!empty) return false;
-          const before = $from.nodeBefore;
-          if (before && before.type && before.type.name === "tabStop") {
-            const tr = state.tr.delete($from.pos - before.nodeSize, $from.pos);
-            editor.view.dispatch(tr);
-            return true;
-          }
-          return false;
+          return editor.chain().focus().insertContent({
+            type: "tabStop",
+            attrs: { mm: cleanMm }
+          }).run();
         };
 
         const api = {
@@ -2262,47 +2227,76 @@
             .filter((v) => Number.isFinite(v) && v > 0)
             .sort((a, b) => a - b);
 
-          const computeNextDeltaMm = () => {
-            const curMm = measureCurrentCursorMm();
-            const nextStop = sortedStops.find((mm) => mm > curMm + 1.2);
-            if (nextStop !== undefined) {
-              return Math.max(2, Math.round((nextStop - curMm) * 10) / 10);
-            }
-            return stepMm;
-          };
-
           const listInfo = safeRun(() => getActiveListInfo(), null);
           if (listInfo) {
-            const { $from, empty } = editor.state.selection;
+            const { state } = editor;
+            const { $from, empty } = state.selection;
             const atStartOfItem = empty && $from.parentOffset === 0;
 
             if (!reverse && atStartOfItem && editor.commands.sinkListItem) {
-              if (editor.chain().focus().sinkListItem("listItem").run()) {
-                window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-                return true;
+              const sunk = editor.chain().focus().sinkListItem("listItem").run();
+              if (!sunk && TabStopNode) {
+                const curMm = measureCurrentCursorMm();
+                const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+                insertTabStopAt(targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm);
               }
+              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+              return true;
             }
 
             if (reverse && atStartOfItem && editor.commands.liftListItem) {
-              if (editor.chain().focus().liftListItem("listItem").run()) {
-                window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-                return true;
+              const lifted = editor.chain().focus().liftListItem("listItem").run();
+              if (!lifted && $from.nodeBefore?.type?.name === "tabStop") {
+                editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
               }
+              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+              return true;
             }
 
-            if (!reverse) {
-              return insertTabStopAt(computeNextDeltaMm());
+            if (!reverse && TabStopNode) {
+              const curMm = measureCurrentCursorMm();
+              const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+              insertTabStopAt(targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm);
+              return true;
             }
-            return removePrecedingTabStop();
+
+            if (reverse && empty && $from.nodeBefore?.type?.name === "tabStop") {
+              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
+              return true;
+            }
+
+            if (!reverse && editor.commands.sinkListItem) {
+              editor.chain().focus().sinkListItem("listItem").run();
+              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+              return true;
+            }
+            if (reverse && editor.commands.liftListItem) {
+              editor.chain().focus().liftListItem("listItem").run();
+              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+              return true;
+            }
+            return true;
           }
 
           const info = safeRun(() => getActiveBlockInfo(), null);
           if (!info) return false;
 
-          if (!reverse) {
-            return insertTabStopAt(computeNextDeltaMm());
+          if (!reverse && TabStopNode) {
+            const curMm = measureCurrentCursorMm();
+            const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+            const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
+            return insertTabStopAt(deltaMm);
           }
-          return removePrecedingTabStop();
+
+          if (reverse) {
+            const { state } = editor;
+            const { $from, empty } = state.selection;
+            if (empty && $from.nodeBefore?.type?.name === "tabStop") {
+              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
+              return true;
+            }
+          }
+          return false;
         };
 
         const adapterApi = {
@@ -2316,7 +2310,6 @@
           getSelectionIndentMetrics: api.getSelectionIndentMetrics,
           indentByTab: (opts) => runIndentByTab(opts),
           handleBackspaceStep: () => {
-            if (removePrecedingTabStop()) return true;
             if (editor.isActive("bulletList") || editor.isActive("orderedList")) {
               const { state } = editor;
               const { $from, empty } = state.selection;
