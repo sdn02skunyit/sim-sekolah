@@ -2294,7 +2294,6 @@
 
           // 4. Tab normal: lompat ke tab stop ruler terdekat (atau pakai stepMm)
 const info = safeRun(() => getActiveBlockInfo(), null);
-if (!info && !editor.isFocused) return false;
 
 if (typeof insertTabStopAt === "function") {
   const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
