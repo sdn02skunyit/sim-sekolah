@@ -2278,7 +2278,29 @@
             return true;
           }
 
-          const runIndentByTab = (opts = {}) => {
+          const info = safeRun(() => getActiveBlockInfo(), null);
+          if (!info) return false;
+
+          if (!reverse && TabStopNode) {
+            const curMm = measureCurrentCursorMm();
+            const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+            const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
+            return insertTabStopAt(deltaMm);
+          }
+
+          if (reverse) {
+            const { state } = editor;
+            const { $from, empty } = state.selection;
+            if (empty && $from.nodeBefore?.type?.name === "tabStop") {
+              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
+              return true;
+            }
+          }
+          return false;
+        };
+
+
+    const runIndentByTab = (opts = {}) => {
           const reverse = Boolean(opts.reverse);
           const stepMm = Number(opts.stepMm) > 0 ? Number(opts.stepMm) : 12.7;
           const rawStops = Array.isArray(opts.tabStopsMm) && opts.tabStopsMm.length
@@ -2341,7 +2363,8 @@
 
           return false;
         };
-
+    
+    
         const adapterApi = {
           getHtml: () => editor.getHTML(),
           setHtml: (html) => {
