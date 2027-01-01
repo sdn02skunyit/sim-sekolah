@@ -2278,16 +2278,46 @@
             return true;
           }
 
-          const info = safeRun(() => getActiveBlockInfo(), null);
-          if (!info) return false;
+          const runIndentByTab = (opts = {}) => {
+          const reverse = Boolean(opts.reverse);
+          const stepMm = Number(opts.stepMm) > 0 ? Number(opts.stepMm) : 12.7;
+          const rawStops = Array.isArray(opts.tabStopsMm) && opts.tabStopsMm.length
+            ? opts.tabStopsMm
+            : (Array.isArray(window.__rteTabStopsMm) ? window.__rteTabStopsMm : []);
+          const sortedStops = rawStops
+            .map(Number)
+            .filter((n) => Number.isFinite(n) && n > 0)
+            .sort((a, b) => a - b);
 
-          if (!reverse && TabStopNode) {
-            const curMm = measureCurrentCursorMm();
-            const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-            const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
-            return insertTabStopAt(deltaMm);
+          // 1. Di dalam tabel: biarkan Tiptap/ProseMirror pindah sel
+          if (editor.isActive("table")) {
+            const cmd = reverse ? "goToPreviousCell" : "goToNextCell";
+            if (typeof editor.commands?.[cmd] === "function") {
+              return editor.chain().focus()[cmd]().run();
+            }
+            return false;
           }
 
+          // 2. Di dalam list: Tab = nest (sink), Shift+Tab = lift
+          if (editor.isActive("bulletList") || editor.isActive("orderedList")) {
+            const { state } = editor;
+            const { $from, empty } = state.selection;
+            if (reverse) {
+              if (editor.can().liftListItem("listItem")) {
+                return editor.chain().focus().liftListItem("listItem").run();
+              }
+              return false;
+            }
+            // Nest hanya jika di awal item list atau ada seleksi, biar tidak aneh di tengah kalimat
+            if (!empty || $from.parentOffset === 0) {
+              if (editor.can().sinkListItem("listItem")) {
+                return editor.chain().focus().sinkListItem("listItem").run();
+              }
+            }
+            return true;
+          }
+
+          // 3. Shift+Tab di luar list: hapus node tabStop tepat di kiri kursor
           if (reverse) {
             const { state } = editor;
             const { $from, empty } = state.selection;
@@ -2295,7 +2325,20 @@
               editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
               return true;
             }
+            return false;
           }
+
+          // 4. Tab normal: lompat ke tab stop ruler terdekat (atau pakai stepMm)
+          const info = safeRun(() => getActiveBlockInfo(), null);
+          if (!info && !editor.isFocused) return false;
+
+          if (typeof TabStopNode !== "undefined" && TabStopNode && typeof insertTabStopAt === "function") {
+            const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
+            const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+            const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
+            return Boolean(insertTabStopAt(deltaMm));
+          }
+
           return false;
         };
 
