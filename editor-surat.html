@@ -1846,13 +1846,32 @@
             extensions,
             editorProps: {
               handleKeyDown(view, event) {
-                if (event.key !== "Tab" && event.keyCode !== 9) return false;
-                event.preventDefault();
-                if (typeof runIndentByTab !== "function") return true;
-                const reverse = Boolean(event.shiftKey);
-                const sharedStops = Array.isArray(window.__rteTabStopsMm) ? window.__rteTabStopsMm : [];
-                return Boolean(runIndentByTab({ reverse, tabStopsMm: sharedStops, stepMm: 12.7 }));
-              }
+  if (event.key !== "Tab" && event.keyCode !== 9) return false;
+
+  if (typeof runIndentByTab !== "function") {
+    return false;
+  }
+
+  const reverse = Boolean(event.shiftKey);
+  const sharedStops = Array.isArray(window.__rteTabStopsMm)
+    ? window.__rteTabStopsMm
+    : [];
+
+  const handled = Boolean(
+    runIndentByTab({
+      reverse,
+      tabStopsMm: sharedStops,
+      stepMm: 12.7
+    })
+  );
+
+  if (handled) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  return handled;
+}
             },
             onUpdate: () => {
               ensureStoredTypoWhenEmpty();
