@@ -1969,17 +1969,35 @@
         };
 
         const insertTabStopAt = (mmVal) => {
-  const view = editor?.view;
-  const nodeType = view?.state?.schema?.nodes?.tabStop;
-  if (!view || !nodeType) return false;
+  const ed = typeof editor !== "undefined" ? editor : null;
+  const view = ed?.view;
+  if (!ed || ed.isDestroyed || !view || view.isDestroyed) return false;
+
+  const nodeType = view.state?.schema?.nodes?.tabStop;
+  if (!nodeType) {
+    console.warn("[tabStop] schema node 'tabStop' tidak ditemukan");
+    return false;
+  }
+
   const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
-  return safeRun(() => {
+
+  try {
     const { state } = view;
     const node = nodeType.create({ mm: cleanMm });
-    const tr = state.tr.replaceSelectionWith(node, false).scrollIntoView();
-    view.dispatch(tr);
+    let tr = state.tr.replaceSelectionWith(node, false);
+
+    // Pindahkan kursor tepat setelah node tabStop agar tidak terjebak di atom
+    const afterPos = Math.min(tr.doc.content.size, state.selection.from + node.nodeSize);
+    const SelectionRef = state.selection.constructor;
+    if (SelectionRef?.near) {
+      tr = tr.setSelection(SelectionRef.near(tr.doc.resolve(afterPos), 1));
+    }
+    view.dispatch(tr.scrollIntoView());
     return true;
-  }, false);
+  } catch (err) {
+    console.error("[tabStop] gagal insertTabStopAt:", err);
+    return false;
+  }
 };
 
         const api = {
