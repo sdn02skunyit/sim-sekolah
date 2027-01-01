@@ -289,10 +289,10 @@
   background: #dbeafe !important;
 }
 
-/* Ruler MS Word: 26px, tick mayor + sub-tick + angka unit + snap magnet + 3-marker indent + Left Tab Stop */
+/* Ruler MS Word: ramping & lebih tipis + tick mark lebih pendek */
 .rte-tab-ruler {
   position: relative;
-  height: 26px;
+  height: 21px;
   margin: 0;
   padding: 0;
   border-top: 1px solid #cbd5e1;
@@ -326,29 +326,29 @@
 }
 
 .rte-ruler-tick--sub {
-  height: 4px;
+  height: 3px;
   background: #94a3b8;
 }
 
 .rte-ruler-tick--mid {
-  height: 7px;
+  height: 5px;
   background: #475569;
 }
 
 .rte-ruler-tick--major {
-  height: 11px;
+  height: 7px;
   background: #334155;
 }
 
 .rte-ruler-tick-label {
   position: absolute;
-  top: 1px;
+  top: 0px;
   transform: translateX(-50%);
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 600;
   color: #334155;
-  line-height: 1;
+  line-height: 1.1;
   pointer-events: none;
   white-space: nowrap;
 }
@@ -365,7 +365,7 @@
   position: absolute;
   transform: translateX(-50%);
   width: 12px;
-  height: 8px;
+  height: 7px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -390,7 +390,7 @@
 
 .rte-indent-handle svg {
   width: 12px;
-  height: 8px;
+  height: 7px;
   display: block;
   overflow: visible;
 }
@@ -406,7 +406,7 @@
 .rte-indent-handle--left {
   bottom: 0;
   width: 12px;
-  height: 5px;
+  height: 4px;
   filter: drop-shadow(0 0.75px 0.5px rgba(15, 23, 42, 0.35));
 }
 
@@ -425,14 +425,14 @@
   bottom: 0;
   transform: translateX(-50%);
   padding: 0 3px;
-  height: 11px;
-  line-height: 10px;
+  height: 10px;
+  line-height: 9px;
   border: 1px solid #1d4ed8;
   border-radius: 2px 2px 0 0;
   background: #dbeafe;
   color: #1e3a8a;
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 800;
   cursor: ew-resize;
   z-index: 22;
