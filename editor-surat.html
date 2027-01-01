@@ -1693,6 +1693,14 @@
             return [{ tag: "span[data-tab-stop]" }, { tag: "span[data-tab-stop-mm]" }];
           },
           renderHTML({ HTMLAttributes }) {
+  const prevStyle = String(HTMLAttributes?.style || "").trim().replace(/;+$/, "");
+  const mergedStyle = [
+    "display: inline-block",
+    "vertical-align: baseline",
+    prevStyle
+  ].filter(Boolean).join("; ");
+  return ["span", { ...HTMLAttributes, style: mergedStyle }];
+}
             return ["span", HTMLAttributes];
           }
         }) : null;
@@ -1847,11 +1855,16 @@
             editorProps: {
               handleKeyDown(view, event) {
                 if (event.key !== "Tab" && event.keyCode !== 9) return false;
-                event.preventDefault();
-                if (typeof runIndentByTab !== "function") return true;
-                const reverse = Boolean(event.shiftKey);
-                const sharedStops = Array.isArray(window.__rteTabStopsMm) ? window.__rteTabStopsMm : [];
-                return Boolean(runIndentByTab({ reverse, tabStopsMm: sharedStops, stepMm: 12.7 }));
+if (typeof runIndentByTab !== "function") return false;
+const reverse = Boolean(event.shiftKey);
+const sharedStops = Array.isArray(window.__rteTabStopsMm) ? window.__rteTabStopsMm : [];
+const handled = Boolean(runIndentByTab({ reverse, tabStopsMm: sharedStops, stepMm: 12.7 }));
+if (handled) {
+  event.preventDefault();
+  event.stopPropagation();
+  return true;
+}
+return false;
               }
             },
             onUpdate: () => {
@@ -1952,30 +1965,59 @@
 
         // Samakan kalibrasi posisi kursor dengan contentWidthMm di ruler
         const measureCurrentCursorMm = () => {
-          try {
-            const pageEl = document.getElementById("rtePage");
-            const editorRect = element.getBoundingClientRect();
-            const coords = editor.view.coordsAtPos(editor.state.selection.from);
-            const paperWidthMm = pageEl ? (parseFloat(pageEl.style.width) || (pageEl.classList.contains("is-f4") ? 215 : 210)) : 210;
-            const contentWidthMm = Math.max(60, paperWidthMm - 40);
-            if (editorRect.width > 40) {
-              const relPx = Math.max(0, (coords.left || editorRect.left) - editorRect.left);
-              return Math.max(0, (relPx / editorRect.width) * contentWidthMm);
-            }
-            return 0;
-          } catch (e) {
-            return 0;
-          }
-        };
+  try {
+    const pageEl = document.getElementById("rtePage");
+    const editorRect = element.getBoundingClientRect();
+    const coords = editor.view.coordsAtPos(editor.state.selection.from);
+    if (!editorRect || editorRect.width <= 40) return 0;
 
-        const insertTabStopAt = (mmVal) => {
-          if (!TabStopNode) return false;
-          const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
-          return editor.chain().focus().insertContent({
-            type: "tabStop",
-            attrs: { mm: cleanMm }
-          }).run();
-        };
+    const cs = window.getComputedStyle(element);
+    const padLeftPx = parseFloat(cs.paddingLeft) || 0;
+    const innerLeft = editorRect.left + padLeftPx;
+    const innerWidth = Math.max(40, editorRect.width - padLeftPx - (parseFloat(cs.paddingRight) || 0));
+
+    const paperWidthMm = pageEl
+      ? (parseFloat(pageEl.style.width) || (pageEl.classList.contains("is-f4") ? 215 : 210))
+      : 210;
+    const contentWidthMm = Math.max(60, paperWidthMm - 40);
+
+    const relPx = Math.max(0, Math.min(innerWidth, (coords.left || innerLeft) - innerLeft));
+    return (relPx / innerWidth) * contentWidthMm;
+  } catch (e) {
+    return 0;
+  }
+};
+
+const insertTabStopAt = (mmVal) => {
+  if (!TabStopNode) return false;
+  const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
+  return editor.chain().focus().insertContent({
+    type: "tabStop",
+    attrs: { mm: cleanMm }
+  }).run();
+};
+
+const insertNextTabStop = (sortedStops, stepMm) => {
+  if (!TabStopNode) return false;
+  const curMm = measureCurrentCursorMm();
+  const nextStop = sortedStops.find((mm) => mm > curMm + 1.5);
+  const deltaMm = nextStop !== undefined ? Math.max(2, nextStop - curMm) : stepMm;
+  return insertTabStopAt(deltaMm);
+};
+
+const deletePrecedingTabStop = () => {
+  const { state } = editor;
+  const { $from, empty } = state.selection;
+  if (!empty) return false;
+  const before = $from.nodeBefore;
+  if (before && before.type && before.type.name === "tabStop") {
+    const tr = state.tr.delete($from.pos - before.nodeSize, $from.pos);
+    editor.view.dispatch(tr);
+    return true;
+  }
+  return false;
+};
+        
 
         const api = {
           hasUnderline: Boolean(Underline),
@@ -2125,25 +2167,25 @@
             };
           },
           applyBulletStyle: (styleKey, opts = {}) => {
-            if (!editor.isActive("bulletList")) {
-              editor.chain().focus().toggleBulletList().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
-            } else if (opts.forceStyle) {
-              editor.chain().focus().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
-            } else {
-              editor.chain().focus().toggleBulletList().run();
-            }
-            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-          },
-          applyNumberStyle: (styleKey, opts = {}) => {
-            if (!editor.isActive("orderedList")) {
-              editor.chain().focus().toggleOrderedList().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
-            } else if (opts.forceStyle) {
-              editor.chain().focus().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
-            } else {
-              editor.chain().focus().toggleOrderedList().run();
-            }
-            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-          },
+  if (!editor.isActive("bulletList")) {
+    editor.chain().focus().toggleBulletList().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
+  } else if (opts.forceStyle) {
+    editor.chain().focus().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
+  } else {
+    editor.chain().focus().toggleBulletList().run();
+  }
+  window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+},
+applyNumberStyle: (styleKey, opts = {}) => {
+  if (!editor.isActive("orderedList")) {
+    editor.chain().focus().toggleOrderedList().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
+  } else if (opts.forceStyle) {
+    editor.chain().focus().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
+  } else {
+    editor.chain().focus().toggleOrderedList().run();
+  }
+  window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+},
           toggleTableBorderless: () => {
             if (!hasTable) return;
             const current = String(safeRun(() => editor.getAttributes("table")?.["data-borderless"], "false") || "false");
@@ -2213,94 +2255,67 @@
         };
 
         runIndentByTab = ({ reverse = false, tabStopsMm = [], stepMm = 12.7 } = {}) => {
-          if (!editor || editor.isDestroyed) return false;
+  if (!editor || editor.isDestroyed) return false;
 
-          if (hasTable && editor.isActive("table")) {
-            const ok = reverse ? editor.commands.goToPreviousCell() : editor.commands.goToNextCell();
-            if (!ok && !reverse) {
-              editor.chain().focus().addRowAfter().run();
-            }
-            return true;
-          }
+  if (hasTable && editor.isActive("table")) {
+    const ok = reverse ? editor.commands.goToPreviousCell() : editor.commands.goToNextCell();
+    if (!ok && !reverse && editor.commands.addRowAfter) {
+      editor.chain().focus().addRowAfter().run();
+    }
+    return true;
+  }
 
-          const sortedStops = (Array.isArray(tabStopsMm) ? tabStopsMm : [])
-            .map((v) => Number(v))
-            .filter((v) => Number.isFinite(v) && v > 0)
-            .sort((a, b) => a - b);
+  const sortedStops = (Array.isArray(tabStopsMm) ? tabStopsMm : [])
+    .map((v) => Number(v))
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
 
-          const listInfo = safeRun(() => getActiveListInfo(), null);
-          if (listInfo) {
-            const { state } = editor;
-            const { $from, empty } = state.selection;
-            const atStartOfItem = empty && $from.parentOffset === 0;
+  const listInfo = safeRun(() => getActiveListInfo(), null);
+  if (listInfo) {
+    const { $from, empty } = editor.state.selection;
+    const atStartOfItem = empty && $from.parentOffset === 0;
 
-            // Saat di awal item list, prioritaskan nesting/unnesting list ala MS Word
-            if (!reverse && atStartOfItem && editor.commands.sinkListItem) {
-              const sunk = editor.chain().focus().sinkListItem("listItem").run();
-              if (!sunk && TabStopNode) {
-                const curMm = measureCurrentCursorMm();
-                const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-                insertTabStopAt(targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm);
-              }
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
+    if (!reverse) {
+      if (atStartOfItem && editor.commands.sinkListItem) {
+        const sunk = editor.chain().focus().sinkListItem("listItem").run();
+        if (sunk) {
+          window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+          return true;
+        }
+      }
+      const inserted = insertNextTabStop(sortedStops, stepMm);
+      if (inserted) {
+        window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+        return true;
+      }
+      if (editor.commands.sinkListItem) {
+        return editor.chain().focus().sinkListItem("listItem").run();
+      }
+      return false;
+    }
 
-            if (reverse && atStartOfItem && editor.commands.liftListItem) {
-              const lifted = editor.chain().focus().liftListItem("listItem").run();
-              if (!lifted && $from.nodeBefore?.type?.name === "tabStop") {
-                editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-              }
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
+    if (atStartOfItem && editor.commands.liftListItem) {
+      const lifted = editor.chain().focus().liftListItem("listItem").run();
+      if (lifted) {
+        window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+        return true;
+      }
+    }
+    if (deletePrecedingTabStop()) return true;
+    if (editor.commands.liftListItem) {
+      return editor.chain().focus().liftListItem("listItem").run();
+    }
+    return false;
+  }
 
-            // Saat di tengah teks dalam list, lompat ke Left Tab atau sisip tabStop
-            if (!reverse && TabStopNode) {
-              const curMm = measureCurrentCursorMm();
-              const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-              insertTabStopAt(targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm);
-              return true;
-            }
+  const info = safeRun(() => getActiveBlockInfo(), null);
+  if (!info) return false;
 
-            if (reverse && empty && $from.nodeBefore?.type?.name === "tabStop") {
-              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-              return true;
-            }
-
-            if (!reverse && editor.commands.sinkListItem) {
-              editor.chain().focus().sinkListItem("listItem").run();
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
-            if (reverse && editor.commands.liftListItem) {
-              editor.chain().focus().liftListItem("listItem").run();
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-              return true;
-            }
-            return true;
-          }
-
-          const info = safeRun(() => getActiveBlockInfo(), null);
-          if (!info) return false;
-
-          if (!reverse && TabStopNode) {
-            const curMm = measureCurrentCursorMm();
-            const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
-            const deltaMm = targetStop !== undefined ? (targetStop - curMm) : stepMm;
-            return insertTabStopAt(deltaMm);
-          }
-
-          if (reverse) {
-            const { state } = editor;
-            const { $from, empty } = state.selection;
-            if (empty && $from.nodeBefore?.type?.name === "tabStop") {
-              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-              return true;
-            }
-          }
-          return false;
-        };
+  if (!reverse) {
+    return insertNextTabStop(sortedStops, stepMm);
+  }
+  return deletePrecedingTabStop();
+};
 
         const adapterApi = {
           getHtml: () => editor.getHTML(),
