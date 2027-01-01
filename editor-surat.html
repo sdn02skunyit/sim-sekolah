@@ -1989,28 +1989,29 @@ const TabStopNode = TabStopNodeBase
 
   const nodeType = view.state?.schema?.nodes?.tabStop;
   if (!nodeType) {
-    console.warn("[tabStop] schema node 'tabStop' tidak ditemukan");
-    return false;
-  }
-
-  const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
-
-  try {
-    const { state } = view;
-    const node = nodeType.create({ mm: cleanMm });
-    let tr = state.tr.replaceSelectionWith(node, false);
-
-    // Pindahkan kursor tepat setelah node tabStop agar tidak terjebak di atom
-    const afterPos = Math.min(tr.doc.content.size, state.selection.from + node.nodeSize);
-    const SelectionRef = state.selection.constructor;
-    if (SelectionRef?.near) {
-      tr = tr.setSelection(SelectionRef.near(tr.doc.resolve(afterPos), 1));
-    }
-    view.dispatch(tr.scrollIntoView());
-    return true;
-  } catch (err) {
-    console.error("[tabStop] gagal insertTabStopAt:", err);
-    return false;
+    // Fallback: geser indentasi baris pertama / blok jika schema tabStop belum terdaftar
+    const entries = typeof getTargetBlockEntries === "function" ? getTargetBlockEntries() : [];
+    if (!entries.length) return false;
+    return safeRun(() => {
+      const tr = view.state.tr;
+      entries.forEach(({ node, pos }) => {
+        const currentStyle = node.attrs?.style || "";
+        const metrics = typeof parseIndentMetrics === "function"
+          ? parseIndentMetrics(currentStyle)
+          : { marginLeftMm: 0, textIndentMm: 0, lineHeight: "" };
+        const nextFirstLine = Math.max(0, (Number(metrics.textIndentMm) || 0) + cleanMm);
+        const nextStyle = typeof buildStyleWithIndent === "function"
+          ? buildStyleWithIndent(currentStyle, {
+              marginLeftMm: metrics.marginLeftMm || 0,
+              textIndentMm: nextFirstLine,
+              lineHeight: metrics.lineHeight
+            })
+          : currentStyle;
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, style: nextStyle });
+      });
+      view.dispatch(tr.scrollIntoView());
+      return true;
+    }, false);
   }
 };
 
