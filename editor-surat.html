@@ -727,6 +727,26 @@
       const markerMatch = raw.match(/--rte-marker-left-mm:\s*([-\d.]+)mm/i);
       const textMatch = raw.match(/--rte-text-left-mm:\s*([-\d.]+)mm/i);
 
+      if (attrsObj && attrsObj.isList) {
+        const attrLeft = Number(attrsObj["data-indent-left-mm"]);
+        const attrFirst = Number(attrsObj["data-first-line-mm"]);
+        const attrHang = Number(attrsObj["data-hanging-mm"]);
+        if (Number.isFinite(attrLeft) || Number.isFinite(attrFirst)) {
+          const markerLeftMm = Number.isFinite(attrFirst) ? Math.max(0, attrFirst) : (markerMatch ? Math.max(0, parseFloat(markerMatch[1])) : 0);
+          const textLeftMm = Number.isFinite(attrLeft)
+            ? Math.max(markerLeftMm, attrLeft)
+            : (textMatch ? Math.max(markerLeftMm, parseFloat(textMatch[1])) : Math.max(markerLeftMm + 7.5, 7.5));
+          const hangingMm = Number.isFinite(attrHang) ? Math.max(0, attrHang) : Math.max(0, textLeftMm - markerLeftMm);
+          return {
+            isListIndent: true,
+            marginLeftMm: textLeftMm,
+            textIndentMm: -hangingMm,
+            firstLineMm: markerLeftMm,
+            hangingMm
+          };
+        }
+      }
+
       if (markerMatch || textMatch) {
         const markerLeftMm = markerMatch ? Math.max(0, parseFloat(markerMatch[1])) : 0;
         const textLeftMm = textMatch ? Math.max(markerLeftMm, parseFloat(textMatch[1])) : Math.max(markerLeftMm + 7.5, 7.5);
@@ -1434,6 +1454,7 @@
       ]);
 
       return {
+        Node: core.Node,
         Editor: core.Editor,
         StarterKit: starterKit.default,
         Paragraph: paragraphMod?.default || null,
@@ -1612,6 +1633,7 @@
         if (!mods) return mountFallback("mods null");
 
         const {
+          Node: TiptapNode,
           Editor,
           StarterKit,
           Paragraph,
@@ -1633,6 +1655,39 @@
           TableCell
         } = mods;
 
+        const TabStopNode = TiptapNode ? TiptapNode.create({
+          name: "tabStop",
+          group: "inline",
+          inline: true,
+          atom: true,
+          selectable: false,
+          addAttributes() {
+            return {
+              mm: {
+                default: 12.7,
+                parseHTML: (el) => {
+                  const v = parseFloat(el.getAttribute("data-tab-stop-mm") || el.style?.width || "12.7");
+                  return Number.isFinite(v) && v > 0 ? v : 12.7;
+                },
+                renderHTML: (attrs) => {
+                  const mm = Math.max(2, Math.round((Number(attrs.mm) || 12.7) * 10) / 10);
+                  return {
+                    "data-tab-stop": "true",
+                    "data-tab-stop-mm": String(mm),
+                    style: `width: ${mm}mm;`
+                  };
+                }
+              }
+            };
+          },
+          parseHTML() {
+            return [{ tag: "span[data-tab-stop]" }, { tag: "span[data-tab-stop-mm]" }];
+          },
+          renderHTML({ HTMLAttributes }) {
+            return ["span", HTMLAttributes, "\u200B"];
+          }
+        }) : null;
+
         const extensions = [
           StarterKit.configure({
             paragraph: Paragraph ? false : undefined,
@@ -1642,6 +1697,8 @@
             strike: Strike ? false : undefined
           })
         ];
+
+        if (TabStopNode) extensions.push(TabStopNode);
 
         const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
           addAttributes() {
@@ -1659,45 +1716,41 @@
         if (Paragraph) extensions.push(extendBlockWithStyle(Paragraph));
         if (Heading) extensions.push(extendBlockWithStyle(Heading));
 
-        if (BulletList) {
-          extensions.push(BulletList.extend({
-            addAttributes() {
-              return {
-                ...this.parent?.(),
-                "data-list-style": {
-                  default: "disc",
-                  parseHTML: (el) => el.getAttribute("data-list-style") || "disc",
-                  renderHTML: (attrs) => ({ "data-list-style": attrs["data-list-style"] || "disc" })
-                },
-                style: {
-                  default: null,
-                  parseHTML: (el) => el.getAttribute("style"),
-                  renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
-                }
-              };
-            }
-          }));
-        }
+        const extendListWithIndent = (BaseExt, defaultStyle) => BaseExt.extend({
+          addAttributes() {
+            return {
+              ...this.parent?.(),
+              "data-list-style": {
+                default: defaultStyle,
+                parseHTML: (el) => el.getAttribute("data-list-style") || defaultStyle,
+                renderHTML: (attrs) => ({ "data-list-style": attrs["data-list-style"] || defaultStyle })
+              },
+              "data-indent-left-mm": {
+                default: null,
+                parseHTML: (el) => el.getAttribute("data-indent-left-mm"),
+                renderHTML: (attrs) => (attrs["data-indent-left-mm"] != null ? { "data-indent-left-mm": String(attrs["data-indent-left-mm"]) } : {})
+              },
+              "data-first-line-mm": {
+                default: null,
+                parseHTML: (el) => el.getAttribute("data-first-line-mm"),
+                renderHTML: (attrs) => (attrs["data-first-line-mm"] != null ? { "data-first-line-mm": String(attrs["data-first-line-mm"]) } : {})
+              },
+              "data-hanging-mm": {
+                default: null,
+                parseHTML: (el) => el.getAttribute("data-hanging-mm"),
+                renderHTML: (attrs) => (attrs["data-hanging-mm"] != null ? { "data-hanging-mm": String(attrs["data-hanging-mm"]) } : {})
+              },
+              style: {
+                default: null,
+                parseHTML: (el) => el.getAttribute("style"),
+                renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
+              }
+            };
+          }
+        });
 
-        if (OrderedList) {
-          extensions.push(OrderedList.extend({
-            addAttributes() {
-              return {
-                ...this.parent?.(),
-                "data-list-style": {
-                  default: "decimal",
-                  parseHTML: (el) => el.getAttribute("data-list-style") || "decimal",
-                  renderHTML: (attrs) => ({ "data-list-style": attrs["data-list-style"] || "decimal" })
-                },
-                style: {
-                  default: null,
-                  parseHTML: (el) => el.getAttribute("style"),
-                  renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
-                }
-              };
-            }
-          }));
-        }
+        if (BulletList) extensions.push(extendListWithIndent(BulletList, "disc"));
+        if (OrderedList) extensions.push(extendListWithIndent(OrderedList, "decimal"));
 
         if (Underline) extensions.push(Underline);
         if (Strike) extensions.push(Strike);
@@ -1831,7 +1884,7 @@
           for (let d = $from.depth; d >= 1; d--) {
             const node = $from.node(d);
             if (isListNode(node)) {
-              return { node, pos: $from.before(d) };
+              return { node, pos: $from.before(d), depth: d };
             }
           }
           return null;
@@ -2057,7 +2110,12 @@
           getSelectionIndentMetrics: () => {
             const listInfo = safeRun(() => getActiveListInfo(), null);
             if (listInfo) {
-              return parseIndentMetrics(listInfo.node.attrs?.style || "", { isList: true });
+              return parseIndentMetrics(listInfo.node.attrs?.style || "", {
+                isList: true,
+                "data-indent-left-mm": listInfo.node.attrs?.["data-indent-left-mm"],
+                "data-first-line-mm": listInfo.node.attrs?.["data-first-line-mm"],
+                "data-hanging-mm": listInfo.node.attrs?.["data-hanging-mm"]
+              });
             }
             const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0, isListIndent: false };
@@ -2073,7 +2131,8 @@
               const currentStyle = listInfo.node.attrs?.style || "";
               const currentLh = parseLineHeightFromStyle(currentStyle);
               const markerLeftMm = cleanFirst;
-              const textLeftMm = Math.max(markerLeftMm, cleanLeft + cleanHang);
+              const textLeftMm = Math.max(markerLeftMm, cleanLeft);
+              const nextHang = Math.max(0, textLeftMm - markerLeftMm);
               const nextStyle = buildListStyleWithIndent(currentStyle, {
                 markerLeftMm,
                 textLeftMm,
@@ -2081,6 +2140,9 @@
               });
               const tr = editor.state.tr.setNodeMarkup(listInfo.pos, undefined, {
                 ...listInfo.node.attrs,
+                "data-indent-left-mm": String(Math.round(textLeftMm * 10) / 10),
+                "data-first-line-mm": String(Math.round(markerLeftMm * 10) / 10),
+                "data-hanging-mm": String(Math.round(nextHang * 10) / 10),
                 style: nextStyle
               });
               editor.view.dispatch(tr);
@@ -2135,7 +2197,20 @@
               .sort((a, b) => a - b);
 
             const listInfo = safeRun(() => getActiveListInfo(), null);
-            if (listInfo && !sortedStops.length) {
+            if (listInfo) {
+              const metrics = api.getSelectionIndentMetrics();
+              const nextStop = !reverse
+                ? sortedStops.find((mm) => mm > metrics.marginLeftMm + 0.5)
+                : undefined;
+
+              if (nextStop !== undefined && TabStopNode) {
+                editor.chain().focus().insertContent({
+                  type: "tabStop",
+                  attrs: { mm: nextStop }
+                }).run();
+                return true;
+              }
+
               if (!reverse && editor.commands.sinkListItem) {
                 editor.chain().focus().sinkListItem("listItem").run();
               } else if (reverse && editor.commands.liftListItem) {
@@ -2145,26 +2220,29 @@
               return true;
             }
 
-            if (sortedStops.length) {
-              const { state } = editor;
-              const { from, empty } = state.selection;
-              if (!reverse && empty) {
-                const info = safeRun(() => getActiveBlockInfo(), null);
-                const blockStart = info ? info.pos + 1 : 0;
-                const offsetMm = Math.max(0, ((from - blockStart) * 2.2));
-                const nextStop = sortedStops.find((mm) => mm > offsetMm + 1.5) ?? sortedStops[sortedStops.length - 1];
-                const spacerHtml = `<span data-tab-stop-mm="${nextStop}" style="display:inline-block;width:${nextStop}mm;">&#8203;</span>`;
-                editor.chain().focus().insertContent(spacerHtml).run();
-                return true;
-              }
-            }
-
             const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return false;
             const currentStyle = info.node.attrs?.style || "";
             const metrics = parseIndentMetrics(currentStyle);
             const currentLh = parseLineHeightFromStyle(currentStyle);
             const currentMm = metrics.marginLeftMm;
+
+            if (!reverse && TabStopNode && sortedStops.length) {
+              const { state } = editor;
+              const { from, empty } = state.selection;
+              if (empty) {
+                const blockStart = info.pos + 1;
+                const approxMm = Math.max(0, (from - blockStart) * 2.2);
+                const targetStop = sortedStops.find((mm) => mm > approxMm + 1.5);
+                if (targetStop !== undefined) {
+                  editor.chain().focus().insertContent({
+                    type: "tabStop",
+                    attrs: { mm: targetStop }
+                  }).run();
+                  return true;
+                }
+              }
+            }
 
             let nextMm = currentMm;
             if (!reverse) {
