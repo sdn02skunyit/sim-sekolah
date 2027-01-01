@@ -1928,6 +1928,33 @@
           return entries;
         };
 
+        const measureCurrentCursorMm = (blockStartPos) => {
+          try {
+            const pageEl = document.getElementById("rtePage");
+            const pageRect = pageEl ? pageEl.getBoundingClientRect() : null;
+            const editorRect = element.getBoundingClientRect();
+            const coords = editor.view.coordsAtPos(editor.state.selection.from);
+            const pxPerMm = pageRect && pageRect.width > 0
+              ? pageRect.width / ((parseFloat(pageEl.style.width) || 210))
+              : 3.7795;
+            const relPx = Math.max(0, (coords.left || editorRect.left) - editorRect.left);
+            return Math.max(0, relPx / pxPerMm);
+          } catch (e) {
+            const offset = Math.max(0, editor.state.selection.from - (blockStartPos + 1));
+            return offset * 2.2;
+          }
+        };
+
+        const insertTabStopAt = (mmVal) => {
+          if (!TabStopNode) return false;
+          const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
+          editor.chain().focus().insertContent({
+            type: "tabStop",
+            attrs: { mm: cleanMm }
+          }).run();
+          return true;
+        };
+
         const api = {
           hasUnderline: Boolean(Underline),
           hasSuperscript: Boolean(Superscript),
@@ -2091,6 +2118,7 @@
             } else {
               editor.chain().focus().toggleBulletList().run();
             }
+            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
           },
           applyNumberStyle: (styleKey, opts = {}) => {
             if (!editor.isActive("orderedList")) {
@@ -2100,6 +2128,7 @@
             } else {
               editor.chain().focus().toggleOrderedList().run();
             }
+            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
           },
           toggleTableBorderless: () => {
             if (!hasTable) return;
@@ -2198,17 +2227,13 @@
 
             const listInfo = safeRun(() => getActiveListInfo(), null);
             if (listInfo) {
-              const metrics = api.getSelectionIndentMetrics();
-              const nextStop = !reverse
-                ? sortedStops.find((mm) => mm > metrics.marginLeftMm + 0.5)
-                : undefined;
-
-              if (nextStop !== undefined && TabStopNode) {
-                editor.chain().focus().insertContent({
-                  type: "tabStop",
-                  attrs: { mm: nextStop }
-                }).run();
-                return true;
+              const curMm = measureCurrentCursorMm(listInfo.pos);
+              if (!reverse && TabStopNode && sortedStops.length) {
+                const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+                if (targetStop !== undefined) {
+                  insertTabStopAt(Math.max(2, targetStop - curMm));
+                  return true;
+                }
               }
 
               if (!reverse && editor.commands.sinkListItem) {
@@ -2222,50 +2247,28 @@
 
             const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return false;
-            const currentStyle = info.node.attrs?.style || "";
-            const metrics = parseIndentMetrics(currentStyle);
-            const currentLh = parseLineHeightFromStyle(currentStyle);
-            const currentMm = metrics.marginLeftMm;
 
-            if (!reverse && TabStopNode && sortedStops.length) {
+            if (!reverse && TabStopNode) {
+              const curMm = measureCurrentCursorMm(info.pos);
+              const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+              const deltaMm = targetStop !== undefined ? (targetStop - curMm) : stepMm;
+              insertTabStopAt(deltaMm);
+              return true;
+            }
+
+            if (reverse) {
               const { state } = editor;
-              const { from, empty } = state.selection;
+              const { $from, empty } = state.selection;
               if (empty) {
-                const blockStart = info.pos + 1;
-                const approxMm = Math.max(0, (from - blockStart) * 2.2);
-                const targetStop = sortedStops.find((mm) => mm > approxMm + 1.5);
-                if (targetStop !== undefined) {
-                  editor.chain().focus().insertContent({
-                    type: "tabStop",
-                    attrs: { mm: targetStop }
-                  }).run();
+                const nodeBefore = $from.nodeBefore;
+                if (nodeBefore && nodeBefore.type?.name === "tabStop") {
+                  const delFrom = $from.pos - nodeBefore.nodeSize;
+                  editor.view.dispatch(state.tr.delete(delFrom, $from.pos));
                   return true;
                 }
               }
             }
-
-            let nextMm = currentMm;
-            if (!reverse) {
-              const nextStop = sortedStops.find((mm) => mm > currentMm + 0.5);
-              nextMm = nextStop !== undefined ? nextStop : Math.round((currentMm + stepMm) * 10) / 10;
-            } else {
-              const prevStops = sortedStops.filter((mm) => mm < currentMm - 0.5);
-              nextMm = prevStops.length ? prevStops[prevStops.length - 1] : Math.max(0, Math.round((currentMm - stepMm) * 10) / 10);
-            }
-
-            const nextStyle = buildStyleWithIndent(currentStyle, {
-              marginLeftMm: nextMm,
-              textIndentMm: metrics.textIndentMm,
-              lineHeight: currentLh || undefined
-            });
-            const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
-              ...info.node.attrs,
-              style: nextStyle
-            });
-            editor.view.dispatch(tr);
-            editor.commands.focus();
-            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
-            return true;
+            return false;
           },
           handleBackspaceStep: () => {
             if (editor.isActive("bulletList") || editor.isActive("orderedList")) {
@@ -2277,6 +2280,7 @@
                   : editor.chain().focus().toggleOrderedList();
                 listCmd.run();
                 if (isDocCompletelyEmpty()) safeRun(() => applyStoredTypoMark(lastActiveTypo));
+                window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
                 return true;
               }
             }
