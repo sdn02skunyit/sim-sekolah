@@ -37,7 +37,7 @@
   let tableResizeCleanup = null;
   let tabKeyCleanup = null;
   let tabStopsMm = [];
-  let rulerIndentState = { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0 };
+  let rulerIndentState = { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0, isListIndent: false };
   const comboPortalAnchors = new Map();
 
   function pad2(n) {
@@ -462,24 +462,6 @@
     if (!silent) markDirty();
   }
 
-  function getNextTabIndentMm(currentMm, reverse) {
-    const sortedStops = tabStopsMm
-      .map(function (v) { return Number(v); })
-      .filter(function (v) { return Number.isFinite(v) && v > 0; })
-      .sort(function (a, b) { return a - b; });
-
-    if (!reverse) {
-      const nextStop = sortedStops.find(function (mm) { return mm > currentMm + 0.5; });
-      return nextStop !== undefined
-        ? nextStop
-        : Math.round((currentMm + TAB_STEP_MM) * 10) / 10;
-    }
-
-    const prevStops = sortedStops.filter(function (mm) { return mm < currentMm - 0.5; });
-    if (prevStops.length) return prevStops[prevStops.length - 1];
-    return Math.max(0, Math.round((currentMm - TAB_STEP_MM) * 10) / 10);
-  }
-
   function insertTabIndentation(reverse) {
     if (editorAdapter && typeof editorAdapter.indentByTab === "function") {
       editorAdapter.indentByTab({ reverse: Boolean(reverse), tabStopsMm: tabStopsMm.slice(), stepMm: TAB_STEP_MM });
@@ -501,10 +483,25 @@
     block = block && block.closest ? block.closest("p, h1, h2, h3, li, td, th, div") : null;
     if (!block || !editorEl.contains(block) || block === editorEl) return;
 
-    const currentMm = parseFloat(block.dataset.tabIndentMm || block.style.marginLeft) || 0;
-    const nextMm = getNextTabIndentMm(currentMm, Boolean(reverse));
-    block.dataset.tabIndentMm = String(nextMm);
-    block.style.marginLeft = nextMm > 0 ? nextMm + "mm" : "";
+    const sortedStops = tabStopsMm
+      .map(function (v) { return Number(v); })
+      .filter(function (v) { return Number.isFinite(v) && v > 0; })
+      .sort(function (a, b) { return a - b; });
+
+    const nextMm = sortedStops.length ? sortedStops[0] : TAB_STEP_MM;
+    const span = document.createElement("span");
+    span.setAttribute("data-tab-stop-mm", String(nextMm));
+    span.style.display = "inline-block";
+    span.style.width = nextMm + "mm";
+    span.textContent = "\u200B";
+
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    range.insertNode(span);
+    range.setStartAfter(span);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
 
     syncPageBreakGuides();
     markDirty();
@@ -593,6 +590,24 @@
     };
   }
 
+  function createHandleSvg(direction) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 12 8");
+    const poly = document.createElementNS(ns, "polygon");
+    if (direction === "down") {
+      poly.setAttribute("points", "1,1 11,1 6,7");
+    } else {
+      poly.setAttribute("points", "6,1 11,7 1,7");
+    }
+    poly.setAttribute("fill", "#ffffff");
+    poly.setAttribute("stroke", "#334155");
+    poly.setAttribute("stroke-width", "1");
+    poly.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(poly);
+    return svg;
+  }
+
   function bindTabRuler() {
     const workspace = document.querySelector(".rte-workspace");
     const paperBar = document.querySelector(".rte-paper-bar");
@@ -604,7 +619,7 @@
       ruler = document.createElement("div");
       ruler.id = "rteTabRuler";
       ruler.className = "rte-tab-ruler";
-      ruler.setAttribute("title", "Ruler MS Word: drag 3 segitiga/kotak untuk indent, klik untuk Left Tab Stop");
+      ruler.setAttribute("title", "Ruler MS Word: drag 3 handle indent (putih bertepi) & Left Tab Stop");
     }
 
     if (paperBar) {
@@ -651,9 +666,15 @@
       track.style.width = cal.trackWidthPx + "px";
       ruler.appendChild(track);
 
+      const isList = Boolean(rulerIndentState.isListIndent);
       const leftMm = Math.max(0, Number(rulerIndentState.marginLeftMm) || 0);
-      const firstMm = Math.max(leftMm, Number(rulerIndentState.firstLineMm) || leftMm);
-      const hangMm = Math.max(leftMm, leftMm + (Number(rulerIndentState.hangingMm) || 0));
+      const hangDelta = Math.max(0, Number(rulerIndentState.hangingMm) || 0);
+      const firstMm = isList
+        ? Math.max(0, Number(rulerIndentState.firstLineMm) || 0)
+        : Math.max(leftMm, Number(rulerIndentState.firstLineMm) || leftMm);
+      const hangMm = isList
+        ? Math.max(firstMm, leftMm)
+        : Math.max(leftMm, leftMm + hangDelta);
 
       const clientXToContentMm = function (clientX) {
         const cur = computeRulerCalibration(ruler, page);
@@ -662,16 +683,25 @@
         return Math.round(ratio * cur.contentWidthMm * 10) / 10;
       };
 
-      const makeIndentHandle = function (cls, title, mmValue, onDragMm) {
+      const makeIndentHandle = function (cls, title, mmValue, svgDir, onDragMm) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "rte-indent-handle " + cls;
         btn.style.left = ((mmValue / contentWidthMm) * 100) + "%";
         btn.title = title + " (" + Math.round(mmValue * 10) / 10 + " mm)";
 
+        if (svgDir) {
+          btn.appendChild(createHandleSvg(svgDir));
+        } else {
+          const box = document.createElement("span");
+          box.className = "rte-left-box";
+          btn.appendChild(box);
+        }
+
         btn.addEventListener("mousedown", function (ev) {
           ev.preventDefault();
           ev.stopPropagation();
+          btn.classList.add("is-dragging");
 
           const onMove = function (moveEv) {
             const nextMm = clientXToContentMm(moveEv.clientX);
@@ -684,6 +714,7 @@
           };
 
           const onUp = function () {
+            btn.classList.remove("is-dragging");
             window.removeEventListener("mousemove", onMove);
             window.removeEventListener("mouseup", onUp);
             hideGuide();
@@ -701,17 +732,37 @@
 
       makeIndentHandle(
         "rte-indent-handle--first",
-        "First-Line Indent (segitiga atas)",
+        isList ? "Posisi Bullet/Nomor (First-Line)" : "First-Line Indent (segitiga atas)",
         firstMm,
+        "down",
         function (nextFirstMm) {
-          const nextFirst = Math.max(leftMm, nextFirstMm);
-          rulerIndentState = {
-            marginLeftMm: leftMm,
-            firstLineMm: nextFirst,
-            hangingMm: 0
-          };
-          if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
-            editorAdapter.setRulerIndent({ leftMm: leftMm, firstLineMm: nextFirst, hangingMm: 0 });
+          if (isList) {
+            const nextMarker = Math.max(0, nextFirstMm);
+            const nextText = Math.max(nextMarker, leftMm);
+            rulerIndentState = {
+              isListIndent: true,
+              marginLeftMm: nextText,
+              firstLineMm: nextMarker,
+              hangingMm: Math.max(0, nextText - nextMarker)
+            };
+            if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+              editorAdapter.setRulerIndent({
+                leftMm: nextText,
+                firstLineMm: nextMarker,
+                hangingMm: Math.max(0, nextText - nextMarker)
+              });
+            }
+          } else {
+            const nextFirst = Math.max(leftMm, nextFirstMm);
+            rulerIndentState = {
+              isListIndent: false,
+              marginLeftMm: leftMm,
+              firstLineMm: nextFirst,
+              hangingMm: 0
+            };
+            if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+              editorAdapter.setRulerIndent({ leftMm: leftMm, firstLineMm: nextFirst, hangingMm: 0 });
+            }
           }
           renderMarkers();
           syncPageBreakGuides();
@@ -721,17 +772,36 @@
 
       makeIndentHandle(
         "rte-indent-handle--hanging",
-        "Hanging Indent (segitiga bawah)",
+        isList ? "Batas Teks Daftar (Hanging)" : "Hanging Indent (segitiga bawah)",
         hangMm,
+        "up",
         function (nextHangMm) {
-          const hangDelta = Math.max(0, nextHangMm - leftMm);
-          rulerIndentState = {
-            marginLeftMm: leftMm,
-            firstLineMm: leftMm,
-            hangingMm: hangDelta
-          };
-          if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
-            editorAdapter.setRulerIndent({ leftMm: leftMm, firstLineMm: leftMm, hangingMm: hangDelta });
+          if (isList) {
+            const nextText = Math.max(firstMm, nextHangMm);
+            rulerIndentState = {
+              isListIndent: true,
+              marginLeftMm: nextText,
+              firstLineMm: firstMm,
+              hangingMm: Math.max(0, nextText - firstMm)
+            };
+            if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+              editorAdapter.setRulerIndent({
+                leftMm: nextText,
+                firstLineMm: firstMm,
+                hangingMm: Math.max(0, nextText - firstMm)
+              });
+            }
+          } else {
+            const deltaHang = Math.max(0, nextHangMm - leftMm);
+            rulerIndentState = {
+              isListIndent: false,
+              marginLeftMm: leftMm,
+              firstLineMm: leftMm,
+              hangingMm: deltaHang
+            };
+            if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+              editorAdapter.setRulerIndent({ leftMm: leftMm, firstLineMm: leftMm, hangingMm: deltaHang });
+            }
           }
           renderMarkers();
           syncPageBreakGuides();
@@ -743,20 +813,40 @@
         "rte-indent-handle--left",
         "Left / Block Indent (kotak bawah)",
         leftMm,
+        null,
         function (nextLeftMm) {
           const delta = nextLeftMm - leftMm;
-          const nextFirst = Math.max(nextLeftMm, firstMm + delta);
-          rulerIndentState = {
-            marginLeftMm: nextLeftMm,
-            firstLineMm: nextFirst,
-            hangingMm: rulerIndentState.hangingMm
-          };
-          if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
-            editorAdapter.setRulerIndent({
-              leftMm: nextLeftMm,
+          if (isList) {
+            const nextMarker = Math.max(0, firstMm + delta);
+            const nextText = Math.max(nextMarker, nextLeftMm);
+            rulerIndentState = {
+              isListIndent: true,
+              marginLeftMm: nextText,
+              firstLineMm: nextMarker,
+              hangingMm: Math.max(0, nextText - nextMarker)
+            };
+            if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+              editorAdapter.setRulerIndent({
+                leftMm: nextText,
+                firstLineMm: nextMarker,
+                hangingMm: Math.max(0, nextText - nextMarker)
+              });
+            }
+          } else {
+            const nextFirst = Math.max(nextLeftMm, firstMm + delta);
+            rulerIndentState = {
+              isListIndent: false,
+              marginLeftMm: nextLeftMm,
               firstLineMm: nextFirst,
               hangingMm: rulerIndentState.hangingMm
-            });
+            };
+            if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
+              editorAdapter.setRulerIndent({
+                leftMm: nextLeftMm,
+                firstLineMm: nextFirst,
+                hangingMm: rulerIndentState.hangingMm
+              });
+            }
           }
           renderMarkers();
           syncPageBreakGuides();
@@ -846,7 +936,8 @@
           rulerIndentState = {
             marginLeftMm: Number(ev.detail.marginLeftMm) || 0,
             firstLineMm: Number(ev.detail.firstLineMm) || 0,
-            hangingMm: Number(ev.detail.hangingMm) || 0
+            hangingMm: Number(ev.detail.hangingMm) || 0,
+            isListIndent: Boolean(ev.detail.isListIndent)
           };
           renderMarkers();
         }
