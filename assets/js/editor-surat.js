@@ -515,6 +515,8 @@
     span.setAttribute("data-tab-stop-mm", String(nextMm));
     span.style.display = "inline-block";
     span.style.width = nextMm + "mm";
+    span.style.whiteSpace = "pre";
+    span.textContent = "\u00A0";
 
     const range = sel.getRangeAt(0);
     range.deleteContents();
@@ -538,16 +540,17 @@
     if (!editorEl) return;
 
     const isFallback = editorEl.dataset.tiptapFallback === "true";
-    if (!isFallback && editorAdapter && typeof editorAdapter.indentByTab === "function") {
-      // Pada mode Tiptap aktif, Tab/Shift+Tab dan Backspace ditangani oleh adapter agar tidak bentrok.
-      return;
-    }
-
     let lastBsAt = 0;
+
     const onKeydown = function (e) {
       if (e.key === "Tab" || e.keyCode === 9) {
-        if (e.defaultPrevented) return;
+        if (!isFallback && editorAdapter && typeof editorAdapter.indentByTab === "function") {
+          // Pada mode Tiptap aktif, ProseMirror handleKeyDown menangani Tab;
+          // jaring pengaman hanya aktif jika defaultPrevented belum terpasang.
+          if (e.defaultPrevented) return;
+        }
         e.preventDefault();
+        e.stopPropagation();
         insertTabIndentation(Boolean(e.shiftKey));
         return;
       }
@@ -930,6 +933,7 @@
         }
       );
 
+      // Left Tab stop murni sebagai titik lompat Tab — tidak menyentuh handle indent utama
       tabStopsMm.forEach(function (mm) {
         const marker = document.createElement("button");
         marker.type = "button";
