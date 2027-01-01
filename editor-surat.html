@@ -125,8 +125,8 @@
       padding: 18mm 20mm;
       box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
       border: 1px solid #e2e8f0;
-      font-family: "Times New Roman", Times, serif;
-      font-size: 13pt;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12pt;
       line-height: var(--rte-line-height, 1.5);
       box-sizing: border-box;
     }
@@ -208,7 +208,7 @@
       background: transparent;
       color: #0f172a;
       font-family: inherit;
-      font-size: 13pt;
+      font-size: 12pt;
       line-height: inherit;
       padding: 6px 8px;
       box-sizing: border-box;
@@ -618,6 +618,10 @@
   <script src="assets/tiptap/tiptap-bundle.js"></script>
 
   <script type="module">
+    const DEFAULT_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
+    const DEFAULT_FONT_SIZE_PT = "12";
+    const RTE_TYPO_SESSION_KEY = "portal:rte-active-typo:v1";
+
     const FONT_FAMILY_OPTIONS = [
       { label: "Times New Roman", value: '"Times New Roman", Times, serif' },
       { label: "Cambria", value: 'Cambria, Georgia, "Times New Roman", serif' },
@@ -684,6 +688,37 @@
       tableInsert: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="1.2"/><path d="M2 6.5h12M2 10h12M6 2.5v11M10 2.5v11"/></svg>',
       tableBorderless: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-dasharray="2 1.4"><rect x="2" y="2.5" width="12" height="11" rx="1.2"/><path d="M2 6.5h12M6 2.5v11"/></svg>'
     };
+
+    function readSessionTypography() {
+      try {
+        const raw = sessionStorage.getItem(RTE_TYPO_SESSION_KEY);
+        if (!raw) return { fontFamily: DEFAULT_FONT_FAMILY, fontSizePt: DEFAULT_FONT_SIZE_PT };
+        const parsed = JSON.parse(raw);
+        return {
+          fontFamily: parsed?.fontFamily || DEFAULT_FONT_FAMILY,
+          fontSizePt: parsed?.fontSizePt ? String(parsed.fontSizePt) : DEFAULT_FONT_SIZE_PT
+        };
+      } catch (e) {
+        return { fontFamily: DEFAULT_FONT_FAMILY, fontSizePt: DEFAULT_FONT_SIZE_PT };
+      }
+    }
+
+    function writeSessionTypography(next) {
+      try {
+        const current = readSessionTypography();
+        const merged = {
+          fontFamily: next.fontFamily || current.fontFamily || DEFAULT_FONT_FAMILY,
+          fontSizePt: next.fontSizePt ? String(next.fontSizePt) : (current.fontSizePt || DEFAULT_FONT_SIZE_PT)
+        };
+        sessionStorage.setItem(RTE_TYPO_SESSION_KEY, JSON.stringify(merged));
+        return merged;
+      } catch (e) {
+        return {
+          fontFamily: next.fontFamily || DEFAULT_FONT_FAMILY,
+          fontSizePt: next.fontSizePt ? String(next.fontSizePt) : DEFAULT_FONT_SIZE_PT
+        };
+      }
+    }
 
     function parseIndentMetrics(styleStr) {
       const raw = String(styleStr || "");
@@ -825,6 +860,7 @@
         opt.textContent = f.label;
         fontSelect.appendChild(opt);
       });
+      fontSelect.value = DEFAULT_FONT_FAMILY;
       fontSelect.addEventListener("change", () => {
         if (fontSelect.value === "__MIXED__") return;
         safeRun(() => api.setFontFamily(fontSelect.value));
@@ -845,13 +881,14 @@
         opt.textContent = `${pt} pt`;
         sizeSelect.appendChild(opt);
       });
+      sizeSelect.value = DEFAULT_FONT_SIZE_PT;
 
       const sizeInput = document.createElement("input");
       sizeInput.type = "number";
       sizeInput.min = "4";
       sizeInput.max = "999";
       sizeInput.step = "0.5";
-      sizeInput.value = "13";
+      sizeInput.value = DEFAULT_FONT_SIZE_PT;
       sizeInput.title = "Ukuran Font Bebas (pt)";
       sizeInput.className = "rte-font-size-input";
 
@@ -1235,25 +1272,32 @@
         });
 
         const stateInfo = safeRun(() => api.getSelectionTypography(), {}) || {};
+
         if (stateInfo.fontMixed) {
           fontSelect.value = "__MIXED__";
         } else if (stateInfo.fontFamily) {
-          const matched = FONT_FAMILY_OPTIONS.find((f) => f.value.toLowerCase() === String(stateInfo.fontFamily).toLowerCase());
-          fontSelect.value = matched ? matched.value : FONT_FAMILY_OPTIONS[0].value;
+          const matched = FONT_FAMILY_OPTIONS.find(
+            (f) => f.value.toLowerCase() === String(stateInfo.fontFamily).toLowerCase()
+          );
+          fontSelect.value = matched ? matched.value : DEFAULT_FONT_FAMILY;
+        } else {
+          fontSelect.value = DEFAULT_FONT_FAMILY;
         }
 
         if (stateInfo.sizeMixed) {
           sizeSelect.value = "";
+          sizeInput.value = "";
           sizeInput.placeholder = "Mix";
-        } else if (stateInfo.fontSizePt) {
-          const ptStr = String(stateInfo.fontSizePt);
-          sizeInput.value = ptStr;
-          sizeSelect.value = FONT_SIZE_PRESETS.includes(Number(stateInfo.fontSizePt)) ? ptStr : "";
+        } else {
+          const activePt = stateInfo.fontSizePt ? String(stateInfo.fontSizePt) : DEFAULT_FONT_SIZE_PT;
+          sizeInput.placeholder = "";
+          sizeInput.value = activePt;
+          sizeSelect.value = FONT_SIZE_PRESETS.includes(Number(activePt)) ? activePt : "";
         }
 
-        if (stateInfo.color) fontColorCtrl.setVisualColor(stateInfo.color);
-        if (stateInfo.highlightColor !== undefined) markerColorCtrl.setVisualColor(stateInfo.highlightColor);
-        if (stateInfo.cellBg !== undefined) fillColorCtrl.setVisualColor(stateInfo.cellBg);
+        fontColorCtrl.setVisualColor(stateInfo.color || "#0f172a");
+        markerColorCtrl.setVisualColor(stateInfo.highlightColor || "");
+        fillColorCtrl.setVisualColor(stateInfo.cellBg || "");
 
         spacingSelect.value = safeRun(() => api.getLineSpacing(), "1.5") || "1.5";
 
@@ -1389,7 +1433,13 @@
 
         const defaultLineSpacing = String(lineSpacing || "1.5");
         const page = document.getElementById("rtePage");
-        if (page) page.style.setProperty("--rte-line-height", defaultLineSpacing);
+        if (page) {
+          page.style.setProperty("--rte-line-height", defaultLineSpacing);
+          page.style.fontFamily = DEFAULT_FONT_FAMILY;
+          page.style.fontSize = `${DEFAULT_FONT_SIZE_PT}pt`;
+        }
+
+        let lastActiveTypo = readSessionTypography();
 
         const mods = await loadTiptapModules();
 
@@ -1422,10 +1472,12 @@
             undo: () => exec("undo"),
             redo: () => exec("redo"),
             setFontFamily: (fontCss) => {
+              lastActiveTypo = writeSessionTypography({ fontFamily: fontCss });
               if (page) page.style.fontFamily = fontCss;
               exec("fontName", fontCss);
             },
             setFontSizePt: (pt) => {
+              lastActiveTypo = writeSessionTypography({ fontSizePt: pt });
               element.style.fontSize = `${pt}pt`;
               if (onUpdate) onUpdate();
             },
@@ -1487,9 +1539,9 @@
             splitCell: () => {},
             deleteTable: () => {},
             getSelectionTypography: () => ({
-              fontFamily: page?.style.fontFamily || "",
+              fontFamily: page?.style.fontFamily || DEFAULT_FONT_FAMILY,
               fontMixed: false,
-              fontSizePt: "",
+              fontSizePt: DEFAULT_FONT_SIZE_PT,
               sizeMixed: false,
               color: "#0f172a",
               highlightColor: "",
@@ -1671,11 +1723,49 @@
             content: initialHtml || "<p></p>",
             extensions,
             onUpdate: () => {
+              ensureStoredTypoWhenEmpty();
               if (typeof onUpdate === "function") onUpdate();
             }
           });
         } catch (err) {
           return mountFallback(err?.message || "new Editor failed");
+        }
+
+        const isDocCompletelyEmpty = () => {
+          if (!editor || editor.isDestroyed) return false;
+          return editor.state.doc.textContent.length === 0;
+        };
+
+        const applyStoredTypoMark = (typoObj) => {
+          if (!editor || editor.isDestroyed || !TextStyle) return;
+          const textStyleType = editor.schema.marks.textStyle;
+          if (!textStyleType) return;
+          const fontFamily = typoObj?.fontFamily || DEFAULT_FONT_FAMILY;
+          const fontSizePt = typoObj?.fontSizePt ? String(typoObj.fontSizePt) : DEFAULT_FONT_SIZE_PT;
+          const { state } = editor;
+          const existingMarks = (state.storedMarks || state.selection.$from.marks() || []).filter(
+            (m) => m.type.name !== "textStyle"
+          );
+          const nextTs = textStyleType.create({
+            fontFamily,
+            fontSize: `${fontSizePt}pt`
+          });
+          editor.view.dispatch(state.tr.setStoredMarks([...existingMarks, nextTs]));
+        };
+
+        const ensureStoredTypoWhenEmpty = () => {
+          if (!editor || editor.isDestroyed || !TextStyle) return;
+          if (!isDocCompletelyEmpty()) return;
+          const { state } = editor;
+          if (!state.selection.empty) return;
+          const marks = state.storedMarks || state.selection.$from.marks() || [];
+          const ts = marks.find((m) => m.type.name === "textStyle");
+          if (ts?.attrs?.fontFamily && ts?.attrs?.fontSize) return;
+          applyStoredTypoMark(lastActiveTypo);
+        };
+
+        if (isDocCompletelyEmpty()) {
+          safeRun(() => applyStoredTypoMark(lastActiveTypo));
         }
 
         const isLineHeightBlock = (node) => Boolean(node && (node.type.name === "paragraph" || node.type.name === "heading"));
@@ -1796,6 +1886,7 @@
           splitCell: () => hasTable && editor.chain().focus().splitCell().run(),
           deleteTable: () => hasTable && editor.chain().focus().deleteTable().run(),
           setFontFamily: (fontCss) => {
+            lastActiveTypo = writeSessionTypography({ fontFamily: fontCss });
             if (FontFamily && editor.commands?.setFontFamily) {
               editor.chain().focus().setFontFamily(fontCss).run();
             } else if (TextStyle) {
@@ -1805,6 +1896,7 @@
             }
           },
           setFontSizePt: (pt) => {
+            lastActiveTypo = writeSessionTypography({ fontSizePt: pt });
             if (TextStyle) {
               editor.chain().focus().setMark("textStyle", { fontSize: `${pt}pt` }).run();
             }
@@ -1844,6 +1936,14 @@
 
             const fontArr = Array.from(fonts);
             const sizeArr = Array.from(sizes);
+            if (fontArr.length === 1 && sizeArr.length === 1) {
+              lastActiveTypo = writeSessionTypography({ fontFamily: fontArr[0], fontSizePt: sizeArr[0] });
+            } else if (fontArr.length === 1) {
+              lastActiveTypo = writeSessionTypography({ fontFamily: fontArr[0] });
+            } else if (sizeArr.length === 1) {
+              lastActiveTypo = writeSessionTypography({ fontSizePt: sizeArr[0] });
+            }
+
             const bulletStyle = safeRun(() => editor.getAttributes("bulletList")?.["data-list-style"], "disc") || "disc";
             const numberStyle = safeRun(() => editor.getAttributes("orderedList")?.["data-list-style"], "decimal") || "decimal";
             const inTable = hasTable && safeRun(() => editor.isActive("table"), false);
@@ -1922,7 +2022,10 @@
 
         return {
           getHtml: () => editor.getHTML(),
-          setHtml: (html) => editor.commands.setContent(html || "<p></p>", false),
+          setHtml: (html) => {
+            editor.commands.setContent(html || "<p></p>", false);
+            if (isDocCompletelyEmpty()) safeRun(() => applyStoredTypoMark(lastActiveTypo));
+          },
           setLineHeight: api.setLineHeight,
           setRulerIndent: api.setRulerIndent,
           getSelectionIndentMetrics: api.getSelectionIndentMetrics,
@@ -1974,6 +2077,7 @@
                   ? editor.chain().focus().toggleBulletList()
                   : editor.chain().focus().toggleOrderedList();
                 listCmd.run();
+                if (isDocCompletelyEmpty()) safeRun(() => applyStoredTypoMark(lastActiveTypo));
                 return true;
               }
             }
