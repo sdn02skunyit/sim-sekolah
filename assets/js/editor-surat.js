@@ -551,10 +551,31 @@
     let lastBsAt = 0;
     const onKeydown = function (e) {
       if (e.key === "Tab" || e.keyCode === 9) {
-        if (e.defaultPrevented) return;
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+
+        // Biarkan Tiptap/ProseMirror menangani Tab di dalam tabel jika adapter tidak menanganinya sendiri
+        const inTable = Boolean(e.target && e.target.closest && e.target.closest("table"));
+        const hasAdapterTab = Boolean(editorAdapter && typeof editorAdapter.indentByTab === "function");
+        if (inTable && !hasAdapterTab) return;
+
         e.preventDefault();
         e.stopPropagation();
-        insertTabIndentation(Boolean(e.shiftKey));
+
+        const handled = insertTabIndentation(Boolean(e.shiftKey));
+        if (handled !== false) {
+          if (editorAdapter && typeof editorAdapter.getSelectionIndentMetrics === "function") {
+            const metrics = editorAdapter.getSelectionIndentMetrics();
+            rulerIndentState = {
+              marginLeftMm: Number(metrics.marginLeftMm) || 0,
+              firstLineMm: Number(metrics.firstLineMm) || 0,
+              hangingMm: Number(metrics.hangingMm) || 0,
+              isListIndent: Boolean(metrics.isListIndent)
+            };
+            if (typeof rulerRenderFn === "function") rulerRenderFn();
+          }
+          syncPageBreakGuides();
+          markDirty();
+        }
         return;
       }
 
