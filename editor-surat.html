@@ -1845,11 +1845,19 @@
             content: initialHtml || "<p></p>",
             extensions,
             editorProps: {
-              handleKeyDown(view, event) {
-  if (event.key !== "Tab" && event.keyCode !== 9) return false;
+              
+handleKeyDown(view, event) {
+  if (event.key !== "Tab" && event.keyCode !== 9) {
+    return false;
+  }
+
+  // Tab dan Shift+Tab selalu ditangani oleh editor.
+  // Jangan biarkan browser memindahkan fokus ke elemen lain.
+  event.preventDefault();
+  event.stopPropagation();
 
   if (typeof runIndentByTab !== "function") {
-    return false;
+    return true;
   }
 
   const reverse = Boolean(event.shiftKey);
@@ -1857,21 +1865,20 @@
     ? window.__rteTabStopsMm
     : [];
 
-  const handled = Boolean(
+  try {
     runIndentByTab({
       reverse,
       tabStopsMm: sharedStops,
       stepMm: 12.7
-    })
-  );
-
-  if (handled) {
-    event.preventDefault();
-    event.stopPropagation();
+    });
+  } catch (err) {
+    console.error("[PortalTiptapEditor] Tab handling failed:", err);
   }
 
-  return handled;
+  // Selalu true untuk mencegah perilaku Tab bawaan browser.
+  return true;
 }
+
             },
             onUpdate: () => {
               ensureStoredTypoWhenEmpty();
