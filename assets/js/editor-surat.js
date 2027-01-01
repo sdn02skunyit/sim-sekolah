@@ -605,11 +605,14 @@
       ruler.id = "rteTabRuler";
       ruler.className = "rte-tab-ruler";
       ruler.setAttribute("title", "Ruler MS Word: drag 3 segitiga/kotak untuk indent, klik untuk Left Tab Stop");
-      if (paperBar && paperBar.parentNode === workspace) {
-        paperBar.insertAdjacentElement("afterend", ruler);
-      } else {
-        workspace.insertBefore(ruler, workspace.firstChild);
+    }
+
+    if (paperBar) {
+      if (ruler.parentNode !== paperBar) {
+        paperBar.appendChild(ruler);
       }
+    } else if (ruler.parentNode !== workspace) {
+      workspace.insertBefore(ruler, workspace.firstChild);
     }
 
     const guide = ensureTabGuideLine(page);
@@ -851,6 +854,7 @@
     }
 
     renderMarkers();
+    scheduleStickyToolbarUpdate();
   }
 
   function updateStickyToolbarPosition() {
@@ -860,12 +864,12 @@
     if (!bar || !workspace) return;
 
     const wsRect = workspace.getBoundingClientRect();
-    const barRect = bar.getBoundingClientRect();
+    const barHeight = bar.offsetHeight || bar.getBoundingClientRect().height || 0;
     const topOffset = 8;
 
-    const shouldFix = wsRect.top < topOffset && wsRect.bottom > bar.offsetHeight + 80;
+    const shouldFix = wsRect.top < topOffset && wsRect.bottom > barHeight + 80;
     if (shouldFix) {
-      const maxTop = wsRect.bottom - bar.offsetHeight;
+      const maxTop = wsRect.bottom - barHeight;
       const fixedTop = Math.min(topOffset, maxTop);
       bar.classList.add("is-fixed-follow");
       bar.style.position = "fixed";
@@ -873,7 +877,7 @@
       bar.style.left = wsRect.left + "px";
       bar.style.width = wsRect.width + "px";
       bar.style.zIndex = "80";
-      workspace.style.paddingTop = (barRect.height || bar.offsetHeight) + "px";
+      workspace.style.paddingTop = barHeight + "px";
     } else {
       bar.classList.remove("is-fixed-follow");
       bar.style.position = "sticky";
