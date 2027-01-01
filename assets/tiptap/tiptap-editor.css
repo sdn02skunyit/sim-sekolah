@@ -28,15 +28,16 @@
   margin-bottom: 0.35em;
 }
 
-/* Tab stop inline node yang sah di skema Tiptap/ProseMirror */
+/* Tab stop inline node: lebar dinamis sesuai data-tab-stop-mm / inline width */
 .tiptap.ProseMirror span[data-tab-stop],
 .rte-editor-body span[data-tab-stop] {
   display: inline-block;
-  min-width: 12.7mm;
+  min-width: 0;
   height: 1em;
   vertical-align: baseline;
   pointer-events: none;
   user-select: none;
+  box-sizing: border-box;
 }
 
 /* Sinkronisasi Bullets & Numbering dengan Ruler MS Word */
