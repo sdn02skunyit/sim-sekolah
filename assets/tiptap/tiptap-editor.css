@@ -47,6 +47,7 @@
 .rte-editor-body ol {
   --rte-marker-left-mm: 0mm;
   --rte-text-left-mm: 7.5mm;
+  --rte-marker-gap-mm: max(1.5mm, calc(var(--rte-text-left-mm) - var(--rte-marker-left-mm)));
   margin-left: var(--rte-text-left-mm);
   padding-left: 0;
 }
@@ -59,6 +60,8 @@
 .rte-editor-body ol ol,
 .rte-editor-body ul ol,
 .rte-editor-body ol ul {
+  --rte-marker-left-mm: 0mm;
+  --rte-text-left-mm: 7.5mm;
   margin-top: 0.2em;
   margin-bottom: 0.2em;
 }
@@ -109,9 +112,8 @@
 .rte-editor-body ul[data-list-style="arrow"] > li,
 .tiptap.ProseMirror ul[data-list-style="check"] > li,
 .rte-editor-body ul[data-list-style="check"] > li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.45em;
+  display: block;
+  padding-left: 0;
 }
 
 .tiptap.ProseMirror ul[data-list-style="dash"] > li > p,
@@ -120,8 +122,6 @@
 .rte-editor-body ul[data-list-style="arrow"] > li > p,
 .tiptap.ProseMirror ul[data-list-style="check"] > li > p,
 .rte-editor-body ul[data-list-style="check"] > li > p {
-  flex: 1 1 auto;
-  min-width: 0;
   margin-top: 0;
   margin-bottom: 0;
 }
@@ -132,8 +132,9 @@
 .rte-editor-body ul[data-list-style="arrow"] > li::before,
 .tiptap.ProseMirror ul[data-list-style="check"] > li::before,
 .rte-editor-body ul[data-list-style="check"] > li::before {
-  flex: 0 0 1em;
-  margin-left: calc(-1 * max(1.45em, var(--rte-text-left-mm) - var(--rte-marker-left-mm)));
+  position: absolute;
+  left: calc(-1 * var(--rte-marker-gap-mm));
+  width: 1.2em;
   text-align: center;
   line-height: inherit;
   pointer-events: none;
@@ -142,7 +143,6 @@
 .tiptap.ProseMirror ul[data-list-style="dash"] > li::before,
 .rte-editor-body ul[data-list-style="dash"] > li::before {
   content: "–";
-  position: relative;
   top: -0.14em;
   font-weight: 700;
 }
@@ -178,11 +178,10 @@
 .rte-editor-body ol[data-list-style="decimal-paren"] > li,
 .tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li,
 .rte-editor-body ol[data-list-style="lower-alpha-paren"] > li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.45em;
+  display: block;
   counter-increment: rte-ol;
   margin-bottom: 0.35em;
+  padding-left: 0;
 }
 
 .tiptap.ProseMirror ol[data-list-style="decimal-paren"] > li:last-child,
@@ -196,8 +195,6 @@
 .rte-editor-body ol[data-list-style="decimal-paren"] > li > p,
 .tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li > p,
 .rte-editor-body ol[data-list-style="lower-alpha-paren"] > li > p {
-  flex: 1 1 auto;
-  min-width: 0;
   margin-top: 0;
   margin-bottom: 0;
 }
@@ -206,8 +203,9 @@
 .rte-editor-body ol[data-list-style="decimal-paren"] > li::before,
 .tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li::before,
 .rte-editor-body ol[data-list-style="lower-alpha-paren"] > li::before {
-  flex: 0 0 1.55em;
-  margin-left: calc(-1 * max(1.9em, var(--rte-text-left-mm) - var(--rte-marker-left-mm)));
+  position: absolute;
+  left: calc(-1 * var(--rte-marker-gap-mm) - 1.55em);
+  width: 1.55em;
   text-align: right;
   line-height: inherit;
   white-space: nowrap;
@@ -922,7 +920,7 @@
   .rte-editor-body ol[data-list-style="decimal-paren"] > li,
   .tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li,
   .rte-editor-body ol[data-list-style="lower-alpha-paren"] > li {
-    display: flex;
+    display: block;
     align-items: baseline;
   }
 
