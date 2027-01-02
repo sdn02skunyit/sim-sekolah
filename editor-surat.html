@@ -623,6 +623,7 @@
     const RTE_TYPO_SESSION_KEY = "portal:rte-active-typo:v1";
     const DEFAULT_LIST_MARKER_MM = 0;
     const DEFAULT_LIST_TEXT_MM = 7.5;
+    const DEFAULT_LIST_GAP_MM = 7.5;
 
     const FONT_FAMILY_OPTIONS = [
       { label: "Times New Roman", value: '"Times New Roman", Times, serif' },
@@ -2136,15 +2137,13 @@
             markerLeftMm = existing.firstLineMm;
             textLeftMm = existing.marginLeftMm;
           } else if (seedMetrics) {
-            const baseLeft = Math.max(0, Number(seedMetrics.marginLeftMm) || 0);
-            const baseFirst = Math.max(baseLeft, Number(seedMetrics.firstLineMm) || baseLeft);
-            const cursorMm = Math.max(0, Number(seedMetrics.cursorMm) || 0);
-            const anchorMm = Math.max(baseLeft, baseFirst, cursorMm);
-            const hangDelta = Math.max(DEFAULT_LIST_TEXT_MM, Number(seedMetrics.hangingMm) || 0);
-            markerLeftMm = Math.round(anchorMm * 10) / 10;
-            textLeftMm = Math.round((anchorMm + hangDelta) * 10) / 10;
-          }
-
+  const baseLeft = Math.max(0, Number(seedMetrics.marginLeftMm) || 0);
+  const baseFirst = Math.max(baseLeft, Number(seedMetrics.firstLineMm) || baseLeft);
+  const cursorMm = Math.max(0, Number(seedMetrics.cursorMm) || 0);
+  const anchorMm = Math.max(baseLeft, baseFirst, cursorMm);
+  markerLeftMm = Math.round(anchorMm * 10) / 10;
+  textLeftMm = Math.round((markerLeftMm + DEFAULT_LIST_GAP_MM) * 10) / 10;
+}
           const nextStyle = buildListStyleWithIndent(currentStyle, {
             markerLeftMm,
             textLeftMm,
