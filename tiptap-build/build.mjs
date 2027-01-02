@@ -7,7 +7,7 @@ const outFile = path.join(repoRoot, "assets", "tiptap", "tiptap-bundle.js");
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 
 const entryCode = `
-import { Editor, Extension } from "@tiptap/core";
+import { Editor, Extension, Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Paragraph from "@tiptap/extension-paragraph";
 import Heading from "@tiptap/extension-heading";
@@ -69,6 +69,7 @@ const LineHeight = Extension.create({
 const modules = {
   Editor,
   Extension,
+  Node,
   StarterKit,
   Paragraph,
   Heading,
