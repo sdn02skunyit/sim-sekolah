@@ -2459,7 +2459,7 @@
           const effectiveStops = blockStops.length ? blockStops : sortedStops;
           const targetStop = effectiveStops.find((mm) => mm > curMm + 1.5);
 
-          if (listInfo && empty && $from.parentOffset === 0 && targetStop === undefined) {
+          if (listInfo && empty && $from.parentOffset === 0) {
             const metrics = parseIndentMetrics(listInfo.node.attrs?.style || "", {
               isList: true,
               "data-indent-left-mm": listInfo.node.attrs?.["data-indent-left-mm"],
