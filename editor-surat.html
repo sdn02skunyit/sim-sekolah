@@ -1991,33 +1991,37 @@ const TabStopNode = TabStopNodeBase
   const nodeType = view.state?.schema?.nodes?.tabStop;
 
   if (!nodeType) {
-    // Pisahkan Tab per posisi dari first-line indent blok: jangan mutasi style/text-indent paragraf
     const cleanWidthMm = Math.max(2, Math.min(80, cleanMm));
-    const tabSpanHtml = `<span data-tab-stop="true" data-tab-stop-mm="${cleanWidthMm}" style="display:inline-block;width:${cleanWidthMm}mm;">&#8203;</span>`;
 
-    if (typeof ed.commands?.insertContent === "function") {
-      return Boolean(ed.chain().focus().insertContent(tabSpanHtml).run());
-    }
+    return safeRun(() => {
+      const host = view?.dom || document.querySelector("#editorBodyInput .ProseMirror");
+      const sel = window.getSelection?.();
+      if (!host || !sel || !sel.rangeCount) return false;
 
-    const sel = window.getSelection?.();
-    if (!sel || !sel.rangeCount) return false;
-    const range = sel.getRangeAt(0);
-    const span = document.createElement("span");
-    span.setAttribute("data-tab-stop", "true");
-    span.setAttribute("data-tab-stop-mm", String(cleanWidthMm));
-    span.style.display = "inline-block";
-    span.style.width = `${cleanWidthMm}mm`;
-    span.textContent = "\u200B";
-    range.deleteContents();
-    range.insertNode(span);
-    range.setStartAfter(span);
-    range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    if (typeof onUpdate === "function") onUpdate();
-    return true;
+      const range = sel.getRangeAt(0);
+      if (!host.contains(range.commonAncestorContainer)) return false;
+
+      const span = document.createElement("span");
+      span.setAttribute("data-tab-stop", "true");
+      span.setAttribute("data-tab-stop-mm", String(cleanWidthMm));
+      span.style.display = "inline-block";
+      span.style.width = `${cleanWidthMm}mm`;
+      span.textContent = "\u200B";
+
+      range.deleteContents();
+      range.insertNode(span);
+
+      const nextRange = document.createRange();
+      nextRange.setStartAfter(span);
+      nextRange.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+
+      if (typeof onUpdate === "function") onUpdate();
+      return true;
+    }, false);
   }
-
+          
   try {
     const { state } = view;
     const node = nodeType.create({ mm: cleanMm });
