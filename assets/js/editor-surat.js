@@ -836,24 +836,25 @@
 
       makeIndentHandle(
         "rte-indent-handle--first",
-        isList ? "Posisi Bullet/Nomor (First-Line)" : "First-Line Indent (segitiga atas)",
+        isList ? "Posisi Bullet/Nomor (Marker)" : "First-Line Indent (segitiga atas)",
         firstMm,
         "down",
         function (nextFirstMm) {
           if (isList) {
             const nextMarker = Math.max(0, nextFirstMm);
             const nextText = Math.max(nextMarker, leftMm);
+            const nextHang = Math.max(0, nextText - nextMarker);
             rulerIndentState = {
               isListIndent: true,
               marginLeftMm: nextText,
               firstLineMm: nextMarker,
-              hangingMm: Math.max(0, nextText - nextMarker)
+              hangingMm: nextHang
             };
             if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
               editorAdapter.setRulerIndent({
                 leftMm: nextText,
                 firstLineMm: nextMarker,
-                hangingMm: Math.max(0, nextText - nextMarker)
+                hangingMm: nextHang
               });
             }
           } else {
@@ -881,18 +882,20 @@
         "up",
         function (nextHangMm) {
           if (isList) {
-            const nextText = Math.max(firstMm, nextHangMm);
+            const nextText = Math.max(0, nextHangMm);
+            const nextMarker = Math.min(firstMm, nextText);
+            const nextHang = Math.max(0, nextText - nextMarker);
             rulerIndentState = {
               isListIndent: true,
               marginLeftMm: nextText,
-              firstLineMm: firstMm,
-              hangingMm: Math.max(0, nextText - firstMm)
+              firstLineMm: nextMarker,
+              hangingMm: nextHang
             };
             if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
               editorAdapter.setRulerIndent({
                 leftMm: nextText,
-                firstLineMm: firstMm,
-                hangingMm: Math.max(0, nextText - firstMm)
+                firstLineMm: nextMarker,
+                hangingMm: nextHang
               });
             }
           } else {
@@ -923,17 +926,18 @@
           if (isList) {
             const nextMarker = Math.max(0, firstMm + delta);
             const nextText = Math.max(nextMarker, nextLeftMm);
+            const nextHang = Math.max(0, nextText - nextMarker);
             rulerIndentState = {
               isListIndent: true,
               marginLeftMm: nextText,
               firstLineMm: nextMarker,
-              hangingMm: Math.max(0, nextText - nextMarker)
+              hangingMm: nextHang
             };
             if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
               editorAdapter.setRulerIndent({
                 leftMm: nextText,
                 firstLineMm: nextMarker,
-                hangingMm: Math.max(0, nextText - nextMarker)
+                hangingMm: nextHang
               });
             }
           } else {
