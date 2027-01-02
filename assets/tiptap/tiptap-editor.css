@@ -116,10 +116,10 @@
 .rte-editor-body ol[data-list-style="lower-roman"] > li,
 .tiptap.ProseMirror ol[data-list-style="upper-roman"] > li,
 .rte-editor-body ol[data-list-style="upper-roman"] > li {
-  position: static;
+  position: relative;
   left: auto;
-  margin-left: 0;
-  padding-left: 0;
+  margin-left: calc(-1 * var(--rte-marker-offset-mm));
+  padding-left: var(--rte-marker-offset-mm);
 }
 
 .tiptap.ProseMirror ul[data-list-style="disc"] > li > p,
