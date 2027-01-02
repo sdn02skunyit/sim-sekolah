@@ -1986,17 +1986,33 @@ const TabStopNode = TabStopNodeBase
           const ed = typeof editor !== "undefined" ? editor : null;
           const cleanMm = Math.max(2, Math.min(80, Math.round((Number(mmVal) || 12.7) * 10) / 10));
           const view = ed?.view;
-          const nodeType = view?.state?.schema?.nodes?.tabStop;
 
-          if (nodeType && view && !view.isDestroyed) {
+          if (ed && !ed.isDestroyed && view && !view.isDestroyed) {
+            const nodeType = view.state?.schema?.nodes?.tabStop;
+            if (nodeType) {
+              try {
+                const { state } = view;
+                const node = nodeType.create({ mm: cleanMm });
+                const tr = state.tr.replaceSelectionWith(node, false).scrollIntoView();
+                view.dispatch(tr);
+                return true;
+              } catch (err) {
+                console.warn("[tabStop] schema insert gagal:", err);
+              }
+            }
+
+            // Schema tidak punya node tabStop: sisipkan via command Tiptap (bukan DOM Range mentah)
             try {
-              const { state } = view;
-              const node = nodeType.create({ mm: cleanMm });
-              const tr = state.tr.replaceSelectionWith(node, false).scrollIntoView();
-              view.dispatch(tr);
-              return true;
+              const ok = ed
+                .chain()
+                .focus()
+                .insertContent(
+                  `<span data-tab-stop="true" data-tab-stop-mm="${cleanMm}" style="display:inline-block;width:${cleanMm}mm;white-space:nowrap;"></span>`
+                )
+                .run();
+              if (ok) return true;
             } catch (err) {
-              console.warn("[tabStop] schema insert gagal:", err);
+              console.warn("[tabStop] insertContent gagal:", err);
             }
           }
 
@@ -2009,6 +2025,12 @@ const TabStopNode = TabStopNodeBase
             ? range.commonAncestorContainer
             : range.commonAncestorContainer?.parentElement;
           if (!anchorEl || !host.contains(anchorEl)) return false;
+
+          // Bersihkan \u200B berlebih di text node sekitar kursor sebelum menyisip
+          const sc = range.startContainer;
+          if (sc && sc.nodeType === Node.TEXT_NODE && sc.nodeValue.includes("\u200B")) {
+            sc.nodeValue = sc.nodeValue.replace(/\u200B+/g, "");
+          }
 
           const span = document.createElement("span");
           span.setAttribute("data-tab-stop", "true");
@@ -2026,7 +2048,6 @@ const TabStopNode = TabStopNodeBase
           sel.removeAllRanges();
           sel.addRange(nextRange);
 
-          if (typeof onUpdate === "function") onUpdate();
           return true;
         };
 
