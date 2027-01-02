@@ -119,7 +119,7 @@
   position: static;
   left: auto;
   margin-left: 0;
-  padding-left: var(--rte-marker-gap-mm);
+  padding-left: 0;
 }
 
 .tiptap.ProseMirror ul[data-list-style="disc"] > li > p,
