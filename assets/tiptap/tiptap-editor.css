@@ -97,7 +97,7 @@
 .tiptap.ProseMirror ol[data-list-style="upper-roman"],
 .rte-editor-body ol[data-list-style="upper-roman"] {
   list-style-position: outside;
-  padding-left: calc(var(--rte-text-left-mm) - var(--rte-marker-left-mm));
+  padding-left: 0;
 }
 
 .tiptap.ProseMirror ul[data-list-style="disc"] > li > p,
