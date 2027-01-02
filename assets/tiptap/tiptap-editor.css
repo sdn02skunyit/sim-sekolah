@@ -100,6 +100,16 @@
   padding-left: 0;
 }
 
+.tiptap.ProseMirror ul[data-list-style="disc"] > li,
+.rte-editor-body ul[data-list-style="disc"] > li,
+.tiptap.ProseMirror ul[data-list-style="circle"] > li,
+.rte-editor-body ul[data-list-style="circle"] > li,
+.tiptap.ProseMirror ul[data-list-style="square"] > li,
+.rte-editor-body ul[data-list-style="square"] > li {
+  margin-left: calc(var(--rte-marker-left-mm) - var(--rte-text-left-mm));
+  padding-left: calc(var(--rte-text-left-mm) - var(--rte-marker-left-mm));
+}
+
 .tiptap.ProseMirror ul[data-list-style="disc"] > li > p,
 .rte-editor-body ul[data-list-style="disc"] > li > p,
 .tiptap.ProseMirror ul[data-list-style="circle"] > li > p,
