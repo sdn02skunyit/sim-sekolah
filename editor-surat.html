@@ -2387,9 +2387,9 @@
             });
             editor.view.dispatch(tr);
             window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
-              detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
-            }));
-          }
+                detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
+              }));
+          },
 
         runIndentByTab = (opts = {}) => {
           const reverse = Boolean(opts.reverse);
