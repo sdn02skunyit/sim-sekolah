@@ -842,21 +842,21 @@
         function (nextFirstMm) {
           if (isList) {
             const nextMarker = Math.max(0, nextFirstMm);
-            const nextText = Math.max(nextMarker, leftMm);
-            const nextHang = Math.max(0, nextText - nextMarker);
+            const nextHang = Math.max(0, leftMm - nextMarker);
             rulerIndentState = {
               isListIndent: true,
-              marginLeftMm: nextText,
+              marginLeftMm: leftMm,
               firstLineMm: nextMarker,
               hangingMm: nextHang
             };
             if (editorAdapter && typeof editorAdapter.setRulerIndent === "function") {
               editorAdapter.setRulerIndent({
-                leftMm: nextText,
+                leftMm: leftMm,
                 firstLineMm: nextMarker,
                 hangingMm: nextHang
               });
             }
+          }
           } else {
             const nextFirst = Math.max(leftMm, nextFirstMm);
             rulerIndentState = {
