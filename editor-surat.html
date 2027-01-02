@@ -2036,24 +2036,6 @@ const TabStopNode = TabStopNodeBase
   if (typeof onUpdate === "function") onUpdate();
   return true;
 };
-          
-  try {
-    const { state } = view;
-    const node = nodeType.create({ mm: cleanMm });
-    let tr = state.tr.replaceSelectionWith(node, false);
-
-    const afterPos = Math.min(tr.doc.content.size, state.selection.from + node.nodeSize);
-    const SelectionRef = state.selection.constructor;
-    if (SelectionRef?.near) {
-      tr = tr.setSelection(SelectionRef.near(tr.doc.resolve(afterPos), 1));
-    }
-    view.dispatch(tr.scrollIntoView());
-    return true;
-  } catch (err) {
-    console.error("[tabStop] gagal insertTabStopAt:", err);
-    return false;
-  }
-};
 
         const api = {
           hasUnderline: Boolean(Underline),
