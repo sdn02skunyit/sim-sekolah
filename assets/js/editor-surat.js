@@ -1033,11 +1033,11 @@
 
           window.addEventListener("mousemove", onMove);
           window.addEventListener("mouseup", onUp);
-        });
+        };
 
         track.appendChild(marker);
       });
-
+        
     rulerRenderFn = renderMarkers;
 
     if (ruler.dataset.bound !== "true") {
