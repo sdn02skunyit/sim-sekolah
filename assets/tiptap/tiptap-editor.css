@@ -47,7 +47,6 @@
 .rte-editor-body ol {
   --rte-marker-left-mm: 0mm;
   --rte-text-left-mm: 7.5mm;
-  --rte-list-gap-mm: max(0mm, calc(var(--rte-text-left-mm) - var(--rte-marker-left-mm)));
   margin-left: var(--rte-text-left-mm);
   padding-left: 0;
 }
@@ -73,7 +72,6 @@
 .rte-editor-body li[data-list-indent="true"] {
   --rte-item-marker-left-mm: var(--rte-marker-left-mm);
   --rte-item-text-left-mm: var(--rte-text-left-mm);
-  --rte-item-gap-mm: var(--rte-list-gap-mm);
 }
 
 /* Variasi bullet & numbering ala MS Word */
@@ -135,7 +133,7 @@
 .tiptap.ProseMirror ul[data-list-style="check"] > li::before,
 .rte-editor-body ul[data-list-style="check"] > li::before {
   flex: 0 0 1em;
-  margin-left: calc(-1 * var(--rte-list-gap-mm));
+  margin-left: calc(-1 * max(1.45em, var(--rte-text-left-mm) - var(--rte-marker-left-mm)));
   text-align: center;
   line-height: inherit;
   pointer-events: none;
@@ -209,7 +207,7 @@
 .tiptap.ProseMirror ol[data-list-style="lower-alpha-paren"] > li::before,
 .rte-editor-body ol[data-list-style="lower-alpha-paren"] > li::before {
   flex: 0 0 1.55em;
-  margin-left: calc(-1 * max(1.55em, var(--rte-list-gap-mm)));
+  margin-left: calc(-1 * max(1.9em, var(--rte-text-left-mm) - var(--rte-marker-left-mm)));
   text-align: right;
   line-height: inherit;
   white-space: nowrap;
