@@ -56,6 +56,17 @@
     syncSharedTabStops();
   }
 
+  function commitBlockTabStops(nextStops) {
+    setTabStopsList(nextStops);
+    if (editorAdapter && typeof editorAdapter.setBlockTabStops === "function") {
+      const saved = editorAdapter.setBlockTabStops(tabStopsMm.slice());
+      if (Array.isArray(saved)) {
+        setTabStopsList(saved);
+      }
+    }
+    markDirty();
+  }
+
   function pad2(n) {
     return String(n).padStart(2, "0");
   }
@@ -972,9 +983,8 @@
         marker.addEventListener("dblclick", function (ev) {
           ev.preventDefault();
           ev.stopPropagation();
-          setTabStopsList(tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; }));
+          commitBlockTabStops(tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; }));
           renderMarkers();
-          persistLocalAutosave();
         });
 
         marker.addEventListener("mousedown", function (ev) {
@@ -1006,9 +1016,8 @@
             const draggedOut = upEv.clientY < rulerRect.top - 24 || upEv.clientY > rulerRect.bottom + 36;
 
             if (draggedOut) {
-              setTabStopsList(tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; }));
+              commitBlockTabStops(tabStopsMm.filter(function (v) { return Math.abs(v - mm) > 0.1; }));
               renderMarkers();
-              persistLocalAutosave();
               return;
             }
 
@@ -1018,11 +1027,9 @@
               if (!nextList.some(function (v) { return Math.abs(v - targetMm) <= 1.2; })) {
                 nextList.push(targetMm);
               }
-              setTabStopsList(nextList);
+              commitBlockTabStops(nextList);
               renderMarkers();
-              persistLocalAutosave();
             }
-          };
 
           window.addEventListener("mousemove", onMove);
           window.addEventListener("mouseup", onUp);
@@ -1050,11 +1057,10 @@
         if (mm <= 1) return;
         const exists = tabStopsMm.some(function (v) { return Math.abs(v - mm) <= 1.2; });
         if (!exists) {
-          setTabStopsList(tabStopsMm.concat(mm));
+          commitBlockTabStops(tabStopsMm.concat(mm));
         }
         // Hanya render ulang marker Left Tab; jangan ubah rulerIndentState
         renderMarkers();
-        persistLocalAutosave();
       });
     }
 
@@ -1068,6 +1074,9 @@
             hangingMm: Number(ev.detail.hangingMm) || 0,
             isListIndent: Boolean(ev.detail.isListIndent)
           };
+          if (Array.isArray(ev.detail.tabStopsMm)) {
+            setTabStopsList(ev.detail.tabStopsMm);
+          }
           if (typeof rulerRenderFn === "function") rulerRenderFn();
         }
       });
