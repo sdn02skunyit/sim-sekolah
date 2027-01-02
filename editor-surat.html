@@ -2350,7 +2350,7 @@
               const currentStyle = listInfo.node.attrs?.style || "";
               const currentLh = parseLineHeightFromStyle(currentStyle);
               const markerLeftMm = cleanFirst;
-              const textLeftMm = Math.max(markerLeftMm, cleanLeft);
+              const textLeftMm = cleanLeft;
               const nextHang = Math.max(0, textLeftMm - markerLeftMm);
               const nextStyle = buildListStyleWithIndent(currentStyle, {
                 markerLeftMm,
@@ -2390,7 +2390,6 @@
               detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
             }));
           }
-        };
 
         runIndentByTab = (opts = {}) => {
           const reverse = Boolean(opts.reverse);
@@ -2425,7 +2424,25 @@
               editor.view.dispatch(state.tr.delete(prevPos, prevPos + prevNode.nodeSize));
               return true;
             }
-            if ((editor.isActive("bulletList") || editor.isActive("orderedList")) && $from.parentOffset === 0) {
+            const listInfo = safeRun(() => getActiveListInfo(), null);
+            if (listInfo && $from.parentOffset === 0) {
+              const metrics = parseIndentMetrics(listInfo.node.attrs?.style || "", {
+                isList: true,
+                "data-indent-left-mm": listInfo.node.attrs?.["data-indent-left-mm"],
+                "data-first-line-mm": listInfo.node.attrs?.["data-first-line-mm"],
+                "data-hanging-mm": listInfo.node.attrs?.["data-hanging-mm"]
+              });
+              const shiftMm = stepMm;
+              if (metrics.marginLeftMm > DEFAULT_LIST_TEXT_MM + 0.5 || metrics.firstLineMm > 0.5) {
+                const nextMarker = Math.max(0, Math.round((metrics.firstLineMm - shiftMm) * 10) / 10);
+                const nextText = Math.max(DEFAULT_LIST_TEXT_MM, Math.round((metrics.marginLeftMm - shiftMm) * 10) / 10);
+                api.setRulerIndent({
+                  leftMm: nextText,
+                  firstLineMm: nextMarker,
+                  hangingMm: Math.max(0, nextText - nextMarker)
+                });
+                return true;
+              }
               if (editor.can().liftListItem("listItem")) {
                 return editor.chain().focus().liftListItem("listItem").run();
               }
@@ -2433,11 +2450,32 @@
             return false;
           }
 
+          const { state } = editor;
+          const { $from, empty } = state.selection;
+          const listInfo = safeRun(() => getActiveListInfo(), null);
+          const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
+          const blockStops = safeRun(() => getBlockTabStopsMm(), []);
+          const effectiveStops = blockStops.length ? blockStops : sortedStops;
+          const targetStop = effectiveStops.find((mm) => mm > curMm + 1.5);
+
+          if (listInfo && empty && $from.parentOffset === 0 && targetStop === undefined) {
+            const metrics = parseIndentMetrics(listInfo.node.attrs?.style || "", {
+              isList: true,
+              "data-indent-left-mm": listInfo.node.attrs?.["data-indent-left-mm"],
+              "data-first-line-mm": listInfo.node.attrs?.["data-first-line-mm"],
+              "data-hanging-mm": listInfo.node.attrs?.["data-hanging-mm"]
+            });
+            const nextMarker = Math.round((metrics.firstLineMm + stepMm) * 10) / 10;
+            const nextText = Math.round((metrics.marginLeftMm + stepMm) * 10) / 10;
+            api.setRulerIndent({
+              leftMm: nextText,
+              firstLineMm: nextMarker,
+              hangingMm: Math.max(0, nextText - nextMarker)
+            });
+            return true;
+          }
+
           if (typeof insertTabStopAt === "function") {
-            const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
-            const blockStops = safeRun(() => getBlockTabStopsMm(), []);
-            const effectiveStops = blockStops.length ? blockStops : sortedStops;
-            const targetStop = effectiveStops.find((mm) => mm > curMm + 1.5);
             const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
             return Boolean(insertTabStopAt(deltaMm));
           }
