@@ -2138,9 +2138,10 @@
             textLeftMm = existing.marginLeftMm;
           } else if (seedMetrics) {
   const baseLeft = Math.max(0, Number(seedMetrics.marginLeftMm) || 0);
-  const baseFirst = Math.max(baseLeft, Number(seedMetrics.firstLineMm) || baseLeft);
+  const baseFirst = Math.max(0, Number(seedMetrics.firstLineMm) || 0);
   const cursorMm = Math.max(0, Number(seedMetrics.cursorMm) || 0);
-  const anchorMm = Math.max(baseLeft, baseFirst, cursorMm);
+  const hasParagraphIndent = baseLeft > 0.5 || Math.abs(baseFirst - baseLeft) > 0.5;
+  const anchorMm = hasParagraphIndent ? Math.max(baseLeft, baseFirst) : cursorMm;
   markerLeftMm = Math.round(anchorMm * 10) / 10;
   textLeftMm = Math.round((markerLeftMm + DEFAULT_LIST_GAP_MM) * 10) / 10;
 }
