@@ -2119,7 +2119,7 @@
           return true;
         };
 
-        const syncListDefaultIndentIfNeeded = (styleKey) => {
+        const syncListDefaultIndentIfNeeded = (styleKey, seedMetrics = null) => {
           const listInfo = safeRun(() => getActiveListInfo(), null);
           if (!listInfo) return;
           const attrs = listInfo.node.attrs || {};
@@ -2127,9 +2127,27 @@
           const hasExplicit = attrs["data-indent-left-mm"] != null ||
             attrs["data-first-line-mm"] != null ||
             /--rte-(marker|text)-left-mm:/i.test(currentStyle);
+
+          let markerLeftMm = DEFAULT_LIST_MARKER_MM;
+          let textLeftMm = DEFAULT_LIST_TEXT_MM;
+
+          if (hasExplicit) {
+            const existing = parseIndentMetrics(currentStyle, { isList: true, ...attrs });
+            markerLeftMm = existing.firstLineMm;
+            textLeftMm = existing.marginLeftMm;
+          } else if (seedMetrics) {
+            const baseLeft = Math.max(0, Number(seedMetrics.marginLeftMm) || 0);
+            const baseFirst = Math.max(baseLeft, Number(seedMetrics.firstLineMm) || baseLeft);
+            const cursorMm = Math.max(0, Number(seedMetrics.cursorMm) || 0);
+            const anchorMm = Math.max(baseLeft, baseFirst, cursorMm);
+            const hangDelta = Math.max(DEFAULT_LIST_TEXT_MM, Number(seedMetrics.hangingMm) || 0);
+            markerLeftMm = Math.round(anchorMm * 10) / 10;
+            textLeftMm = Math.round((anchorMm + hangDelta) * 10) / 10;
+          }
+
           const nextStyle = buildListStyleWithIndent(currentStyle, {
-            markerLeftMm: hasExplicit ? parseIndentMetrics(currentStyle, { isList: true, ...attrs }).firstLineMm : DEFAULT_LIST_MARKER_MM,
-            textLeftMm: hasExplicit ? parseIndentMetrics(currentStyle, { isList: true, ...attrs }).marginLeftMm : DEFAULT_LIST_TEXT_MM,
+            markerLeftMm,
+            textLeftMm,
             lineHeight: parseLineHeightFromStyle(currentStyle) || undefined
           });
           const metrics = parseIndentMetrics(nextStyle, { isList: true });
@@ -2293,9 +2311,14 @@
             };
           },
           applyBulletStyle: (styleKey, opts = {}) => {
+            const prevBlock = safeRun(() => getActiveBlockInfo(), null);
+            const prevMetrics = prevBlock ? parseIndentMetrics(prevBlock.node.attrs?.style || "", { isList: false }) : null;
+            const prevCursorMm = !editor.isActive("bulletList") ? safeRun(() => measureCurrentCursorMm(), 0) : 0;
+            const seedMetrics = prevMetrics ? { ...prevMetrics, cursorMm: prevCursorMm } : null;
+
             if (!editor.isActive("bulletList")) {
               editor.chain().focus().toggleBulletList().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
-              syncListDefaultIndentIfNeeded(styleKey);
+              syncListDefaultIndentIfNeeded(styleKey, seedMetrics);
             } else if (opts.forceStyle) {
               editor.chain().focus().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
               syncListDefaultIndentIfNeeded(styleKey);
@@ -2307,9 +2330,14 @@
             }));
           },
           applyNumberStyle: (styleKey, opts = {}) => {
+            const prevBlock = safeRun(() => getActiveBlockInfo(), null);
+            const prevMetrics = prevBlock ? parseIndentMetrics(prevBlock.node.attrs?.style || "", { isList: false }) : null;
+            const prevCursorMm = !editor.isActive("orderedList") ? safeRun(() => measureCurrentCursorMm(), 0) : 0;
+            const seedMetrics = prevMetrics ? { ...prevMetrics, cursorMm: prevCursorMm } : null;
+
             if (!editor.isActive("orderedList")) {
               editor.chain().focus().toggleOrderedList().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
-              syncListDefaultIndentIfNeeded(styleKey);
+              syncListDefaultIndentIfNeeded(styleKey, seedMetrics);
             } else if (opts.forceStyle) {
               editor.chain().focus().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
               syncListDefaultIndentIfNeeded(styleKey);
