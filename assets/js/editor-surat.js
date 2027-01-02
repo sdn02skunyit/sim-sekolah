@@ -67,6 +67,24 @@
     markDirty();
   }
 
+  function syncIndentStateFromAdapter() {
+    if (!editorAdapter || typeof editorAdapter.getSelectionIndentMetrics !== "function") return;
+    const metrics = editorAdapter.getSelectionIndentMetrics() || {};
+    rulerIndentState = {
+      marginLeftMm: Number(metrics.marginLeftMm) || 0,
+      firstLineMm: Number(metrics.firstLineMm) || 0,
+      hangingMm: Number(metrics.hangingMm) || 0,
+      isListIndent: Boolean(metrics.isListIndent)
+    };
+    if (typeof editorAdapter.getBlockTabStops === "function") {
+      const stops = editorAdapter.getBlockTabStops();
+      if (Array.isArray(stops)) {
+        setTabStopsList(stops);
+      }
+    }
+    if (typeof rulerRenderFn === "function") rulerRenderFn();
+  }
+
   function pad2(n) {
     return String(n).padStart(2, "0");
   }
@@ -504,16 +522,7 @@
         stepMm: TAB_STEP_MM
       });
       if (handled) {
-        if (typeof editorAdapter.getSelectionIndentMetrics === "function") {
-          const metrics = editorAdapter.getSelectionIndentMetrics();
-          rulerIndentState = {
-            marginLeftMm: Number(metrics.marginLeftMm) || 0,
-            firstLineMm: Number(metrics.firstLineMm) || 0,
-            hangingMm: Number(metrics.hangingMm) || 0,
-            isListIndent: Boolean(metrics.isListIndent)
-          };
-          if (typeof rulerRenderFn === "function") rulerRenderFn();
-        }
+        syncIndentStateFromAdapter();
         syncPageBreakGuides();
         markDirty();
       }
@@ -573,16 +582,7 @@
 
         const handled = insertTabIndentation(Boolean(e.shiftKey));
         if (handled !== false) {
-          if (editorAdapter && typeof editorAdapter.getSelectionIndentMetrics === "function") {
-            const metrics = editorAdapter.getSelectionIndentMetrics();
-            rulerIndentState = {
-              marginLeftMm: Number(metrics.marginLeftMm) || 0,
-              firstLineMm: Number(metrics.firstLineMm) || 0,
-              hangingMm: Number(metrics.hangingMm) || 0,
-              isListIndent: Boolean(metrics.isListIndent)
-            };
-            if (typeof rulerRenderFn === "function") rulerRenderFn();
-          }
+          syncIndentStateFromAdapter();
           syncPageBreakGuides();
           markDirty();
         }
@@ -598,16 +598,7 @@
             e.stopPropagation();
             if (now - lastBsAt < 35) return;
             lastBsAt = now;
-            if (typeof editorAdapter.getSelectionIndentMetrics === "function") {
-              const metrics = editorAdapter.getSelectionIndentMetrics();
-              rulerIndentState = {
-                marginLeftMm: Number(metrics.marginLeftMm) || 0,
-                firstLineMm: Number(metrics.firstLineMm) || 0,
-                hangingMm: Number(metrics.hangingMm) || 0,
-                isListIndent: Boolean(metrics.isListIndent)
-              };
-              if (typeof rulerRenderFn === "function") rulerRenderFn();
-            }
+            syncIndentStateFromAdapter();
             syncPageBreakGuides();
             markDirty();
           }
@@ -967,7 +958,6 @@
         }
       );
 
-      // Marker Left Tab Stop: murni titik lompat Tab (tidak menggeser handle indent utama)
       tabStopsMm.forEach(function (mm) {
         const marker = document.createElement("button");
         marker.type = "button";
@@ -1323,6 +1313,7 @@
     bindTabKeyListeners();
     bindTabRuler();
     bindRealtimeTableResizeFallback();
+    syncIndentStateFromAdapter();
     updateBodyCounter();
     syncPageBreakGuides();
 
@@ -1851,6 +1842,7 @@
     }
 
     bindTabRuler();
+    syncIndentStateFromAdapter();
     updateBodyCounter();
     syncPageBreakGuides();
     isDirty = false;
