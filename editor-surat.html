@@ -1999,13 +1999,17 @@ const TabStopNode = TabStopNodeBase
       if (!host || !sel || !sel.rangeCount) return false;
 
       const range = sel.getRangeAt(0);
-      if (!host.contains(range.commonAncestorContainer)) return false;
+      const anchorEl = range.commonAncestorContainer?.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer?.parentElement;
+      if (!anchorEl || !host.contains(anchorEl)) return false;
 
       const span = document.createElement("span");
       span.setAttribute("data-tab-stop", "true");
       span.setAttribute("data-tab-stop-mm", String(cleanWidthMm));
       span.style.display = "inline-block";
       span.style.width = `${cleanWidthMm}mm`;
+      span.style.whiteSpace = "nowrap";
       span.textContent = "\u200B";
 
       range.deleteContents();
