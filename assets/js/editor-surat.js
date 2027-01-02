@@ -1030,6 +1030,7 @@
               commitBlockTabStops(nextList);
               renderMarkers();
             }
+          });
 
           window.addEventListener("mousemove", onMove);
           window.addEventListener("mouseup", onUp);
