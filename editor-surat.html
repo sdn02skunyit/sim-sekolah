@@ -1991,28 +1991,31 @@ const TabStopNode = TabStopNodeBase
   const nodeType = view.state?.schema?.nodes?.tabStop;
 
   if (!nodeType) {
-    const entries = typeof getTargetBlockEntries === "function" ? getTargetBlockEntries() : [];
-    if (!entries.length) return false;
-    return safeRun(() => {
-      const tr = view.state.tr;
-      entries.forEach(({ node, pos }) => {
-        const currentStyle = node.attrs?.style || "";
-        const metrics = typeof parseIndentMetrics === "function"
-          ? parseIndentMetrics(currentStyle)
-          : { marginLeftMm: 0, textIndentMm: 0, lineHeight: "" };
-        const nextFirstLine = Math.max(0, (Number(metrics.textIndentMm) || 0) + cleanMm);
-        const nextStyle = typeof buildStyleWithIndent === "function"
-          ? buildStyleWithIndent(currentStyle, {
-              marginLeftMm: metrics.marginLeftMm || 0,
-              textIndentMm: nextFirstLine,
-              lineHeight: metrics.lineHeight
-            })
-          : currentStyle;
-        tr.setNodeMarkup(pos, undefined, { ...node.attrs, style: nextStyle });
-      });
-      view.dispatch(tr.scrollIntoView());
-      return true;
-    }, false);
+    // Pisahkan Tab per posisi dari first-line indent blok: jangan mutasi style/text-indent paragraf
+    const cleanWidthMm = Math.max(2, Math.min(80, cleanMm));
+    const tabSpanHtml = `<span data-tab-stop="true" data-tab-stop-mm="${cleanWidthMm}" style="display:inline-block;width:${cleanWidthMm}mm;">&#8203;</span>`;
+
+    if (typeof ed.commands?.insertContent === "function") {
+      return Boolean(ed.chain().focus().insertContent(tabSpanHtml).run());
+    }
+
+    const sel = window.getSelection?.();
+    if (!sel || !sel.rangeCount) return false;
+    const range = sel.getRangeAt(0);
+    const span = document.createElement("span");
+    span.setAttribute("data-tab-stop", "true");
+    span.setAttribute("data-tab-stop-mm", String(cleanWidthMm));
+    span.style.display = "inline-block";
+    span.style.width = `${cleanWidthMm}mm`;
+    span.textContent = "\u200B";
+    range.deleteContents();
+    range.insertNode(span);
+    range.setStartAfter(span);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    if (typeof onUpdate === "function") onUpdate();
+    return true;
   }
 
   try {
