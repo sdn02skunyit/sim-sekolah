@@ -621,6 +621,8 @@
     const DEFAULT_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
     const DEFAULT_FONT_SIZE_PT = "12";
     const RTE_TYPO_SESSION_KEY = "portal:rte-active-typo:v1";
+    const DEFAULT_LIST_MARKER_MM = 0;
+    const DEFAULT_LIST_TEXT_MM = 7.5;
 
     const FONT_FAMILY_OPTIONS = [
       { label: "Times New Roman", value: '"Times New Roman", Times, serif' },
@@ -731,25 +733,27 @@
         const attrLeft = Number(attrsObj["data-indent-left-mm"]);
         const attrFirst = Number(attrsObj["data-first-line-mm"]);
         const attrHang = Number(attrsObj["data-hanging-mm"]);
-        if (Number.isFinite(attrLeft) || Number.isFinite(attrFirst)) {
-          const markerLeftMm = Number.isFinite(attrFirst) ? Math.max(0, attrFirst) : (markerMatch ? Math.max(0, parseFloat(markerMatch[1])) : 0);
-          const textLeftMm = Number.isFinite(attrLeft)
-            ? Math.max(markerLeftMm, attrLeft)
-            : (textMatch ? Math.max(markerLeftMm, parseFloat(textMatch[1])) : Math.max(markerLeftMm + 7.5, 7.5));
-          const hangingMm = Number.isFinite(attrHang) ? Math.max(0, attrHang) : Math.max(0, textLeftMm - markerLeftMm);
-          return {
-            isListIndent: true,
-            marginLeftMm: textLeftMm,
-            textIndentMm: -hangingMm,
-            firstLineMm: markerLeftMm,
-            hangingMm
-          };
-        }
+        const markerLeftMm = Number.isFinite(attrFirst)
+          ? Math.max(0, attrFirst)
+          : (markerMatch ? Math.max(0, parseFloat(markerMatch[1])) : DEFAULT_LIST_MARKER_MM);
+        const textLeftMm = Number.isFinite(attrLeft)
+          ? Math.max(markerLeftMm, attrLeft)
+          : (textMatch ? Math.max(markerLeftMm, parseFloat(textMatch[1])) : Math.max(markerLeftMm + DEFAULT_LIST_TEXT_MM, DEFAULT_LIST_TEXT_MM));
+        const hangingMm = Number.isFinite(attrHang)
+          ? Math.max(0, attrHang)
+          : Math.max(0, textLeftMm - markerLeftMm);
+        return {
+          isListIndent: true,
+          marginLeftMm: textLeftMm,
+          textIndentMm: -hangingMm,
+          firstLineMm: markerLeftMm,
+          hangingMm
+        };
       }
 
       if (markerMatch || textMatch) {
-        const markerLeftMm = markerMatch ? Math.max(0, parseFloat(markerMatch[1])) : 0;
-        const textLeftMm = textMatch ? Math.max(markerLeftMm, parseFloat(textMatch[1])) : Math.max(markerLeftMm + 7.5, 7.5);
+        const markerLeftMm = markerMatch ? Math.max(0, parseFloat(markerMatch[1])) : DEFAULT_LIST_MARKER_MM;
+        const textLeftMm = textMatch ? Math.max(markerLeftMm, parseFloat(textMatch[1])) : Math.max(markerLeftMm + DEFAULT_LIST_TEXT_MM, DEFAULT_LIST_TEXT_MM);
         const hangingMm = Math.max(0, textLeftMm - markerLeftMm);
         return {
           isListIndent: true,
@@ -1801,6 +1805,17 @@
                 parseHTML: (el) => el.getAttribute("data-hanging-mm"),
                 renderHTML: (attrs) => (attrs["data-hanging-mm"] != null ? { "data-hanging-mm": String(attrs["data-hanging-mm"]) } : {})
               },
+              "data-tab-stops": {
+                default: null,
+                parseHTML: (el) => {
+                  const parsed = normalizeTabStopsAttr(el.getAttribute("data-tab-stops"));
+                  return parsed.length ? parsed.join(",") : null;
+                },
+                renderHTML: (attrs) => {
+                  const parsed = normalizeTabStopsAttr(attrs?.["data-tab-stops"]);
+                  return parsed.length ? { "data-tab-stops": parsed.join(",") } : {};
+                }
+              },
               style: {
                 default: null,
                 parseHTML: (el) => el.getAttribute("style"),
@@ -2003,16 +2018,30 @@
         };
 
         const getBlockTabStopsMm = () => {
+          const listInfo = safeRun(() => getActiveListInfo(), null);
+          if (listInfo) {
+            const listStops = normalizeTabStopsAttr(listInfo.node?.attrs?.["data-tab-stops"]);
+            if (listStops.length) return listStops;
+          }
           const info = safeRun(() => getActiveBlockInfo(), null);
           const raw = info?.node?.attrs?.["data-tab-stops"];
           return normalizeTabStopsAttr(raw);
         };
 
         const setBlockTabStopsMm = (nextStops) => {
-          const info = safeRun(() => getActiveBlockInfo(), null);
-          if (!info) return [];
           const normalized = normalizeTabStopsAttr(nextStops);
           const serialized = normalized.length ? normalized.join(",") : null;
+          const listInfo = safeRun(() => getActiveListInfo(), null);
+          if (listInfo) {
+            const tr = editor.state.tr.setNodeMarkup(listInfo.pos, undefined, {
+              ...listInfo.node.attrs,
+              "data-tab-stops": serialized
+            });
+            editor.view.dispatch(tr);
+            return normalized;
+          }
+          const info = safeRun(() => getActiveBlockInfo(), null);
+          if (!info) return [];
           const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
             ...info.node.attrs,
             "data-tab-stops": serialized
@@ -2088,6 +2117,31 @@
           sel.addRange(nextRange);
 
           return true;
+        };
+
+        const syncListDefaultIndentIfNeeded = (styleKey) => {
+          const listInfo = safeRun(() => getActiveListInfo(), null);
+          if (!listInfo) return;
+          const attrs = listInfo.node.attrs || {};
+          const currentStyle = attrs.style || "";
+          const hasExplicit = attrs["data-indent-left-mm"] != null ||
+            attrs["data-first-line-mm"] != null ||
+            /--rte-(marker|text)-left-mm:/i.test(currentStyle);
+          const nextStyle = buildListStyleWithIndent(currentStyle, {
+            markerLeftMm: hasExplicit ? parseIndentMetrics(currentStyle, { isList: true, ...attrs }).firstLineMm : DEFAULT_LIST_MARKER_MM,
+            textLeftMm: hasExplicit ? parseIndentMetrics(currentStyle, { isList: true, ...attrs }).marginLeftMm : DEFAULT_LIST_TEXT_MM,
+            lineHeight: parseLineHeightFromStyle(currentStyle) || undefined
+          });
+          const metrics = parseIndentMetrics(nextStyle, { isList: true });
+          const tr = editor.state.tr.setNodeMarkup(listInfo.pos, undefined, {
+            ...attrs,
+            "data-list-style": styleKey || attrs["data-list-style"] || "disc",
+            "data-indent-left-mm": String(metrics.marginLeftMm),
+            "data-first-line-mm": String(metrics.firstLineMm),
+            "data-hanging-mm": String(metrics.hangingMm),
+            style: nextStyle
+          });
+          editor.view.dispatch(tr);
         };
 
         const api = {
@@ -2241,22 +2295,30 @@
           applyBulletStyle: (styleKey, opts = {}) => {
             if (!editor.isActive("bulletList")) {
               editor.chain().focus().toggleBulletList().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
+              syncListDefaultIndentIfNeeded(styleKey);
             } else if (opts.forceStyle) {
               editor.chain().focus().updateAttributes("bulletList", { "data-list-style": styleKey }).run();
+              syncListDefaultIndentIfNeeded(styleKey);
             } else {
               editor.chain().focus().toggleBulletList().run();
             }
-            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
+              detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
+            }));
           },
           applyNumberStyle: (styleKey, opts = {}) => {
             if (!editor.isActive("orderedList")) {
               editor.chain().focus().toggleOrderedList().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
+              syncListDefaultIndentIfNeeded(styleKey);
             } else if (opts.forceStyle) {
               editor.chain().focus().updateAttributes("orderedList", { "data-list-style": styleKey }).run();
+              syncListDefaultIndentIfNeeded(styleKey);
             } else {
               editor.chain().focus().toggleOrderedList().run();
             }
-            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
+              detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
+            }));
           },
           toggleTableBorderless: () => {
             if (!hasTable) return;
@@ -2303,7 +2365,9 @@
                 style: nextStyle
               });
               editor.view.dispatch(tr);
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
+                detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
+              }));
               return;
             }
 
@@ -2322,7 +2386,9 @@
               style: nextStyle
             });
             editor.view.dispatch(tr);
-            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+            window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
+              detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
+            }));
           }
         };
 
@@ -2345,23 +2411,6 @@
             return false;
           }
 
-          if (editor.isActive("bulletList") || editor.isActive("orderedList")) {
-            const { state } = editor;
-            const { $from, empty } = state.selection;
-            if (reverse) {
-              if (editor.can().liftListItem("listItem")) {
-                return editor.chain().focus().liftListItem("listItem").run();
-              }
-              return false;
-            }
-            if (!empty || $from.parentOffset === 0) {
-              if (editor.can().sinkListItem("listItem")) {
-                return editor.chain().focus().sinkListItem("listItem").run();
-              }
-            }
-            return true;
-          }
-
           if (reverse) {
             const { state } = editor;
             const { $from, empty } = state.selection;
@@ -2376,10 +2425,14 @@
               editor.view.dispatch(state.tr.delete(prevPos, prevPos + prevNode.nodeSize));
               return true;
             }
+            if ((editor.isActive("bulletList") || editor.isActive("orderedList")) && $from.parentOffset === 0) {
+              if (editor.can().liftListItem("listItem")) {
+                return editor.chain().focus().liftListItem("listItem").run();
+              }
+            }
             return false;
           }
 
-          const info = safeRun(() => getActiveBlockInfo(), null);
           if (typeof insertTabStopAt === "function") {
             const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
             const blockStops = safeRun(() => getBlockTabStopsMm(), []);
@@ -2413,7 +2466,9 @@
                   : editor.chain().focus().toggleOrderedList();
                 listCmd.run();
                 if (isDocCompletelyEmpty()) safeRun(() => applyStoredTypoMark(lastActiveTypo));
-                window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+                window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
+                  detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
+                }));
                 return true;
               }
             }
@@ -2444,7 +2499,9 @@
               });
               const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, { ...info.node.attrs, style: nextStyle });
               editor.view.dispatch(tr);
-              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: api.getSelectionIndentMetrics() }));
+              window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
+                detail: { ...api.getSelectionIndentMetrics(), tabStopsMm: api.getBlockTabStops() }
+              }));
               return true;
             }
             return false;
