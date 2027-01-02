@@ -1379,7 +1379,10 @@
         renderTableContextBar();
 
         const indentMetrics = safeRun(() => api.getSelectionIndentMetrics(), { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0, isListIndent: false });
-        const blockTabStopsMm = safeRun(() => getBlockTabStopsMm(), []);
+        const blockTabStopsMm = safeRun(
+          () => (typeof api.getBlockTabStops === "function" ? api.getBlockTabStops() : []),
+          []
+        );
         window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
           detail: { ...indentMetrics, tabStopsMm: blockTabStopsMm }
         }));
@@ -1537,6 +1540,7 @@
             hasSubscript: true,
             hasTextAlign: true,
             getLineSpacing: () => getFallbackBlock()?.style?.lineHeight || defaultLineSpacing,
+            getBlockTabStops: () => [],
             undo: () => exec("undo"),
             redo: () => exec("redo"),
             setFontFamily: (fontCss) => {
@@ -1668,52 +1672,52 @@
           TableCell
         } = mods;
 
-const TabStopNodeBase =
-  (typeof TiptapNode !== "undefined" && typeof TiptapNode?.create === "function" && TiptapNode) ||
-  (typeof window !== "undefined" &&
-    [
-      window.TiptapNode,
-      window.TiptapCore?.Node,
-      window.Tiptap?.Node,
-      window.TiptapReact?.Node,
-      window.__tiptapNode
-    ].find((ext) => ext && typeof ext.create === "function")) ||
-  null;
+        const TabStopNodeBase =
+          (typeof TiptapNode !== "undefined" && typeof TiptapNode?.create === "function" && TiptapNode) ||
+          (typeof window !== "undefined" &&
+            [
+              window.TiptapNode,
+              window.TiptapCore?.Node,
+              window.Tiptap?.Node,
+              window.TiptapReact?.Node,
+              window.__tiptapNode
+            ].find((ext) => ext && typeof ext.create === "function")) ||
+          null;
 
-const TabStopNode = TabStopNodeBase
-  ? TabStopNodeBase.create({
-      name: "tabStop",
-      group: "inline",
-      inline: true,
-      atom: true,
-      selectable: false,
-      addAttributes() {
-        return {
-          mm: {
-            default: 12.7,
-            parseHTML: (el) => {
-              const v = parseFloat(el.getAttribute("data-tab-stop-mm") || el.style?.width || "12.7");
-              return Number.isFinite(v) && v > 0 ? v : 12.7;
-            },
-            renderHTML: (attrs) => {
-              const mm = Math.max(2, Math.round((Number(attrs.mm) || 12.7) * 10) / 10);
-              return {
-                "data-tab-stop": "true",
-                "data-tab-stop-mm": String(mm),
-                style: `display: inline-block; width: ${mm}mm;`
-              };
-            }
-          }
-        };
-      },
-      parseHTML() {
-        return [{ tag: "span[data-tab-stop]" }, { tag: "span[data-tab-stop-mm]" }];
-      },
-      renderHTML({ HTMLAttributes }) {
-        return ["span", HTMLAttributes];
-      }
-    })
-  : null;
+        const TabStopNode = TabStopNodeBase
+          ? TabStopNodeBase.create({
+              name: "tabStop",
+              group: "inline",
+              inline: true,
+              atom: true,
+              selectable: false,
+              addAttributes() {
+                return {
+                  mm: {
+                    default: 12.7,
+                    parseHTML: (el) => {
+                      const v = parseFloat(el.getAttribute("data-tab-stop-mm") || el.style?.width || "12.7");
+                      return Number.isFinite(v) && v > 0 ? v : 12.7;
+                    },
+                    renderHTML: (attrs) => {
+                      const mm = Math.max(2, Math.round((Number(attrs.mm) || 12.7) * 10) / 10);
+                      return {
+                        "data-tab-stop": "true",
+                        "data-tab-stop-mm": String(mm),
+                        style: `display: inline-block; width: ${mm}mm;`
+                      };
+                    }
+                  }
+                };
+              },
+              parseHTML() {
+                return [{ tag: "span[data-tab-stop]" }, { tag: "span[data-tab-stop-mm]" }];
+              },
+              renderHTML({ HTMLAttributes }) {
+                return ["span", HTMLAttributes];
+              }
+            })
+          : null;
 
         const extensions = [
           StarterKit.configure({
@@ -1728,47 +1732,47 @@ const TabStopNode = TabStopNodeBase
         if (TabStopNode) extensions.push(TabStopNode);
 
         const normalizeTabStopsAttr = (raw) => {
-  const list = Array.isArray(raw)
-    ? raw
-    : String(raw || "")
-        .split(",")
-        .map((v) => parseFloat(String(v).trim()));
-  const unique = [];
-  list.forEach((num) => {
-    if (!Number.isFinite(num) || num <= 0) return;
-    const rounded = Math.round(num * 10) / 10;
-    if (!unique.some((existing) => Math.abs(existing - rounded) <= 0.1)) {
-      unique.push(rounded);
-    }
-  });
-  unique.sort((a, b) => a - b);
-  return unique;
-};
+          const list = Array.isArray(raw)
+            ? raw
+            : String(raw || "")
+                .split(",")
+                .map((v) => parseFloat(String(v).trim()));
+          const unique = [];
+          list.forEach((num) => {
+            if (!Number.isFinite(num) || num <= 0) return;
+            const rounded = Math.round(num * 10) / 10;
+            if (!unique.some((existing) => Math.abs(existing - rounded) <= 0.1)) {
+              unique.push(rounded);
+            }
+          });
+          unique.sort((a, b) => a - b);
+          return unique;
+        };
 
-const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      style: {
-        default: null,
-        parseHTML: (el) => el.getAttribute("style"),
-        renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
-      },
-      "data-tab-stops": {
-        default: null,
-        parseHTML: (el) => {
-          const raw = el.getAttribute("data-tab-stops");
-          const parsed = normalizeTabStopsAttr(raw);
-          return parsed.length ? parsed.join(",") : null;
-        },
-        renderHTML: (attrs) => {
-          const parsed = normalizeTabStopsAttr(attrs?.["data-tab-stops"]);
-          return parsed.length ? { "data-tab-stops": parsed.join(",") } : {};
-        }
-      }
-    };
-  }
-});
+        const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
+          addAttributes() {
+            return {
+              ...this.parent?.(),
+              style: {
+                default: null,
+                parseHTML: (el) => el.getAttribute("style"),
+                renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
+              },
+              "data-tab-stops": {
+                default: null,
+                parseHTML: (el) => {
+                  const raw = el.getAttribute("data-tab-stops");
+                  const parsed = normalizeTabStopsAttr(raw);
+                  return parsed.length ? parsed.join(",") : null;
+                },
+                renderHTML: (attrs) => {
+                  const parsed = normalizeTabStopsAttr(attrs?.["data-tab-stops"]);
+                  return parsed.length ? { "data-tab-stops": parsed.join(",") } : {};
+                }
+              }
+            };
+          }
+        });
 
         if (Paragraph) extensions.push(extendBlockWithStyle(Paragraph));
         if (Heading) extensions.push(extendBlockWithStyle(Heading));
@@ -1998,7 +2002,7 @@ const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
           return entries;
         };
 
-    const getBlockTabStopsMm = () => {
+        const getBlockTabStopsMm = () => {
           const info = safeRun(() => getActiveBlockInfo(), null);
           const raw = info?.node?.attrs?.["data-tab-stops"];
           return normalizeTabStopsAttr(raw);
@@ -2099,6 +2103,7 @@ const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
             const fromStyle = parseLineHeightFromStyle(info?.node?.attrs?.style || "");
             return fromStyle || defaultLineSpacing;
           },
+          getBlockTabStops: () => safeRun(() => getBlockTabStopsMm(), []),
           undo: () => editor.chain().focus().undo().run(),
           redo: () => editor.chain().focus().redo().run(),
           toggleBold: () => editor.chain().focus().toggleBold().run(),
@@ -2321,7 +2326,7 @@ const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
           }
         };
 
-    runIndentByTab = (opts = {}) => {
+        runIndentByTab = (opts = {}) => {
           const reverse = Boolean(opts.reverse);
           const stepMm = Number(opts.stepMm) > 0 ? Number(opts.stepMm) : 12.7;
           const rawStops = Array.isArray(opts.tabStopsMm) && opts.tabStopsMm.length
@@ -2332,7 +2337,6 @@ const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
             .filter((n) => Number.isFinite(n) && n > 0)
             .sort((a, b) => a - b);
 
-          // 1. Di dalam tabel: biarkan Tiptap/ProseMirror pindah sel
           if (editor.isActive("table")) {
             const cmd = reverse ? "goToPreviousCell" : "goToNextCell";
             if (typeof editor.commands?.[cmd] === "function") {
@@ -2341,7 +2345,6 @@ const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
             return false;
           }
 
-          // 2. Di dalam list: Tab = nest (sink), Shift+Tab = lift
           if (editor.isActive("bulletList") || editor.isActive("orderedList")) {
             const { state } = editor;
             const { $from, empty } = state.selection;
@@ -2351,7 +2354,6 @@ const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
               }
               return false;
             }
-            // Nest hanya jika di awal item list atau ada seleksi, biar tidak aneh di tengah kalimat
             if (!empty || $from.parentOffset === 0) {
               if (editor.can().sinkListItem("listItem")) {
                 return editor.chain().focus().sinkListItem("listItem").run();
@@ -2360,39 +2362,35 @@ const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
             return true;
           }
 
-          // 3. Shift+Tab di luar list: hapus node tabStop tepat di kiri kursor
           if (reverse) {
-  const { state } = editor;
-  const { $from, empty } = state.selection;
-  if (!empty) return false;
-  if ($from.nodeBefore?.type?.name === "tabStop") {
-    editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
-    return true;
-  }
-  const prevPos = Math.max(0, $from.pos - 1);
-  const prevNode = state.doc.nodeAt(prevPos);
-  if (prevNode?.type?.name === "tabStop") {
-    editor.view.dispatch(state.tr.delete(prevPos, prevPos + prevNode.nodeSize));
-    return true;
-  }
-  return false;
-}
+            const { state } = editor;
+            const { $from, empty } = state.selection;
+            if (!empty) return false;
+            if ($from.nodeBefore?.type?.name === "tabStop") {
+              editor.view.dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos));
+              return true;
+            }
+            const prevPos = Math.max(0, $from.pos - 1);
+            const prevNode = state.doc.nodeAt(prevPos);
+            if (prevNode?.type?.name === "tabStop") {
+              editor.view.dispatch(state.tr.delete(prevPos, prevPos + prevNode.nodeSize));
+              return true;
+            }
+            return false;
+          }
 
-          // 4. Tab normal: lompat ke tab stop ruler terdekat (atau pakai stepMm)
-const info = safeRun(() => getActiveBlockInfo(), null);
-
-if (typeof insertTabStopAt === "function") {
-  const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
-  const blockStops = safeRun(() => getBlockTabStopsMm(), []);
-  const effectiveStops = blockStops.length ? blockStops : sortedStops;
-  const targetStop = effectiveStops.find((mm) => mm > curMm + 1.5);
-  const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
-  return Boolean(insertTabStopAt(deltaMm));
-}
-return false;
-
+          const info = safeRun(() => getActiveBlockInfo(), null);
+          if (typeof insertTabStopAt === "function") {
+            const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
+            const blockStops = safeRun(() => getBlockTabStopsMm(), []);
+            const effectiveStops = blockStops.length ? blockStops : sortedStops;
+            const targetStop = effectiveStops.find((mm) => mm > curMm + 1.5);
+            const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
+            return Boolean(insertTabStopAt(deltaMm));
+          }
+          return false;
         };
-    
+
         const adapterApi = {
           getHtml: () => editor.getHTML(),
           setHtml: (html) => {
@@ -2421,14 +2419,14 @@ return false;
             }
 
             {
-  const editorState = editor.state;
-  const sel = editorState.selection;
-  if (sel.empty && sel.$from.nodeBefore?.type?.name === "tabStop") {
-    editor.view.dispatch(editorState.tr.delete(sel.$from.pos - sel.$from.nodeBefore.nodeSize, sel.$from.pos));
-    return true;
-  }
-}
-            
+              const editorState = editor.state;
+              const sel = editorState.selection;
+              if (sel.empty && sel.$from.nodeBefore?.type?.name === "tabStop") {
+                editor.view.dispatch(editorState.tr.delete(sel.$from.pos - sel.$from.nodeBefore.nodeSize, sel.$from.pos));
+                return true;
+              }
+            }
+
             const info = safeRun(() => getActiveBlockInfo(), null);
             if (!info) return false;
             const { state } = editor;
