@@ -105,8 +105,20 @@
 .tiptap.ProseMirror ul[data-list-style="circle"] > li,
 .rte-editor-body ul[data-list-style="circle"] > li,
 .tiptap.ProseMirror ul[data-list-style="square"] > li,
-.rte-editor-body ul[data-list-style="square"] > li {
-  margin-left: calc(var(--rte-marker-left-mm) - var(--rte-text-left-mm));
+.rte-editor-body ul[data-list-style="square"] > li,
+.tiptap.ProseMirror ol[data-list-style="decimal"] > li,
+.rte-editor-body ol[data-list-style="decimal"] > li,
+.tiptap.ProseMirror ol[data-list-style="lower-alpha"] > li,
+.rte-editor-body ol[data-list-style="lower-alpha"] > li,
+.tiptap.ProseMirror ol[data-list-style="upper-alpha"] > li,
+.rte-editor-body ol[data-list-style="upper-alpha"] > li,
+.tiptap.ProseMirror ol[data-list-style="lower-roman"] > li,
+.rte-editor-body ol[data-list-style="lower-roman"] > li,
+.tiptap.ProseMirror ol[data-list-style="upper-roman"] > li,
+.rte-editor-body ol[data-list-style="upper-roman"] > li {
+  position: relative;
+  left: calc(var(--rte-marker-left-mm) - var(--rte-text-left-mm));
+  margin-left: 0;
   padding-left: calc(var(--rte-text-left-mm) - var(--rte-marker-left-mm));
 }
 
