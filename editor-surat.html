@@ -2127,9 +2127,12 @@
           const hasExplicit = attrs["data-indent-left-mm"] != null ||
             attrs["data-first-line-mm"] != null ||
             /--rte-(marker|text)-left-mm:/i.test(currentStyle);
+          const parsed = parseIndentMetrics(currentStyle, { isList: true, ...attrs });
+          const markerLeftMm = hasExplicit ? parsed.firstLineMm : DEFAULT_LIST_MARKER_MM;
+          const textLeftMm = hasExplicit ? parsed.marginLeftMm : DEFAULT_LIST_TEXT_MM;
           const nextStyle = buildListStyleWithIndent(currentStyle, {
-            markerLeftMm: hasExplicit ? parseIndentMetrics(currentStyle, { isList: true, ...attrs }).firstLineMm : DEFAULT_LIST_MARKER_MM,
-            textLeftMm: hasExplicit ? parseIndentMetrics(currentStyle, { isList: true, ...attrs }).marginLeftMm : DEFAULT_LIST_TEXT_MM,
+            markerLeftMm,
+            textLeftMm,
             lineHeight: parseLineHeightFromStyle(currentStyle) || undefined
           });
           const metrics = parseIndentMetrics(nextStyle, { isList: true });
