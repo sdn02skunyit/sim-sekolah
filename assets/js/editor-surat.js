@@ -564,7 +564,6 @@
       if (e.key === "Tab" || e.keyCode === 9) {
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
 
-        // Biarkan Tiptap/ProseMirror menangani Tab di dalam tabel jika adapter tidak menanganinya sendiri
         const inTable = Boolean(e.target && e.target.closest && e.target.closest("table"));
         const hasAdapterTab = Boolean(editorAdapter && typeof editorAdapter.indentByTab === "function");
         if (inTable && !hasAdapterTab) return;
@@ -1030,14 +1029,16 @@
               commitBlockTabStops(nextList);
               renderMarkers();
             }
+          };
 
           window.addEventListener("mousemove", onMove);
           window.addEventListener("mouseup", onUp);
-        };
+        });
 
         track.appendChild(marker);
       });
-        
+    };
+
     rulerRenderFn = renderMarkers;
 
     if (ruler.dataset.bound !== "true") {
@@ -1058,7 +1059,6 @@
         if (!exists) {
           commitBlockTabStops(tabStopsMm.concat(mm));
         }
-        // Hanya render ulang marker Left Tab; jangan ubah rulerIndentState
         renderMarkers();
       });
     }
