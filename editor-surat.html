@@ -1984,47 +1984,58 @@ const TabStopNode = TabStopNodeBase
 
         const insertTabStopAt = (mmVal) => {
   const ed = typeof editor !== "undefined" ? editor : null;
-  const view = ed?.view;
-  if (!ed || ed.isDestroyed || !view || view.isDestroyed) return false;
+  const host = ed?.view?.dom || document.querySelector("#editorBodyInput .ProseMirror");
+  if (!host) return false;
 
-  const cleanMm = Math.max(2, Math.round((Number(mmVal) || 12.7) * 10) / 10);
-  const nodeType = view.state?.schema?.nodes?.tabStop;
+  const cleanMm = Math.max(2, Math.min(80, Math.round((Number(mmVal) || 12.7) * 10) / 10));
+  const nodeType = ed?.view?.state?.schema?.nodes?.tabStop;
 
-  if (!nodeType) {
-    const cleanWidthMm = Math.max(2, Math.min(80, cleanMm));
-
-    return safeRun(() => {
-      const host = view?.dom || document.querySelector("#editorBodyInput .ProseMirror");
-      const sel = window.getSelection?.();
-      if (!host || !sel || !sel.rangeCount) return false;
-
-      const range = sel.getRangeAt(0);
-      const anchorEl = range.commonAncestorContainer?.nodeType === 1
-        ? range.commonAncestorContainer
-        : range.commonAncestorContainer?.parentElement;
-      if (!anchorEl || !host.contains(anchorEl)) return false;
-
-      const span = document.createElement("span");
-      span.setAttribute("data-tab-stop", "true");
-      span.setAttribute("data-tab-stop-mm", String(cleanWidthMm));
-      span.style.display = "inline-block";
-      span.style.width = `${cleanWidthMm}mm`;
-      span.style.whiteSpace = "nowrap";
-      span.textContent = "\u200B";
-
-      range.deleteContents();
-      range.insertNode(span);
-
-      const nextRange = document.createRange();
-      nextRange.setStartAfter(span);
-      nextRange.collapse(true);
-      sel.removeAllRanges();
-      sel.addRange(nextRange);
-
-      if (typeof onUpdate === "function") onUpdate();
+  if (nodeType && ed?.view && !ed.view.isDestroyed) {
+    try {
+      const { state } = ed.view;
+      const node = nodeType.create({ mm: cleanMm });
+      let tr = state.tr.replaceSelectionWith(node, false);
+      const afterPos = Math.min(tr.doc.content.size, state.selection.from + node.nodeSize);
+      const SelectionRef = state.selection.constructor;
+      if (SelectionRef?.near) {
+        tr = tr.setSelection(SelectionRef.near(tr.doc.resolve(afterPos), 1));
+      }
+      ed.view.dispatch(tr.scrollIntoView());
       return true;
-    }, false);
+    } catch (err) {
+      console.warn("[tabStop] schema insert fallback ke DOM:", err);
+    }
   }
+
+  const sel = window.getSelection?.();
+  if (!sel || !sel.rangeCount) return false;
+
+  const range = sel.getRangeAt(0);
+  const anchorEl = range.commonAncestorContainer?.nodeType === 1
+    ? range.commonAncestorContainer
+    : range.commonAncestorContainer?.parentElement;
+  if (!anchorEl || !host.contains(anchorEl)) return false;
+
+  const span = document.createElement("span");
+  span.setAttribute("data-tab-stop", "true");
+  span.setAttribute("data-tab-stop-mm", String(cleanMm));
+  span.style.display = "inline-block";
+  span.style.width = `${cleanMm}mm`;
+  span.style.whiteSpace = "nowrap";
+  span.textContent = "\u200B";
+
+  range.deleteContents();
+  range.insertNode(span);
+
+  const nextRange = document.createRange();
+  nextRange.setStartAfter(span);
+  nextRange.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(nextRange);
+
+  if (typeof onUpdate === "function") onUpdate();
+  return true;
+};
           
   try {
     const { state } = view;
