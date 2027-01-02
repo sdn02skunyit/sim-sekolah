@@ -1379,7 +1379,10 @@
         renderTableContextBar();
 
         const indentMetrics = safeRun(() => api.getSelectionIndentMetrics(), { marginLeftMm: 0, firstLineMm: 0, hangingMm: 0, isListIndent: false });
-        window.dispatchEvent(new CustomEvent("portal:tiptap-selection", { detail: indentMetrics }));
+        const blockTabStopsMm = safeRun(() => getBlockTabStopsMm(), []);
+        window.dispatchEvent(new CustomEvent("portal:tiptap-selection", {
+          detail: { ...indentMetrics, tabStopsMm: blockTabStopsMm }
+        }));
       }
 
       if (isTiptap) {
@@ -1724,18 +1727,48 @@ const TabStopNode = TabStopNodeBase
 
         if (TabStopNode) extensions.push(TabStopNode);
 
-        const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
-          addAttributes() {
-            return {
-              ...this.parent?.(),
-              style: {
-                default: null,
-                parseHTML: (el) => el.getAttribute("style"),
-                renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
-              }
-            };
-          }
-        });
+        const normalizeTabStopsAttr = (raw) => {
+  const list = Array.isArray(raw)
+    ? raw
+    : String(raw || "")
+        .split(",")
+        .map((v) => parseFloat(String(v).trim()));
+  const unique = [];
+  list.forEach((num) => {
+    if (!Number.isFinite(num) || num <= 0) return;
+    const rounded = Math.round(num * 10) / 10;
+    if (!unique.some((existing) => Math.abs(existing - rounded) <= 0.1)) {
+      unique.push(rounded);
+    }
+  });
+  unique.sort((a, b) => a - b);
+  return unique;
+};
+
+const extendBlockWithStyle = (BaseExt) => BaseExt.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      style: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("style"),
+        renderHTML: (attrs) => (attrs.style ? { style: attrs.style } : {})
+      },
+      "data-tab-stops": {
+        default: null,
+        parseHTML: (el) => {
+          const raw = el.getAttribute("data-tab-stops");
+          const parsed = normalizeTabStopsAttr(raw);
+          return parsed.length ? parsed.join(",") : null;
+        },
+        renderHTML: (attrs) => {
+          const parsed = normalizeTabStopsAttr(attrs?.["data-tab-stops"]);
+          return parsed.length ? { "data-tab-stops": parsed.join(",") } : {};
+        }
+      }
+    };
+  }
+});
 
         if (Paragraph) extensions.push(extendBlockWithStyle(Paragraph));
         if (Heading) extensions.push(extendBlockWithStyle(Heading));
@@ -1963,6 +1996,25 @@ const TabStopNode = TabStopNodeBase
             if (active) entries.push(active);
           }
           return entries;
+        };
+
+    const getBlockTabStopsMm = () => {
+          const info = safeRun(() => getActiveBlockInfo(), null);
+          const raw = info?.node?.attrs?.["data-tab-stops"];
+          return normalizeTabStopsAttr(raw);
+        };
+
+        const setBlockTabStopsMm = (nextStops) => {
+          const info = safeRun(() => getActiveBlockInfo(), null);
+          if (!info) return [];
+          const normalized = normalizeTabStopsAttr(nextStops);
+          const serialized = normalized.length ? normalized.join(",") : null;
+          const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
+            ...info.node.attrs,
+            "data-tab-stops": serialized
+          });
+          editor.view.dispatch(tr);
+          return normalized;
         };
 
         const measureCurrentCursorMm = () => {
@@ -2331,7 +2383,9 @@ const info = safeRun(() => getActiveBlockInfo(), null);
 
 if (typeof insertTabStopAt === "function") {
   const curMm = Number(safeRun(() => measureCurrentCursorMm(), 0)) || 0;
-  const targetStop = sortedStops.find((mm) => mm > curMm + 1.5);
+  const blockStops = safeRun(() => getBlockTabStopsMm(), []);
+  const effectiveStops = blockStops.length ? blockStops : sortedStops;
+  const targetStop = effectiveStops.find((mm) => mm > curMm + 1.5);
   const deltaMm = targetStop !== undefined ? Math.max(2, targetStop - curMm) : stepMm;
   return Boolean(insertTabStopAt(deltaMm));
 }
@@ -2348,6 +2402,8 @@ return false;
           setLineHeight: api.setLineHeight,
           setRulerIndent: api.setRulerIndent,
           getSelectionIndentMetrics: api.getSelectionIndentMetrics,
+          getBlockTabStops: () => safeRun(() => getBlockTabStopsMm(), []),
+          setBlockTabStops: (stops) => safeRun(() => setBlockTabStopsMm(stops), []),
           indentByTab: (opts) => runIndentByTab(opts),
           handleBackspaceStep: () => {
             if (editor.isActive("bulletList") || editor.isActive("orderedList")) {
