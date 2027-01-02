@@ -856,7 +856,6 @@
                 hangingMm: nextHang
               });
             }
-          }
           } else {
             const nextFirst = Math.max(leftMm, nextFirstMm);
             rulerIndentState = {
